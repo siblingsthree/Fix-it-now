@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Fix It Now — Taller de reparaciones</title>
+<meta name="claude:search" content="Fix It Now es un juego para móvil sobre un taller de reparación de electrónica. Atiendes clientes en el mostrador, das presupuesto y desmontas el aparato en el banco de trabajo: quitas tornillos, desconectas, mides con el multímetro, sueldas y cambias la pieza averiada. Con lo que ganas compras herramientas para pasar de bombillas LED a consolas, portátiles y placas base. Juego de simulación de reparaciones en vista en primera persona con arte realista dibujado por código.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fix It Now">
+<meta name="theme-color" content="#14161a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="cv"></canvas>
+
+  <div id="hud">
+    <div class="pill" id="money">0 €</div>
+    <div class="pill" id="rep">★ 0</div>
+    <div class="pill" id="day">Día 1</div>
+    <span class="grow"></span>
+    <button class="hbtn" id="btnStore">Tienda</button>
+    <button class="hbtn icon" id="btnMenu" aria-label="Menú">☰</button>
+  </div>
+
+  <div id="counterUI">
+    <div id="bubble" class="hidden"><div id="bubName"></div><div id="bubText"></div></div>
+    <div id="counterBtns"></div>
+  </div>
+
+  <div id="benchUI" class="hidden">
+    <div id="benchTop">
+      <button class="hbtn icon" id="btnQuit" aria-label="Abandonar">✕</button>
+      <div id="jobTitle"></div>
+      <button class="hbtn" id="btnHint">Pista</button>
+    </div>
+    <div id="lcd" class="hidden"><div id="lcdLabel">MULTÍMETRO</div><div id="lcdValue">toca un componente</div></div>
+    <div id="guide" class="hidden"></div>
+    <div id="benchBottom">
+      <div id="toast" class="hidden"></div>
+      <div id="tray"></div>
+      <div id="actions">
+        <button class="abtn" id="btnParts">Recambios</button>
+        <button class="abtn" id="btnTest">Probar</button>
+        <button class="abtn go" id="btnDeliver">Entregar</button>
+      </div>
+      <div id="toolbar"></div>
+    </div>
+  </div>
+
+  <div id="modal" class="hidden"><div id="sheet"></div></div>
+</div>
+<script src="js/core.js"></script>
+<script src="js/art.js"></script>
+<script src="js/devices.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+# Fix It Now — Taller de reparaciones
+
+Juego para móvil (vista en primera persona del técnico) sobre un taller de reparación de electrónica.
+Llega un cliente con su aparato, das presupuesto, lo desmontas en el banco, encuentras el fallo, lo
+reparas y cobras. Con lo que ganas compras herramientas que desbloquean reparaciones más difíciles:
+de una bombilla LED fundida a cambiar un condensador cerámico en corto de una placa base.
+
+**MVP actual:** juego web (HTML5 Canvas + PWA) jugable en iPhone/iPad desde Safari, sin dependencias
+ni paso de compilación. Todo el arte (placas, pistas, conectores, clientes, tienda) se dibuja por código.
+
+## Cómo se juega
+
+1. **Mostrador:** el cliente describe el síntoma. Examina el aparato y elige presupuesto
+   (amigo / justo / caro; si te pasas, regatea o se va).
+2. **Taller:** elige herramienta en la barra inferior y toca la pieza.
+   - Tornillos: mantén pulsado con la punta correcta (Phillips, Torx, tri‑punta…).
+   - Conectores: desconéctalos antes de tirar de una pieza, o la dañarás.
+   - Multímetro: toca un componente para medirlo. Lupa/microscopio: mantén el dedo para ampliar.
+   - Soldador / aire caliente: mantén pulsado y **suelta en la zona verde**.
+   - Recambios: pide solo la pieza averiada; sale de tu bolsillo.
+3. **Entrega:** prueba, cierra con todos sus tornillos y entrega. Sin errores hay propina y reputación.
+
+## Contenido del MVP
+
+| Aparato | Averías |
+|---|---|
+| Bombilla LED | LED fundido, driver con condensador hinchado |
+| Mando a distancia | pilas sulfatadas, contactos corroídos, LED infrarrojo |
+| Placa base de PC | pila CR2032, condensador hinchado, MOSFET en corto, MLCC en corto, chip de BIOS |
+| Portátil | RAM, batería, ventilador, conector de carga con soldaduras agrietadas |
+| Mando de consola | batería, puerto USB‑C, *drift* de joystick |
+| Consola portátil | batería hinchada, ventilador, puerto USB‑C |
+| Smartphone | batería, placa de carga, módulo de cámara |
+
+Herramientas: manos, Phillips, palanca, kit de precisión, pinzas, multímetro, lupa, soldador,
+aire caliente y microscopio. Los aparatos y marcas son ficticios (sin diseños ni nombres con copyright).
+
+## Ejecutar y probar
+
+```bash
+node tools/serve.js 8080        # http://localhost:8080
+node tools/playtest.js          # bot: resuelve las 23 averías (29 variantes) con toques reales
+node tools/build.js             # dist/index.html autocontenido (un solo fichero)
+node tools/make-icons.js        # regenera los iconos de la app
+```
+
+`tools/playtest.js` necesita Playwright + Chromium. Comprueba que ninguna avería se queda sin
+solución con las herramientas que el juego declara necesarias.
+
+## Jugar en iPhone / iPad
+
+- **Ya:** sirve la carpeta por HTTPS (GitHub Pages, Cloudflare Pages, Netlify…), ábrela en Safari y
+  usa *Compartir → Añadir a pantalla de inicio*: se instala como app a pantalla completa y funciona
+  sin conexión (service worker).
+- **App Store / TestFlight:** empaquetar esta misma web con Capacitor (`npx cap add ios`) requiere un
+  Mac con Xcode y cuenta de Apple Developer. No cambia el código del juego.
+
+## Arquitectura
+
+| Fichero | Contenido |
+|---|---|
+| `js/core.js` | utilidades, guardado (localStorage), sonido sintetizado (WebAudio) |
+| `js/art.js` | primitivas de dibujo: PCB con pistas, chips, tornillos, soldaduras, personas, tienda |
+| `js/devices.js` | aparatos (piezas, dependencias, dibujo), averías y herramientas — **datos** |
+| `js/engine.js` | `Job`: reglas de desmontaje, diagnóstico, soldadura, prueba, puntuación y solucionador |
+| `js/main.js` | escenas (mostrador / taller), entrada táctil, HUD y menús |
+
+Añadir un aparato o una avería es añadir datos en `js/devices.js`; el solucionador (`Job.solve`) da
+las pistas del juego y valida automáticamente que el encargo tiene solución.
+
+## Hoja de ruta tras el MVP
+
+1. Arte: retratos y tienda con ilustración realista (los clientes actuales son semirrealistas).
+2. Gestos: hacer palanca deslizando, zoom con pellizco, arrastrar piezas a la bandeja.
+3. Más aparatos (auriculares, tablet, consola de sobremesa, monitor) y averías combinadas.
+4. Economía: alquiler, pedidos con plazo de entrega, clientes habituales, mejoras del local.
+5. Empaquetado nativo iOS (Capacitor), háptica y Game Center.
