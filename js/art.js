@@ -412,12 +412,13 @@
   A.toolIcon = function (c, id) {
     c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
     const driver = (col, thin) => {
-      c.translate(32, 32); c.rotate(-Math.PI / 4);
+      c.save(); c.translate(32, 32); c.rotate(-Math.PI / 4);
       c.fillStyle = A.lg(c, 0, -3, 0, 3, [[0, '#f2f2f2'], [1, '#7a7f87']]); c.fillRect(-26, thin ? -1.6 : -2.6, 30, thin ? 3.2 : 5.2);
       c.fillStyle = '#3b3f45'; c.beginPath(); c.moveTo(-26, -2.6); c.lineTo(-31, 0); c.lineTo(-26, 2.6); c.fill();
       c.fillStyle = A.lg(c, 0, -8, 0, 8, [[0, A.shade(col, 0.35)], [0.5, col], [1, A.shade(col, -0.35)]]);
       A.rr(c, 2, thin ? -5 : -8, 27, thin ? 10 : 16, thin ? 4 : 7); c.fill();
       c.fillStyle = 'rgba(0,0,0,.25)'; for (let i = 0; i < 4; i++) c.fillRect(8 + i * 5, thin ? -5 : -8, 1.6, thin ? 10 : 16);
+      c.restore();
     };
     if (id === 'hand') {
       c.fillStyle = A.lg(c, 16, 10, 48, 58, [[0, '#f1c9a5'], [1, '#c98f66']]);
@@ -428,7 +429,6 @@
     } else if (id === 'ph') driver('#d63a2f');
     else if (id === 'precision') {
       driver('#2d7dd2', true);
-      c.setTransform(c.getTransform().multiply(new DOMMatrix().rotate(45).translate(-32, -32)));
       c.fillStyle = '#c9ced6'; for (let i = 0; i < 4; i++) { A.rr(c, 36 + i * 6, 40, 4, 16, 1.5); c.fill(); }
       c.fillStyle = '#30343a'; A.rr(c, 33, 52, 28, 7, 2); c.fill();
     } else if (id === 'spudger') {

@@ -38,6 +38,26 @@
     if (env.powered && dev.powered) dev.powered(c, env);
   }
   const closedEnv = { fine: 0, powered: false, on: () => true };
+  /* Capas en caché: el aparato solo se redibuja cuando cambia su estado. Safari en iOS es lento
+     con sombras de canvas, así que cada fotograma se limita a copiar la capa y pintar animaciones. */
+  const M = 34;
+  function stateSig(job) {
+    let s = job.testedOk ? '1' : '0';
+    for (const p of job.dev.parts) { const t = job.st[p.id]; s += (t.on ? 'a' : 'b') + (t.plugged ? 'c' : 'd') + (t.faulty ? 'e' : 'f') + (t.pads ? t.pads.map((x) => x[0] + x[1]).join('') : ''); }
+    return s;
+  }
+  function layer(L, job, ppu, fine, sig) {
+    if (L.sig === sig && L.ppu === ppu && L.job === job && L.fine === fine) return L.cv;
+    const dev = job.dev, w = Math.ceil((dev.w + 2 * M) * ppu), h = Math.ceil((dev.h + 2 * M) * ppu);
+    if (!L.cv) L.cv = document.createElement('canvas');
+    if (L.cv.width !== w || L.cv.height !== h) { L.cv.width = w; L.cv.height = h; }
+    const k = L.cv.getContext('2d');
+    k.setTransform(1, 0, 0, 1, 0, 0); k.clearRect(0, 0, w, h); k.setTransform(ppu, 0, 0, ppu, M * ppu, M * ppu);
+    drawDevice(k, dev, job, { fine, powered: fine ? false : job.testedOk, on: (id) => job.st[id].on });
+    L.sig = sig; L.ppu = ppu; L.job = job; L.fine = fine;
+    return L.cv;
+  }
+  const mainLayer = {}, fineLayer = {};
 
   /* ================= interfaz común ================= */
   function hud() {
@@ -73,6 +93,7 @@
   const HAIRC = ['#1c1612', '#3a2a1c', '#6b4a2a', '#a8742a', '#d8b56a', '#7a2e1c'];
   const SHIRTS = ['#2d5d8a', '#8a2d3a', '#2f6b4a', '#4a4a55', '#c9a03a', '#7a4a8a', '#d9d4c8', '#1f2a3a', '#b85c2a', '#3a8a8a'];
   const EYES = ['#5a3a1c', '#3b2a18', '#4a6a8a', '#4a7a4a', '#6b5a3a'];
+  let custSeq = 0;
   function makeCustomer() {
     const r = Math.random, fem = r() < 0.5, old = r() < 0.25;
     const look = {
@@ -81,7 +102,8 @@
       beard: !fem && r() < 0.4 ? G.pick(['full', 'stubble']) : null, glasses: r() < 0.3,
       top: G.pick(['tee', 'shirt', 'hoodie']), shirt: G.pick(SHIRTS), eye: G.pick(EYES)
     };
-    return { name: G.pick(fem ? NAMES_F : NAMES_M), look, gen: r() * 0.35 - 0.15 };
+    A.dropCache('person:');
+    return { id: ++custSeq, name: G.pick(fem ? NAMES_F : NAMES_M), look, gen: r() * 0.35 - 0.15 };
   }
   function pickFault() {
     const s = st();
@@ -231,8 +253,9 @@
       if (C.phase === 'leave') { k = 1 - ease((t - C.t0) / 600); x = G.lerp(W * 0.16, W * 0.5, k); }
       const sc = (H * 0.46) / 420;
       ctx.save(); ctx.globalAlpha = G.clamp(k * 1.4, 0, 1);
-      ctx.translate(x, cy + H * 0.05 + Math.sin(t / 900) * 1.5); ctx.scale(sc, sc);
-      A.person(ctx, C.cust.look, C.mood); ctx.restore();
+      ctx.translate(x, cy + H * 0.05 + Math.sin(t / 900) * 1.5);
+      const pv = A.cache('person:' + C.cust.id + ':' + C.mood, 480, 490, (k) => { k.translate(240, 450); A.person(k, C.cust.look, C.mood); });
+      ctx.drawImage(pv, -240 * sc, -450 * sc, 480 * sc, 490 * sc); ctx.restore();
     }
     A.counter(ctx, W, H);
     if (C.cust && C.fault && C.phase !== 'enter' && C.phase !== 'leave') {
@@ -243,7 +266,8 @@
       ctx.save(); ctx.translate(W / 2, cy + (H - cy) * 0.35); ctx.scale(s, s * sq);
       if (rot) ctx.rotate(-Math.PI / 2);
       ctx.translate(-dev.w / 2, -dev.h / 2);
-      drawDevice(ctx, dev, null, closedEnv); ctx.restore();
+      const dv = A.cache('closed:' + dev.id, dev.w + 2 * M, dev.h + 2 * M, (k) => { k.translate(M, M); drawDevice(k, dev, null, closedEnv); });
+      ctx.drawImage(dv, -M, -M, dev.w + 2 * M, dev.h + 2 * M); ctx.restore();
     }
   }
 
@@ -309,6 +333,7 @@
     const aw = W - 14, ah = Math.max(120, H - top - bot);
     const s = Math.min(aw / dev.w, ah / dev.h);
     B.view = { s, ox: (W - dev.w * s) / 2, oy: top + (ah - dev.h * s) / 2 };
+    B.area = { top: top - 60, bot: H - bot };
   }
   function renderToolbar() {
     const own = st().tools;
@@ -317,7 +342,7 @@
     const lcd = $('#lcd'); lcd.classList.toggle('hidden', B.tool !== 'multimeter');
     if (B.tool === 'multimeter') { lcd.classList.remove('bad'); $('#lcdLabel').textContent = 'MULTÍMETRO'; $('#lcdValue').textContent = 'toca un componente'; }
   }
-  ACT.tool = (id) => { B.tool = id; B.hold = null; B.lens = null; renderToolbar(); markGuide(); if (id === 'lupa' || id === 'microscope') toast('Mantén el dedo sobre la placa para ampliar.'); };
+  ACT.tool = (id) => { B.tool = id; B.hold = null; B.lens = null; renderToolbar(); markGuide(); if ((id === 'lupa' || id === 'microscope') && !B.lensTip) { B.lensTip = true; toast('Mantén el dedo sobre la placa para ampliar.'); } };
   function renderTray() {
     const job = B.job; let h = '';
     job.tray.forEach((it, i) => {
@@ -454,6 +479,8 @@
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('touchmove', (e) => { if (e.target === cv) e.preventDefault(); }, { passive: false });
   document.addEventListener('gesturestart', (e) => e.preventDefault());
+  // iOS solo desbloquea el audio dentro de un gesto que termina (touchend / click)
+  document.addEventListener('touchend', () => G.audioUnlock(), { passive: true });
 
   function partCenter(p, pad) {
     if (pad != null && p.pads) return [p.pads[pad].x, p.pads[pad].y, Math.max(p.pads[pad].r * 1.8, 16)];
@@ -471,9 +498,10 @@
       if (h.h.mode === 'auto' && frac >= 1) { B.hold = null; applyResult(h.h.commit(1)); }
       else if (h.h.mode === 'gauge' && frac >= G.SOLDER.max) { B.hold = null; applyResult(h.h.commit(frac)); }
     }
-    const env = { fine: 0, powered: job.testedOk, on: (id) => job.st[id].on, spinId, spinAng };
+    const env = { fine: 0, powered: job.testedOk, on: (id) => job.st[id].on }, dev = job.dev, sig = stateSig(job);
+    ctx.drawImage(layer(mainLayer, job, v.s * dpr, 0, sig), v.ox - M * v.s, v.oy - M * v.s, (dev.w + 2 * M) * v.s, (dev.h + 2 * M) * v.s);
     ctx.save(); ctx.translate(v.ox, v.oy); ctx.scale(v.s, v.s);
-    drawDevice(ctx, job.dev, job, env);
+    if (spinId) { const sp = job.P[spinId]; A.screw(ctx, sp.shape.cx, sp.shape.cy, sp.shape.r, sp.head, spinAng); }
     // piezas que salen
     B.ghosts = B.ghosts.filter((g) => t - g.t0 < 300);
     B.ghosts.forEach((g) => {
@@ -517,13 +545,16 @@
     }
     // lupa / microscopio
     if (B.lens) {
-      const R = Math.min(W * 0.3, 128), mag = B.tool === 'lupa' ? 2.3 : 4.4;
-      let cx = G.clamp(B.lens.x, R + 8, W - R - 8), cy = B.lens.y - R - 40; if (cy < R + 64) cy = B.lens.y + R + 56;
+      const ar = B.area || { top: 60, bot: H - 200 }, mag = B.tool === 'lupa' ? 2.3 : 4.4;
+      const R = Math.min(W * 0.3, 128, (ar.bot - ar.top) * 0.34);
+      // siempre dentro de la zona visible del banco y, si puede, sin quedar bajo el dedo
+      let cx = G.clamp(B.lens.x, R + 8, W - R - 8), cy = G.clamp(B.lens.y - R - 40, ar.top + R, ar.bot - R);
+      if (Math.hypot(cx - B.lens.x, cy - B.lens.y) < R + 24) cx = G.clamp(B.lens.x > W / 2 ? B.lens.x - R - 46 : B.lens.x + R + 46, R + 8, W - R - 8);
       const lx = (B.lens.x - v.ox) / v.s, ly = (B.lens.y - v.oy) / v.s;
       ctx.save(); A.shadow(ctx, 24, 8, 'rgba(0,0,0,.7)'); ctx.fillStyle = '#1d3140'; A.circle(ctx, cx, cy, R); ctx.fill(); ctx.restore();
       ctx.save(); A.circle(ctx, cx, cy, R); ctx.clip();
-      ctx.translate(cx, cy); ctx.scale(v.s * mag, v.s * mag); ctx.translate(-lx, -ly);
-      drawDevice(ctx, job.dev, job, { fine: B.tool === 'lupa' ? 1 : 2, powered: false, on: env.on });
+      const Sx = v.s * mag, ppu = Math.min(Sx * dpr, Math.sqrt(5e6 / ((dev.w + 2 * M) * (dev.h + 2 * M))));
+      ctx.drawImage(layer(fineLayer, job, ppu, B.tool === 'lupa' ? 1 : 2, sig), cx - (lx + M) * Sx, cy - (ly + M) * Sx, (dev.w + 2 * M) * Sx, (dev.h + 2 * M) * Sx);
       ctx.restore();
       ctx.fillStyle = A.rg(ctx, cx, cy, R * 0.2, R, [[0, 'rgba(255,255,255,0)'], [0.8, 'rgba(255,255,255,.04)'], [1, 'rgba(200,230,255,.28)']], cx - R * 0.3, cy - R * 0.4);
       A.circle(ctx, cx, cy, R); ctx.fill();

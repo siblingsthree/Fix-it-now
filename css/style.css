@@ -1,15 +1,15 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; background: #0c0d0f; overflow: hidden; overscroll-behavior: none; }
+html, body { margin: 0; height: 100%; width: 100%; background: #0c0d0f; overflow: hidden; overscroll-behavior: none; position: fixed; top: 0; left: 0; }
 body {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   color: #f2efe9; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
 #app {
   position: relative; width: 100%; max-width: 540px; height: 100vh; height: 100dvh; margin: 0 auto; overflow: hidden;
-  background: #14161a;
+  background: #14161a; touch-action: manipulation;
   --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
 }
-#cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#cv { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 .hidden { display: none !important; }
 .grow { flex: 1; }
 button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
@@ -37,7 +37,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 #btnStore.ping { animation: ping 1.2s ease-in-out infinite; }
 
 /* ---------- mostrador ---------- */
-#counterUI { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+#counterUI { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; z-index: 3; }
 #counterUI > * { pointer-events: auto; }
 #bubble {
   position: absolute; left: 14px; right: 14px; top: calc(var(--sat) + 60px);
@@ -60,7 +60,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .cbtn.alt { background: #3a3e47; color: #f2efe9; box-shadow: 0 4px 0 #1d2025, 0 8px 18px #0008; }
 
 /* ---------- banco de trabajo ---------- */
-#benchUI { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+#benchUI { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; z-index: 4; }
 #benchUI > * { pointer-events: auto; }
 #benchTop {
   position: absolute; left: 0; right: 0; top: 0; padding: calc(var(--sat) + 8px) 10px 8px; display: flex; gap: 8px; align-items: center;
@@ -121,7 +121,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 @keyframes ping { 0%, 100% { box-shadow: 0 0 0 0 #9be28f00; } 50% { box-shadow: 0 0 0 5px #9be28fcc; } }
 
 /* ---------- modales ---------- */
-#modal { position: absolute; inset: 0; background: #000a; z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
+#modal { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: #000a; z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
 #sheet {
   width: 100%; max-height: 88%; overflow-y: auto; background: #1b1d22; border-radius: 22px 22px 0 0; padding: 18px 16px calc(var(--sab) + 18px);
   box-shadow: 0 -10px 40px #000c; border-top: 1px solid #ffffff22; touch-action: pan-y; -webkit-overflow-scrolling: touch;
@@ -134,7 +134,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 #sheet .muted { color: #a9a59c; font-size: 13px; }
 .row { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid #ffffff12; }
 .row:last-child { border-bottom: 0; }
-.row img { width: 46px; height: 46px; flex: 0 0 auto; background: #2a2d34; border-radius: 12px; }
+.row img { pointer-events: none; -webkit-user-drag: none; width: 46px; height: 46px; flex: 0 0 auto; background: #2a2d34; border-radius: 12px; }
 .row .txt { flex: 1; min-width: 0; }
 .row .txt b { display: block; font-size: 15px; }
 .row .txt span { display: block; font-size: 12.5px; color: #b3afa6; line-height: 1.3; }
@@ -170,3 +170,10 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 ul.how { margin: 8px 0 0; padding-left: 20px; font-size: 14.5px; line-height: 1.5; color: #dedad2; }
 
 @media (min-width: 541px) { #app { box-shadow: 0 0 60px #000; } }
+
+/* ---------- aviso de orientación ---------- */
+#rotate {
+  display: none; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 50; background: #14161a; color: #f2efe9;
+  align-items: center; justify-content: center; text-align: center; font-size: 18px; font-weight: 700; padding: 20px;
+}
+@media (orientation: landscape) and (max-height: 480px) { #rotate { display: flex; } }
