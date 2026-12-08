@@ -70,6 +70,23 @@
     return t;
   };
 
+  /* ---------- averías que se confunden entre sí ---------- */
+  const GROUPS = { bulb: ['bulb-led', 'bulb-driver'], remote: ['remote-cells', 'remote-spring', 'remote-ir'], laptop: ['laptop-bat', 'laptop-jack'],
+    pad: ['pad-battery', 'pad-usb'], hh: ['hh-battery', 'hh-usb'], phone: ['phone-battery', 'phone-sub'], spk: ['spk-battery', 'spk-usb'],
+    mobo: ['mobo-cap', 'mobo-fet'], lheat: ['laptop-fan', 'laptop-dust'], hheat: ['hh-fan', 'hh-dust'], cheat: ['con-fan', 'con-dust'], pad2: ['pad-drift', 'pad-sticky'] };
+  Object.keys(GROUPS).forEach((g) => GROUPS[g].forEach((id) => { const f = G.faultById(id); if (f) f.grp = g; }));
+  const CAUSE = { 'bulb-led': 'LED fundido', 'bulb-driver': 'Driver averiado', 'remote-cells': 'Pilas agotadas', 'remote-spring': 'Contactos sulfatados', 'remote-ir': 'LED infrarrojo',
+    'laptop-jack': 'Conector de carga (resoldar)', 'mobo-cap': 'Condensador hinchado', 'mobo-fet': 'MOSFET en corto', 'laptop-fan': 'Ventilador roto (cambiar)', 'laptop-dust': 'Polvo acumulado (limpiar)', 'hh-fan': 'Ventilador roto (cambiar)', 'hh-dust': 'Polvo acumulado (limpiar)',
+    'con-fan': 'Ventilador roto (cambiar)', 'con-dust': 'Polvo acumulado (limpiar)', 'pad-drift': 'Joystick gastado (cambiar)', 'pad-sticky': 'Suciedad pegajosa (limpiar)', 'mouse-dirty': 'Sensor sucio (limpiar)' };
+  G.causeName = (f) => CAUSE[f.id] || G.devices[f.dev].byId[[].concat(f.part)[0]].name;
+  G.partCost = (f) => (f.fix === 'reflow' || f.fix === 'clean' ? 0 : G.devices[f.dev].byId[[].concat(f.part)[0]].price);
+  T.diagWait = ['Vale, ábrelo. Pero no me lo destroces, ¿eh?', 'Mira lo que quieras, yo espero aquí.', '¿Y eso se cobra? Bueno, mira a ver.', 'Ábrelo, ábrelo. A ver qué sorpresa hay.'];
+
+  T.urgent = ['Y lo necesito para YA: pago lo que haga falta.', 'Me corre muchísima prisa, espero aquí mismo. Te pago un extra.', 'Tengo el coche en doble fila: si me lo haces ahora, te doy un plus.', 'Lo necesito en diez minutos. No es broma. Pago más.'];
+  T.urgentNoDiag = ['No tengo tiempo para que lo abras «a ver»: dime un precio.', 'Nada de mirar con calma: precio y a trabajar.'];
+  T.late = ['Llegas tarde. Te pago lo normal, y gracias.', 'Ya no llego… Te pago lo justo, el extra era por la prisa.'];
+  T.regHello = ['¡Hola otra vez! ', 'Aquí me tienes de nuevo. ', 'Ya sabes que solo me fío de ti. ', '¡Mi técnico de confianza! ', 'Otra vez yo, lo siento. '];
+
   /* ---------- reseñas ---------- */
   T.review = {
     5: ['Rápido, limpio y a buen precio. Así da gusto.', 'Me lo dejó como nuevo. Volveré seguro.', 'Un profesional de los que ya no quedan.', 'Lo iba a tirar y ahora funciona perfecto. Recomendadísimo.', 'Trato de diez y arreglo impecable.', 'Me explicó la avería sin tomarme por tonto. Cinco estrellas.'],
@@ -85,6 +102,7 @@
     cheap: ['¡Y encima baratísimo! No sé cómo le salen las cuentas.', 'Precio de amigo sin conocerme de nada. Un diez.'],
     pricey: ['Buen arreglo, pero se sube a la parra con los precios.', 'Funciona, sí. Pero menudo sablazo.']
   };
+  T.review.regular = ['Vuelvo siempre. Por algo será.', 'Mi taller de confianza desde hace tiempo.', 'Ya ni pregunto precio en otro sitio.'];
   G.rating = (s) => { const r = (s.reviews || []).slice(-10); return r.length ? r.reduce((a, x) => a + x.s, 0) / r.length : null; };
   // clientes que entran al día según la valoración media
   G.dayCapFor = (s) => { const n = (s.reviews || []).length, a = G.rating(s); return n < 3 ? 4 : a >= 4.6 ? 6 : a >= 4 ? 5 : a >= 3.2 ? 4 : a >= 2.4 ? 3 : 2; };

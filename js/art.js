@@ -357,6 +357,21 @@
       }
     }
   };
+  // suciedad pegajosa sobre una placa (refresco derramado, pelusa)
+  A.grime = function (c, sh) {
+    const rnd = G.rng(31), x = sh.x, y = sh.y, w = sh.w, h = sh.h;
+    c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+    for (let i = 0; i < 9; i++) {
+      const cx = x + w * (0.15 + rnd() * 0.7), cy = y + h * (0.15 + rnd() * 0.7), r = Math.min(w, h) * (0.08 + rnd() * 0.14);
+      c.fillStyle = A.rg(c, cx, cy, 0, r, [[0, 'rgba(120,72,30,.62)'], [0.7, 'rgba(110,70,34,.4)'], [1, 'rgba(110,70,34,0)']]);
+      c.beginPath(); c.ellipse(cx, cy, r, r * (0.55 + rnd() * 0.4), rnd() * 3, 0, TAU); c.fill();
+    }
+    for (let i = 0; i < 40; i++) {
+      c.fillStyle = 'rgba(' + (170 + rnd() * 40) + ',' + (160 + rnd() * 30) + ',' + (140 + rnd() * 30) + ',' + (0.3 + rnd() * 0.4) + ')';
+      c.beginPath(); c.ellipse(x + rnd() * w, y + rnd() * h, 2 + rnd() * 7, 1 + rnd() * 3, rnd() * 3, 0, TAU); c.fill();
+    }
+    c.restore();
+  };
   A.usbc = function (c, x, y, w, h, o) {
     o = o || {};
     A.metal(c, x, y, w, h, 5, { color: '#c3c7cd', blur: 4 });
@@ -466,6 +481,16 @@
       c.fillStyle = '#2b2e33'; A.rr(c, 38, 30, 13, 28, 5); c.fill();
       c.strokeStyle = 'rgba(255,140,50,.85)'; c.lineWidth = 2;
       [[-1, 0], [0, 1], [-1, 2]].forEach((d, i) => { c.beginPath(); c.moveTo(4, 20 + i * 4); c.quadraticCurveTo(-1 + d[0], 22 + i * 4, 1, 26 + i * 4 - 2); c.stroke(); });
+    } else if (id === 'brush') {
+      c.save(); c.translate(26, 34); c.rotate(-Math.PI / 4);
+      c.fillStyle = A.lg(c, 0, -5, 0, 5, [[0, '#d9a25a'], [1, '#8a5a24']]); A.rr(c, 0, -4.5, 28, 9, 4); c.fill();
+      c.fillStyle = A.lg(c, 0, -6, 0, 6, [[0, '#e8e8e8'], [1, '#8a8f97']]); c.fillRect(-7, -6, 8, 12);
+      c.fillStyle = '#2b2118'; c.beginPath(); c.moveTo(-7, -6); c.lineTo(-22, -8); c.lineTo(-24, 0); c.lineTo(-22, 8); c.lineTo(-7, 6); c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 1; for (let i = -4; i <= 4; i += 2) { c.beginPath(); c.moveTo(-8, i); c.lineTo(-22, i * 1.25); c.stroke(); }
+      c.restore();
+      c.fillStyle = A.lg(c, 0, 30, 0, 60, [[0, '#7fd0ff'], [1, '#2c7fc0']]); A.rr(c, 42, 34, 16, 26, 4); c.fill();
+      c.fillStyle = '#e9edf2'; A.rr(c, 46, 27, 8, 8, 2); c.fill();
+      c.fillStyle = '#fff'; A.rr(c, 44, 42, 12, 9, 1.5); c.fill(); A.text(c, 'IPA', 50, 46.5, 5.5, '#2c7fc0', 'center', '800');
     } else if (id === 'microscope') {
       c.fillStyle = '#2a2d32'; A.rr(c, 12, 52, 40, 7, 3); c.fill();
       c.strokeStyle = '#3b3f46'; c.lineWidth = 6; c.beginPath(); c.moveTo(44, 54); c.lineTo(44, 18); c.stroke();

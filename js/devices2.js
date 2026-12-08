@@ -194,7 +194,7 @@
       {
         id: 'fan', name: 'Ventilador', kind: 'module', shape: { cx: 164, cy: 460, r: 104 }, z: 20, under: ['top'], tool: ['hand', 'tweezers'], price: 14, defectLevel: 0,
         meter: { label: 'Motor del ventilador', ok: '18 Ω — bobinado OK', bad: 'OL — bobina abierta' },
-        draw(c, st) { A.fan(c, 164, 460, 104, { dusty: st.faulty, broken: st.faulty, ang: 0.4 }); }
+        draw(c, st) { A.fan(c, 164, 460, 104, { dusty: st.dirty, broken: st.faulty, ang: 0.4 }); }
       },
       S('f1', 76, 372, 9, 'ph', 'fan', ['top'], 26), S('f2', 252, 548, 9, 'ph', 'fan', ['top'], 26),
       plug({ id: 'fanPlug', name: 'Conector del ventilador', x: 300, y: 310, w: 40, h: 24, of: 'fan', tiny: true, under: ['top'], from: [252, 400], rest: [282, 356], colors: ['#d22', '#111', '#e9c21c'], z: 24 }),
@@ -213,6 +213,21 @@
 
   /* ---------- averías nuevas ---------- */
   G.faults.push(
+    { id: 'mouse-dirty', dev: 'mouse', part: 'pcb', fix: 'clean', tools: ['ph', 'brush'], price: 10, tier: 1, sym: 'El puntero va a saltos',
+      diag: 'Sensor óptico sucio o placa llena de pelusa: abrir y limpiar.',
+      lines: ['El puntero va a trompicones, como si tuviera hipo.', 'Desayuno encima del teclado y el ratón ya no apunta donde quiero.'] },
+    { id: 'laptop-dust', dev: 'laptop', part: 'fan', fix: 'clean', tools: ['ph', 'spudger', 'brush'], price: 24, tier: 2, sym: 'Se calienta y se apaga solo',
+      diag: 'Sobrecalentamiento: ventilador atascado o averiado.',
+      lines: ['Se pone a soplar como loco y al rato se apaga.', 'Lo uso en la cama, encima del edredón. ¿Tendrá algo que ver?'] },
+    { id: 'hh-dust', dev: 'handheld', part: 'fan', fix: 'clean', tools: ['precision', 'spudger', 'brush'], price: 22, tier: 3, sym: 'Ruido y sobrecalentamiento',
+      diag: 'Ventilador ruidoso: puede estar roto o solo lleno de polvo.',
+      lines: ['Sopla aire caliente y huele a polvo quemado.', 'La llevo siempre en la mochila, sin funda. Ahora ruge.'] },
+    { id: 'con-dust', dev: 'console', part: 'fan', fix: 'clean', tools: ['precision', 'spudger', 'brush'], price: 26, tier: 3, sym: 'Ruge como un avión y se apaga',
+      diag: 'Sobrecalentamiento: ventilador roto o colmatado de polvo.',
+      lines: ['Tengo gato. La consola está en el suelo. Hace un ruido infernal.', 'Lleva cinco años en el mueble de la tele sin abrirse nunca.'] },
+    { id: 'pad-sticky', dev: 'pad', part: 'pcb', fix: 'clean', tools: ['precision', 'spudger', 'brush'], price: 20, tier: 3, sym: 'Los botones se quedan pegados',
+      diag: 'Algo se ha derramado dentro o los joysticks están gastados.',
+      lines: ['Se me cayó un refresco encima. Solo un poco. Bueno, medio vaso.', 'Los botones se quedan hundidos y el personaje hace lo que quiere.'] },
     { id: 'mouse-cable', dev: 'mouse', part: 'cable', tools: ['ph'], price: 9, tier: 1, sym: 'Se desconecta al mover el cable',
       diag: 'Cable pelado a la salida del ratón: se cambia entero.',
       lines: ['El ratón se desconecta cada vez que lo muevo. El cable está pelado justo donde sale.', 'Hace "tu‑dún" de desconectar veinte veces al día. Me va a dar algo.', 'El gato se ha merendado el cable. ¿Se le puede poner otro?'] },

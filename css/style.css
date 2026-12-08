@@ -93,7 +93,7 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 }
 #toast.bad { border-color: #ff7b6b; color: #ffd9d3; }
 #toast.good { border-color: #9be28f; color: #e4ffdc; }
-#tray { display: flex; gap: 6px; overflow-x: auto; min-height: 36px; padding: 1px 1px 3px; scrollbar-width: none; touch-action: pan-x; }
+#tray { display: flex; gap: 6px; overflow-x: auto; align-items: stretch; height: 50px; min-height: 36px; padding: 1px 1px 3px; scrollbar-width: none; touch-action: pan-x; }
 #tray::-webkit-scrollbar, #toolbar::-webkit-scrollbar { display: none; }
 .chip {
   flex: 0 0 auto; background: #2a2d34; border: 1px solid #ffffff2a; border-radius: 10px; padding: 6px 10px; font-size: 13px; font-weight: 600;
@@ -193,3 +193,27 @@ button.pill { font-family: inherit; cursor: pointer; -webkit-appearance: none; a
 .note { min-width: 84px; padding: 13px 10px; border-radius: 6px; font-weight: 800; font-size: 18px; text-align: center; color: #1c2420; border: 2px solid #0003; box-shadow: 0 2px 5px #0007; font-variant-numeric: tabular-nums; }
 .note.n5 { background: #b9c7b4; } .note.n10 { background: #e3a59a; } .note.n20 { background: #9fbde0; } .note.n50 { background: #e8b46c; }
 .coin { width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px; color: #3a2c08; background: radial-gradient(circle at 35% 30%, #f6e3a1, #c49a2e); border: 2px solid #8a6a1c; box-shadow: 0 2px 4px #0007; }
+
+/* bandeja visual */
+.chip.pic { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 4px; }
+.chip.pic img { width: 40px; height: 40px; border-radius: 7px; background: #0f1113; border: 1px solid #ffffff1c; }
+.chip.traybtn { background: #3a2f1c; border-color: #e8a54a88; }
+.traybox { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px; margin: 6px 0 10px; border-radius: 14px; border: 3px solid #5b4a33; background: #1b2420 linear-gradient(#ffffff08 1px, transparent 1px) 0 0 / 100% 22px; box-shadow: inset 0 3px 12px #000a; min-height: 90px; }
+.traybox > p { grid-column: 1 / -1; text-align: center; }
+.tcard { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px 8px; border-radius: 10px; background: #262b30; border: 1px solid #ffffff1f; color: #f2efe9; font-size: 12px; line-height: 1.15; }
+.tcard img { width: 100%; max-width: 96px; aspect-ratio: 1; border-radius: 8px; background: #101214; }
+.tcard small { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: #aab2c0; }
+.tcard.new { border-color: #9be28f; } .tcard.new small { color: #9be28f; }
+.screwbox { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; border-radius: 10px; background: #1b2420; border: 2px solid #5b4a33; }
+.screwbox img { width: 30px; height: 30px; }
+
+/* urgencias, mejoras por vídeo, cuenta */
+#clock { font-style: normal; font-weight: 800; margin-right: 6px; padding: 2px 8px; border-radius: 9px; background: #2f6b4a; color: #fff; font-size: 13px; white-space: nowrap; }
+#clock.hot { background: #a83232; }
+.perk { width: 44px; height: 44px; flex: none; border-radius: 11px; display: grid; place-items: center; background: #2a3d57; color: #9cc8ff; font-size: 18px; }
+.sbtn.vid { background: #2a5d9a; color: #fff; }
+.field { display: block; width: 100%; min-height: 50px; margin-top: 10px; padding: 0 14px; border-radius: 12px; border: 1px solid #ffffff2a; background: #14171b; color: #f2efe9; font-size: 16px; -webkit-user-select: text; user-select: text; }
+#adSim { position: fixed; inset: 0; z-index: 99; display: grid; place-items: center; background: #000d; padding: 24px; }
+.adbox { width: min(340px, 100%); padding: 22px 18px; border-radius: 18px; background: #1d2026; color: #f2efe9; text-align: center; border: 1px solid #ffffff22; }
+.adbox small { letter-spacing: .12em; color: #9cc8ff; font-weight: 800; } .adbox b { display: block; font-size: 22px; margin: 26px 0 8px; } .adbox p { margin: 0 0 18px; color: #aab2c0; }
+#sheet p.pos { color: #9be28f; } #sheet p.neg { color: #ff9c8f; }

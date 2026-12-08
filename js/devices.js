@@ -377,7 +377,7 @@
       {
         id: 'fan', name: 'Ventilador', kind: 'module', shape: { x: 226, y: 150, w: 128, h: 128 }, z: 20, under: ['back'], tool: ['hand', 'tweezers'], price: 9, defectLevel: 0,
         meter: { label: 'Motor del ventilador', ok: '12 Ω — bobinado OK', bad: 'OL — bobina abierta' },
-        draw(c, st) { A.fan(c, 290, 214, 64, { dusty: st.faulty, broken: st.faulty }); }
+        draw(c, st) { A.fan(c, 290, 214, 64, { dusty: st.dirty, broken: st.faulty }); }
       },
       S('f1', 238, 162, 8, 'ph0', 'fan', ['back'], 26), S('f2', 342, 266, 8, 'ph0', 'fan', ['back'], 26),
       plug({ id: 'fanPlug', name: 'Conector del ventilador', x: 152, y: 300, w: 40, h: 26, of: 'fan', tiny: true, under: ['back'], from: [232, 262], rest: [214, 318], colors: ['#d22', '#111', '#e9c21c'], z: 22 }),
@@ -543,7 +543,7 @@
       {
         id: 'fan', name: 'Ventilador', kind: 'module', shape: { x: 400, y: 90, w: 140, h: 140 }, z: 20, under: ['bottom'], tool: ['hand', 'tweezers'], price: 12, defectLevel: 0,
         meter: { label: 'Motor del ventilador', ok: '9 Ω — bobinado OK', bad: 'OL — bobina abierta' },
-        draw(c, st) { A.fan(c, 470, 160, 70, { dusty: st.faulty, broken: st.faulty, ang: 0.9 }); }
+        draw(c, st) { A.fan(c, 470, 160, 70, { dusty: st.dirty, broken: st.faulty, ang: 0.9 }); }
       },
       S('lf1', 412, 102, 8, 'ph', 'fan', ['bottom'], 26), S('lf2', 528, 218, 8, 'ph', 'fan', ['bottom'], 26),
       plug({ id: 'fanPlug', name: 'Conector del ventilador', x: 346, y: 86, w: 40, h: 24, of: 'fan', tiny: true, under: ['bottom'], from: [404, 106], rest: [376, 128], bend: [0, -6], colors: ['#d22', '#111', '#e9c21c'], z: 22 }),
@@ -775,6 +775,7 @@
   G.TIER_NAMES = ['', 'bombillas, mandos y pilas', 'portátiles y altavoces', 'consolas, móviles y baterías', 'soldadura de conectores y componentes', 'microsoldadura en placa base'];
   G.tierOf = (rep) => G.TIERS.filter((v) => rep >= v).length;
   G.RENT = 5; // gastos del local por día y nivel
+  G.RENT_DAYS = 3; // el alquiler se paga cada tantos días
   G.faultById = (id) => G.faults.find((f) => f.id === id);
 
   G.tools = [
@@ -783,6 +784,7 @@
     { id: 'spudger', name: 'Palanca de plástico', price: 8, desc: 'Abre carcasas a presión y despega baterías sin dañarlas.' },
     { id: 'precision', name: 'Kit de precisión', price: 25, desc: 'Puntas Torx, tri‑punta y Phillips diminutas para consolas y móviles.' },
     { id: 'tweezers', name: 'Pinzas', price: 10, desc: 'Conectores y componentes diminutos.' },
+    { id: 'brush', name: 'Brocha e isopropílico', price: 12, desc: 'Quita polvo y suciedad pegajosa. Muchas «averías» son solo mugre.' },
     { id: 'multimeter', name: 'Multímetro', price: 35, desc: 'Mide tensión, continuidad y cortos. Imprescindible para diagnosticar.' },
     { id: 'lupa', name: 'Lupa con luz', price: 22, desc: 'Revela soldaduras agrietadas y pines dañados.' },
     { id: 'iron', name: 'Soldador', price: 65, desc: 'Desuelda y suelda componentes. Mantén pulsado y suelta en la zona verde.' },

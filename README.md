@@ -27,8 +27,31 @@ ni paso de compilación. Todo el arte (placas, pistas, conectores, clientes, tie
 - **Presupuestos proporcionales al aparato:** 6 € por una bombilla, 45–70 € por un portátil, 75–90 € por microsoldadura.
 - **Herramientas de gama profesional:** de 8 € (palancas) a 320 € (microscopio estéreo).
 - **Reputación ★:** decide qué te traen (★ 4 portátiles, ★ 10 consolas y móviles, ★ 18 soldadura, ★ 28 microsoldadura).
-- **Gastos del local:** 5 € por día y nivel de reputación, desde el segundo día.
-- **Pistas:** usar la pista fuera del tutorial anula la propina. Pedir un recambio que no hacía falta resta una estrella.
+- **Alquiler cada 3 días:** 5 € por día y nivel de reputación, cobrado de golpe. Si no llegas, quedas en números
+  rojos, pierdes fama y no puedes comprar herramientas hasta remontar.
+- **Almacén de recambios:** la pieza que pides y no montas se guarda y sale gratis en otro encargo del mismo aparato.
+  Cambiar una pieza que estaba bien resta una estrella.
+- **Pistas:** usar la pista fuera del tutorial anula la propina.
+
+## Presupuestar con dudas
+
+- **Síntomas que engañan.** Varias averías comparten síntoma (LED o driver, batería o conector, ventilador roto o solo
+  polvo) y a veces el cliente describe una y dentro hay otra.
+- **A ojo:** eliges la causa y el precio sin abrir. Si te quedas corto, la diferencia la pones tú.
+- **Abrir primero:** diagnosticas en el taller y presupuestas sobre seguro, pero el cliente acepta peor el precio.
+- **Urgencias:** algunos clientes pagan un 30 % más si entregas antes de que se agote el reloj; no dejan diagnosticar.
+- **Cobro:** hay que contar los billetes; algunos pagan de menos y otros piden fiado y vuelven (o no) con otro arreglo.
+- **Clientes habituales:** quien se va con 5 ★ puede volver; regatea menos y no hace trampas al pagar.
+- **Limpieza:** con la brocha y el isopropílico se arreglan sin recambio ventiladores con polvo y placas pegajosas.
+
+## Anuncios y partida en la nube
+
+- **Mejoras con vídeo** (`js/services.js`): alfombrilla magnética, flux de calidad y pulsera antiestática solo se
+  consiguen viendo anuncios con recompensa. Son ventajas, no llaves: ningún encargo depende de ellas.
+- `G.ads.showRewarded()` elige proveedor: AdMob nativo (app empaquetada con Capacitor), Google H5 Games Ads (web) o,
+  si no hay ninguno, un anuncio de prueba simulado.
+- **Cuenta:** apodo + contraseña (sin correo) contra `/api/register`, `/api/login` y `/api/save` del Worker que sirve
+  el juego; la partida se sube al terminar cada encargo. Sin esa API el juego guarda solo en el dispositivo.
 
 ## Chapuzas, garantías y reseñas
 
@@ -47,15 +70,15 @@ ni paso de compilación. Todo el arte (placas, pistas, conectores, clientes, tie
 | Bombilla LED | LED fundido, driver con condensador hinchado |
 | Mando a distancia | pilas sulfatadas, contactos corroídos, LED infrarrojo |
 | Placa base de PC | pila CR2032, condensador hinchado, MOSFET en corto, MLCC en corto, chip de BIOS |
-| Portátil | RAM, batería, ventilador, conector de carga con soldaduras agrietadas |
-| Mando de consola | batería, puerto USB‑C, *drift* de joystick |
-| Consola portátil | batería hinchada, ventilador, puerto USB‑C |
+| Portátil | RAM, batería, ventilador, polvo en el ventilador, conector de carga con soldaduras agrietadas |
+| Mando de consola | batería, puerto USB‑C, *drift* de joystick, refresco derramado |
+| Consola portátil | batería hinchada, ventilador, polvo, puerto USB‑C |
 | Smartphone | batería, placa de carga, módulo de cámara |
-| Ratón de ordenador | cable pelado, doble clic (microinterruptor), rueda (codificador) |
+| Ratón de ordenador | cable pelado, sensor sucio, doble clic (microinterruptor), rueda (codificador) |
 | Altavoz Bluetooth | cono rajado, batería agotada, puerto USB‑C |
-| Consola de sobremesa | ventilador, fuente de alimentación, puerto HDMI |
+| Consola de sobremesa | ventilador, polvo, fuente de alimentación, puerto HDMI |
 
-Herramientas: manos, Phillips, palanca, kit de precisión, pinzas, multímetro, lupa, soldador,
+Herramientas: manos, Phillips, palanca, kit de precisión, pinzas, brocha e isopropílico, multímetro, lupa, soldador,
 aire caliente y microscopio. Los aparatos y marcas son ficticios (sin diseños ni nombres con copyright).
 
 ## Ejecutar y probar
@@ -88,6 +111,7 @@ solución con las herramientas que el juego declara necesarias.
 | `js/talk.js` | diálogos, personalidades de cliente y textos de reseñas |
 | `js/devices.js` | aparatos (piezas, dependencias, dibujo), averías y herramientas — **datos** |
 | `js/engine.js` | `Job`: reglas de desmontaje, diagnóstico, soldadura, prueba, puntuación y solucionador |
+| `js/services.js` | mejoras por vídeo, capa de anuncios y cliente de la partida en la nube |
 | `js/main.js` | escenas (mostrador / taller), entrada táctil, HUD y menús |
 
 Añadir un aparato o una avería es añadir datos en `js/devices.js`; el solucionador (`Job.solve`) da

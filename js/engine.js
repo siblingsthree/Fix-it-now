@@ -10,6 +10,7 @@
   const toolName = (id) => (G.toolById(id) || { name: id }).name;
   const plugTools = (p) => (p.tiny ? ['tweezers', 'spudger'] : ['hand', 'tweezers', 'spudger']);
   G.SOLDER = { lo: 0.5, hi: 0.8, dur: 1700, max: 1.2 };
+  G.hasPerk = (id) => !!(G.state && G.state.perks && G.state.perks.includes(id));
 
   class Job {
     constructor(fault, opts) {
@@ -20,6 +21,7 @@
       this.st = {};
       this.dev.parts.forEach((p) => { this.st[p.id] = { on: true, plugged: true, faulty: false, pads: p.pads ? p.pads.map(() => 'ok') : null }; });
       if (fault.fix === 'reflow') { const pd = this.st[this.target].pads; pd[0] = 'cracked'; pd[pd.length - 1] = 'cracked'; }
+      else if (fault.fix === 'clean') this.st[this.target].dirty = true;
       else this.st[this.target].faulty = true;
       this.tray = []; this.mistakes = []; this.spent = 0; this.testedOk = false; this.tests = 0; this.hints = 0; this.forced = {}; this.bought = [];
     }
@@ -56,6 +58,7 @@
         if (!s.on) return { ok: false, why: 'missing', part: p.id };
         if (s.pads && !s.pads.every(HOLDS)) return { ok: false, why: 'joint', part: p.id };
         if (s.faulty) return { ok: false, why: 'fault', part: p.id };
+        if (s.dirty) return { ok: false, why: 'dirt', part: p.id };
       }
       return { ok: true };
     }
@@ -80,7 +83,7 @@
         const need = DRIVER[p.head];
         if (tool !== 'ph' && tool !== 'precision') return { ok: false, msg: 'Es un tornillo ' + HEADNAME[p.head] + ': usa un destornillador.' };
         if (tool !== need) return { ok: false, msg: 'Esta punta no encaja: es un tornillo ' + HEADNAME[p.head] + ' (' + toolName(need) + ').' };
-        return { hold: { dur: 620, mode: 'auto', sfx: 'screw', spin: s.on ? -1 : 1, commit() { s.on = !s.on; return { ok: true, sfx: 'tap' }; } } };
+        return { hold: { dur: G.hasPerk('mat') ? 370 : 620, mode: 'auto', sfx: 'screw', spin: s.on ? -1 : 1, commit() { s.on = !s.on; return { ok: true, sfx: 'tap' }; } } };
       }
       if (p.kind === 'plug') {
         const tl = plugTools(p);
@@ -89,6 +92,11 @@
         const miss = p.needs.find((n) => !this.st[n].on);
         if (miss) return { ok: false, msg: 'Primero coloca: ' + this.P[miss].name + '.' };
         s.plugged = true; this.touch(); return { ok: true, sfx: 'plug', msg: p.name + ': conectado.' };
+      }
+      if (tool === 'brush') {
+        if (!s.on) return { ok: false, msg: 'Ahí no hay nada que limpiar.' };
+        if (!s.dirty) return { ok: false, msg: p.name + ': está limpio. La suciedad se ve a simple vista.' };
+        return { hold: { dur: 1500, mode: 'auto', sfx: 'air', commit() { s.dirty = false; J.touch(); return { ok: true, sfx: 'blip', msg: p.name + ': como nuevo. Pruébalo.' }; } } };
       }
       // soldador / aire caliente sobre pads
       if (tool === 'iron' || tool === 'hotair') {
@@ -125,16 +133,18 @@
         return { ok: false, msg: 'Antes retira: ' + lp.name + '.' };
       }
       if (s.pads && s.pads.some((x) => x !== 'open')) return { ok: false, msg: 'Sigue soldado. ' + (p.heat === 'hotair' ? 'Caliéntalo con aire caliente.' : 'Desuelda todos sus puntos con el soldador.') };
-      s.on = false; this.tray.push({ part: id, faulty: s.faulty, isNew: false }); s.faulty = false; this.touch();
+      s.on = false; this.tray.push({ part: id, faulty: s.faulty, isNew: !!s.isNew, dirty: !!s.dirty }); s.faulty = false; s.isNew = false; s.dirty = false; this.touch();
       return { ok: true, sfx: p.kind === 'cover' ? 'pop' : 'lift', removed: id, msg: p.name + ': retirado.' };
     }
 
     canBuy(id) { return this.P[id].price != null; }
-    buy(id) {
+    buy(id, free) { // free: sale del almacén del taller
       const p = this.P[id];
-      this.spent = G.cents(this.spent + p.price); this.bought.push(id); this.tray.push({ part: id, faulty: false, isNew: true });
-      return { ok: true, sfx: 'buy', msg: 'Recambio pedido: ' + p.name + ' (' + G.eur(p.price) + ').' };
+      if (!free) this.spent = G.cents(this.spent + p.price);
+      this.tray.push({ part: id, faulty: false, isNew: true });
+      return { ok: true, sfx: 'buy', msg: free ? 'Del almacén: ' + p.name + '.' : 'Recambio pedido: ' + p.name + ' (' + G.eur(p.price) + ').' };
     }
+    leftovers() { return this.tray.filter((it) => it.isNew).map((it) => it.part); }
     install(idx) {
       const it = this.tray[idx]; if (!it) return { ok: false };
       const p = this.P[it.part], s = this.st[it.part];
@@ -143,7 +153,7 @@
       if (miss) return { ok: false, msg: 'Primero coloca: ' + this.P[miss].name + '.' };
       const cov = p.under.find((u) => this.st[u].on);
       if (cov) return { ok: false, msg: 'No hay acceso: lo tapa ' + this.P[cov].name + '.' };
-      s.on = true; s.faulty = it.faulty; if (s.pads) s.pads = s.pads.map(() => 'open');
+      s.on = true; s.faulty = it.faulty; s.isNew = !!it.isNew; s.dirty = !!it.dirty; if (s.pads) s.pads = s.pads.map(() => 'open');
       this.tray.splice(idx, 1); this.touch();
       return { ok: true, sfx: p.kind === 'cover' ? 'pop' : 'plug', installed: it.part, msg: p.name + ': colocado.' + (s.pads ? ' Ahora suéldalo.' : '') };
     }
@@ -160,15 +170,16 @@
     }
     result() {
       const works = this.works().ok, miss = this.screwsOut();
-      const need = this.fault.fix === 'reflow' ? null : this.target;
-      const extra = this.bought.filter((id, i, a) => (id !== need || a.indexOf(id) !== i)).map((id) => 'Recambio innecesario: ' + this.P[id].name);
-      const mistakes = this.mistakes.concat(extra.filter((v, i, a) => a.indexOf(v) === i));
-      let stars = 5 - Math.min(3, mistakes.length) - (miss ? 1 : 0);
+      const need = this.fault.fix === 'reflow' || this.fault.fix === 'clean' ? null : this.target;
+      const extra = this.dev.parts.filter((p) => this.st[p.id].on && this.st[p.id].isNew && p.id !== need).map((p) => 'Cambiaste una pieza que estaba bien: ' + p.name);
+      const mistakes = this.mistakes.concat(extra);
+      const forgiven = G.hasPerk('esd') && mistakes.length ? 1 : 0; // pulsera antiestática
+      let stars = 5 - Math.min(3, mistakes.length - forgiven) - (miss ? 1 : 0);
       stars = Math.max(1, stars);
       if (!works) stars = 1;
       const pay = !works ? 0 : stars <= 2 ? Math.round(this.quote * 0.6) : this.quote;
       const tip = works && stars === 5 && !this.hints ? Math.max(1, Math.round(this.quote * 0.15)) : 0;
-      return { works, stars, missingScrews: miss, mistakes, hinted: this.hints > 0, risk: this.risks(), pay, tip, spent: this.spent, net: G.cents(pay + tip - this.spent), rep: !works ? -2 : stars - 3 };
+      return { works, stars, missingScrews: miss, mistakes, forgiven, hinted: this.hints > 0, risk: this.risks(), pay, tip, spent: this.spent, net: G.cents(pay + tip - this.spent), rep: !works ? -2 : stars - 3 };
     }
 
     /* Siguiente paso recomendado (pistas y pruebas automáticas) */
@@ -198,6 +209,7 @@
         return { a: 'install', part: id, item: idx };
       }
       const T = this.target, ts = S[T];
+      if (ts.dirty && ts.on) return access(T) || { a: 'clean', part: T, tool: 'brush' };
       if (ts.faulty && ts.on) return remove(T);
       if (!ts.on && !this.tray.some((it) => it.part === T && !it.faulty)) return { a: 'buy', part: T };
       const needsCover = (p) => p.needs.some((n) => P[n].kind === 'cover' && !S[n].on);
@@ -229,6 +241,7 @@
         case 'remove': return 'Retira «' + n + '» con: ' + t + '.';
         case 'desolder': return (st.tool === 'hotair' ? 'Calienta «' : 'Desuelda el punto marcado de «') + n + '» con: ' + t + ' (mantén pulsado).';
         case 'solder': return 'Suelda «' + n + '» con: ' + t + '. Mantén pulsado y suelta en la zona verde.';
+        case 'clean': return 'Limpia «' + n + '» con: ' + t + ' (mantén pulsado).';
         case 'buy': return 'Pide el recambio «' + n + '» en Recambios.';
         case 'install': return 'Coloca «' + n + '» tocándolo en la bandeja.';
         case 'test': return 'Pulsa Probar para comprobar que funciona.';
