@@ -18,7 +18,7 @@
     A.flat = !!env.wall; dev.base(c, env); A.flat = false; // con canto 3D, la sombra la pone el canto
     for (const p of dev.sorted) {
       const s = job ? job.st[p.id] : CLOSED;
-      if (job ? !job.visible(p.id) : p.under.length > 0) continue;
+      if (job ? !job.visible(p.id) || job.gone(p.id) : p.under.length > 0) continue;
       if (p.kind === 'screw') {
         if (job && !job.st[p.holds].on) continue;
         if (s.on) A.screw(c, p.shape.cx, p.shape.cy, p.shape.r, p.head, env.spinId === p.id ? env.spinAng : 0.4);
@@ -85,6 +85,7 @@
 
   /* ================= interfaz común ================= */
   function hud() {
+    tutSettle();
     const s = st();
     $('#money').textContent = G.eur(s.money); $('#money').style.color = s.money < 0 ? '#ff8f8f' : '';
     $('#rep').textContent = '★ ' + G.fmtRating(G.rating(s));
@@ -107,13 +108,55 @@
     $('#sheet').innerHTML = html; $('#sheet').dataset.dismiss = '0'; $('#modal').classList.remove('hidden'); $('#sheet').scrollTop = 0; sheetBack = back || null;
   }
   function closeSheet() { $('#modal').classList.add('hidden'); const b = sheetBack; sheetBack = null; if (b) b(); }
+  const ACT = {};
   let toastT = 0;
-  function toast(msg, cls) {
+  function toast(msg, cls, ms) {
     if (!msg) return;
     const el = $('#toast'); el.textContent = msg; el.className = cls || ''; clearTimeout(toastT);
-    toastT = setTimeout(() => el.classList.add('hidden'), 2600);
+    toastT = setTimeout(() => el.classList.add('hidden'), ms || 2600);
   }
-  const ACT = {};
+  // aviso que baja desde arriba en cualquier pantalla (lección completada)
+  let bannerT = 0;
+  function banner(msg) {
+    const el = $('#banner'); el.textContent = msg; el.classList.remove('hidden'); clearTimeout(bannerT);
+    bannerT = setTimeout(() => el.classList.add('hidden'), 5200);
+  }
+  /* ---------- primeros días: lecciones, consejos de primera vez ---------- */
+  const TU = G.tut;
+  if (TU.veteran(S0)) TU.get(S0).off = true; // partidas empezadas antes de existir el tutorial
+  function tutSettle() {
+    const got = TU.settle(); if (!got.length) return;
+    G.saveState(); G.sfx('coin');
+    banner(got.map((L) => 'Lección completada: «' + L.title + '». El gremio de reparadores te premia con ' + G.eur(L.reward) + '.').join(' ') + (TU.finished() ? ' Ya te sabes lo básico: los manuales siguen en el menú ☰.' : ''));
+  }
+  // algo hecho por primera vez que cuenta para una lección
+  function did(id) { if (TU.mark(id)) { G.saveState(); hud(); } }
+  const tipBox = (id) => { const t = TU.tip(id); return t ? '<div class="coach">' + esc(t) + '</div>' : ''; };
+  function lessonHTML(i, full) {
+    const L = G.lessons[i], open = TU.open(i), paid = TU.get().paid[i];
+    let h = '<div class="lesson' + (paid ? ' done' : '') + '"><div class="lhead"><b>Día ' + (i + 1) + ' · ' + esc(L.title) + '</b><span>' + (paid ? '✓ +' + G.eur(L.reward) : open ? TU.count(L) + ' / ' + L.tasks.length : 'se abre el día ' + (i + 1)) + '</span></div>';
+    if (open) L.tasks.forEach((t, k) => { const ok = TU.taskDone(L, k); h += '<div class="task' + (ok ? ' ok' : '') + '"><i>' + (ok ? '✓' : '') + '</i><div><b>' + esc(t.text) + '</b>' + (ok || !full ? '' : '<span>' + esc(t.help) + '</span>') + '</div></div>'; });
+    return h + '</div>';
+  }
+  // lecciones abiertas y sin terminar (para el cierre del día)
+  const lessonsDue = () => G.lessons.map((L, i) => i).filter((i) => TU.open(i) && !TU.get().paid[i]);
+  function tutMorning(i) {
+    const L = G.lessons[i], late = lessonsDue().filter((j) => j < i);
+    sheet('<h2>Lección del día ' + (i + 1) + '</h2><p>' + esc(L.intro) + '</p>' + lessonHTML(i, true) +
+      '<p class="muted">Completa las tres y el gremio de reparadores te premia con ' + G.eur(L.reward) + '.</p><p class="pos">' + esc(L.extra) + '</p>' +
+      (late.length ? '<h3>Pendiente de días anteriores</h3>' + late.map((j) => lessonHTML(j, true)).join('') : '') +
+      '<button class="big" data-act="tutgo">A trabajar</button>');
+  }
+  ACT.tutgo = () => { sheetBack = null; closeSheet(); startCustomer(); };
+  function tutSheet() {
+    const on = TU.on();
+    sheet('<h2>Primeros días</h2><p class="muted">Una lección corta por día: tres tareas y un pequeño premio. ' + TU.total() + ' de ' + TU.all() + ' tareas hechas.</p>' +
+      G.lessons.map((L, i) => lessonHTML(i, true)).join('') +
+      '<button class="big alt" data-act="tuttoggle">' + (on ? 'Desactivar lecciones y consejos' : 'Activar lecciones y consejos') + '</button><button class="big" data-act="menu">Volver</button>');
+    $('#sheet').dataset.dismiss = '1';
+  }
+  ACT.tut = () => tutSheet();
+  ACT.tuttoggle = () => { const t = TU.get(); t.off = !t.off; G.saveState(); hud(); tutSheet(); };
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-act]'); if (!el || el.disabled) return;
     G.audioUnlock(); const fn = ACT[el.dataset.act]; if (fn) { G.sfx('tap'); fn(el.dataset.arg, el); }
@@ -157,8 +200,9 @@
     const x = Math.random() * tot; return pool[w.findIndex((v) => x <= v)] || pool[0];
   }
   const C = { cust: null, fault: null, phase: 'idle', t0: 0, mood: 'neutral', quote: 0, level: '', result: null };
-  function bubble(name, text) {
-    const b = $('#bubble');
+  function bubble(name, text, tipId) {
+    const b = $('#bubble'), tip = tipId && text ? TU.tip(tipId) : '';
+    $('#bubTip').textContent = tip; $('#bubTip').classList.toggle('hidden', !tip);
     if (!text) { b.classList.add('hidden'); return; }
     $('#bubName').textContent = name; $('#bubText').textContent = text; b.classList.remove('hidden');
   }
@@ -184,7 +228,7 @@
     setTimeout(() => {
       if (C.phase !== 'enter') return;
       C.phase = 'return';
-      bubble(C.cust.name + ' · vuelve', TK.say(TK.back[p.cause] || TK.back.damage, { sym: C.fault.sym }));
+      bubble(C.cust.name + ' · vuelve', TK.say(TK.back[p.cause] || TK.back.damage, { sym: C.fault.sym }), 'back');
       const miss = missingTools(C.fault);
       btns([miss.length ? { label: 'Garantía: te falta ' + G.toolById(miss[0]).name, act: 'warranty', dis: true } : { label: 'Repararlo en garantía (gratis)', act: 'warranty' },
         { label: 'Devolverle ' + G.eur(p.paid), act: 'refund', alt: true }]);
@@ -251,7 +295,7 @@
       if (C.phase !== 'enter') return;
       C.phase = 'talk';
       const tag = C.urgent ? G.pick(TK.urgent) : Math.random() < 0.6 ? G.pick(TK.pers[C.cust.pers].tag) : '';
-      bubble(C.cust.name, G.pick(C.cust.reg ? TK.regHello : TK.hello) + C.line + (tag ? ' ' + tag : ''));
+      bubble(C.cust.name, G.pick(C.cust.reg ? TK.regHello : TK.hello) + C.line + (tag ? ' ' + tag : ''), C.urgent ? 'urgent' : 'hello');
       btns([{ label: 'Examinar y presupuestar', act: 'examine' }]);
     }, 900);
   }
@@ -282,12 +326,15 @@
         '<div class="sum total"><span>Caja del día</span><span class="' + (earned >= 0 ? 'pos' : 'neg') + '">' + G.eur(earned) + '</span></div>' +
         '<p class="muted">Valoración ' + (avg == null ? 'sin reseñas aún' : '★ ' + G.fmtRating(avg)) + ': mañana entrarán ' + cap + ' clientes.</p>' +
         '<p class="muted">Fama ' + s.rep + ': te traen ' + G.TIER_NAMES[T] + (next != null ? '. Con fama ' + next + ' llegarán ' + G.TIER_NAMES[T + 1] + '.' : '. Ya te confían lo más difícil.') + '</p>' +
+        (rentDue ? '' : tipBox('rent')) + (TU.on() && lessonsDue().length ? '<h3>Primeros días</h3>' + lessonsDue().map((i) => lessonHTML(i, false)).join('') : '') +
         '<button class="big" data-act="newday">Abrir mañana</button><button class="big alt" data-act="store">Ir a la tienda</button>');
       return;
     }
     if (buyerDue()) startBuyer(); else startCustomer();
   }
-  ACT.newday = () => { const s = st(); s.day++; s.dayServed = 0; s.dayEarned = 0; s.daySales = 0; s.dayBuyers = 0; s.dayHelper = 0; s.dayCap = G.dayCapFor(s); G.saveState(); G.cloud.touch(); closeSheet(); hud(); startCustomer(); };
+  ACT.newday = () => { const s = st(); s.day++; s.dayServed = 0; s.dayEarned = 0; s.daySales = 0; s.dayBuyers = 0; s.dayHelper = 0; s.dayCap = G.dayCapFor(s); G.saveState(); G.cloud.touch(); closeSheet(); hud();
+    // las primeras mañanas, la lección del día antes de abrir
+    if (TU.on() && s.day <= G.lessons.length && !TU.get().paid[s.day - 1]) tutMorning(s.day - 1); else startCustomer(); };
 
   /* ---------- compradores: entran a por un producto y no gastan turno de reparación ---------- */
   function buyerDue() {
@@ -312,7 +359,7 @@
     setTimeout(() => {
       if (C.phase !== 'enter') return;
       C.phase = 'shop';
-      bubble(C.cust.name + ' · viene a comprar', TK.say(TK.buyAsk, { n: g.ask }));
+      bubble(C.cust.name + ' · viene a comprar', TK.say(TK.buyAsk, { n: g.ask }), 'buyer');
       buyerBtns();
     }, 900);
   }
@@ -350,11 +397,12 @@
   // segunda avería descubierta al diagnosticar: entra en el presupuesto
   const seen2 = () => (C.job && C.job.extra && C.job.extra.state === 'quoted' ? C.job.extra.fault : null);
   const quoteBase = (f) => Math.round((f.price + (seen2() ? seen2().price : 0)) * rush());
+  const MANBTN = '<button class="big alt" data-act="manual">Consultar el manual del aparato</button>';
   function quoteSheet() {
     const sh = C.shown || C.fault, dev = G.devices[sh.dev], cands = candidates();
     if (cands.length === 1) C.guess = cands[0].id;
     const g = C.guess && G.faultById(C.guess);
-    let h = '<h2>' + esc(dev.name) + '</h2><p class="muted">Síntoma: «' + esc(sh.sym) + '»</p>' +
+    let h = '<h2>' + esc(dev.name) + '</h2><p class="muted">Síntoma: «' + esc(sh.sym) + '»</p>' + tipBox(cands.length > 1 && !g ? 'doubt' : 'quote') +
       '<h3>Tu valoración</h3><p>' + esc(C.diag ? 'Lo has abierto: presupuesta lo que has visto dentro.' : sh.diag) + '</p>';
     if (!g) {
       h += '<h3>¿Qué avería presupuestas?</h3><p class="muted">' + (C.diag ? 'Elige la que has encontrado.' : 'Sin abrirlo no hay certeza. Si te quedas corto, la diferencia la pones tú.') + '</p>';
@@ -365,7 +413,7 @@
       });
       if (C.urgent) h += '<p class="muted">«' + esc(G.pick(TK.urgentNoDiag)) + '»</p>';
       else if (!C.diag) h += '<button class="big alt" data-act="diag">Abrir y diagnosticar primero</button><p class="muted">Verás la avería real, pero el cliente espera y no siempre acepta el precio después.</p>';
-      sheet(h + '<button class="big alt" data-act="decline">No puedo repararlo</button>'); return;
+      sheet(h + MANBTN + '<button class="big alt" data-act="decline">No puedo repararlo</button>'); return;
     }
     const miss = missingTools(g), dis = miss.length ? ' disabled' : '';
     const base = quoteBase(g), low = Math.round(base * 0.8), fair = base, high = Math.round(base * 1.35), two = seen2();
@@ -380,7 +428,7 @@
       '<button class="price mid" data-act="quote" data-arg="fair"' + dis + '><b>' + fair + ' €</b><span>Justo</span></button>' +
       '<button class="price" data-act="quote" data-arg="high"' + dis + '><b>' + high + ' €</b><span>Caro</span></button></div>' +
       (miss.length ? '<button class="big" data-act="store">Ir a la tienda</button>' : '') +
-      (cands.length > 1 ? '<button class="big alt" data-act="reguess">Cambiar de avería</button>' : '') +
+      (cands.length > 1 ? '<button class="big alt" data-act="reguess">Cambiar de avería</button>' : '') + MANBTN +
       '<button class="big alt" data-act="decline">No puedo repararlo</button>');
   }
   ACT.guess = (id) => { C.guess = id; quoteSheet(); };
@@ -399,7 +447,7 @@
     const f = G.faultById(C.guess) || C.fault, s = st();
     const base = quoteBase(f), price = level === 'low' ? Math.round(base * 0.8) : level === 'high' ? Math.round(base * 1.35) : base;
     C.fairPrice = base;
-    sheetBack = null; closeSheet(); C.level = level;
+    sheetBack = null; closeSheet(); C.level = level; did('quote');
     const avg = G.rating(s), wait = C.diag ? (G.hasUp('coffee') ? 0.3 : 1) : 0; // esperar al diagnóstico cansa, salvo con café
     const p = level === 'low' ? 1 : level === 'fair' ? 0.96 - 0.16 * wait : G.clamp(0.4 + s.rep * 0.012 + C.cust.gen + (avg == null ? 0 : (avg - 4) * 0.1) - 0.12 * wait + (G.hasSvc('warranty') ? 0.12 : 0), 0.12, 0.9);
     if (Math.random() <= p) {
@@ -459,7 +507,7 @@
       r.card = true; bubble(C.cust.name, doneLine() + ' ' + G.pick(TK.cardPay)); G.sfx('coin'); setTimeout(finishJob, 1700); return;
     }
     if (r.pay >= 10 && s.done >= 3 && !C.cust.reg && Math.random() < (TK.fiadoP[pers] || 0.1)) {
-      C.phase = 'fiado'; C.mood = 'neutral'; r.tip = 0; bubble(C.cust.name, G.pick(TK.fiadoAsk));
+      C.phase = 'fiado'; C.mood = 'neutral'; r.tip = 0; bubble(C.cust.name, G.pick(TK.fiadoAsk), 'fiado');
       btns([{ label: 'Vale, te lo apunto', act: 'fiado', arg: 'yes' }, { label: 'Sin pago no sale de aquí', act: 'fiado', arg: 'no', alt: true }]);
       return;
     }
@@ -485,7 +533,7 @@
     setTimeout(() => {
       if (C.phase !== 'cash') return;
       G.sfx('coin');
-      sheet('<h2>Cobro</h2><p>A cobrar: <b>' + G.eur(r.pay) + '</b>' + (r.debtPaid ? ' + <b>' + G.eur(r.debtPaid) + '</b> que te debía' : '') + '.</p>' +
+      sheet('<h2>Cobro</h2>' + tipBox('cash') + '<p>A cobrar: <b>' + G.eur(r.pay) + '</b>' + (r.debtPaid ? ' + <b>' + G.eur(r.debtPaid) + '</b> que te debía' : '') + '.</p>' +
         '<p class="muted">Esto es lo que deja en el mostrador. Cuéntalo antes de cobrar:</p><div class="cash">' + cashHTML(given) + '</div>' +
         (G.hasUp('till') ? '<p class="muted">🧾 La caja registradora marca: <b>' + G.eur(given) + '</b></p>' : '') +
         '<button class="big" data-act="cash" data-arg="ok">Está bien: cobrar</button><button class="big alt" data-act="cash" data-arg="claim">Aquí falta dinero</button>');
@@ -494,7 +542,7 @@
   ACT.cash = (a) => {
     const P = C.pay; if (!P || C.phase !== 'cash') return;
     const r = P.r; let wait = 350;
-    sheetBack = null; closeSheet(); C.phase = 'deliver';
+    sheetBack = null; closeSheet(); C.phase = 'deliver'; did('cash');
     if (P.short && a === 'ok') { r.shorted = P.short; r.pay -= P.short; }                     // te la ha colado
     else if (P.short) { r.caught = P.short; bubble(C.cust.name, G.pick(TK.shortCaught)); wait = 1700; }
     else if (a === 'claim') { r.falseClaim = true; P.revAdj -= 1; C.mood = 'angry'; bubble(C.cust.name, G.pick(TK.shortFalse)); G.sfx('err'); wait = 1900; }
@@ -545,6 +593,7 @@
     s.money = G.cents(s.money + cashIn); s.rep = Math.max(0, s.rep + r.rep); s.dayEarned = G.cents(s.dayEarned + cashIn); s.lastFault = job.fault.id;
     if (r.works) {
       s.done++; if (r.stars === 5) s.perfect++;
+      if (r.stars === 5 && !job.hinted && !P.first) TU.mark('solo');
       s.kinds = s.kinds || {}; s.kinds[job.fault.id] = 1; s.devsDone = s.devsDone || {}; s.devsDone[job.fault.dev] = 1;
       if (sec && (sec.state === 'accepted' || sec.state === 'gift' || sec.state === 'quoted')) s.kinds[sec.fault] = 1;
       if (r.rush) s.rushOk = (s.rushOk || 0) + 1;
@@ -557,7 +606,7 @@
   }
   function resultSheet(r, firstWin) {
     const stars = '★'.repeat(r.stars) + '<i>' + '★'.repeat(5 - r.stars) + '</i>';
-    let h = '<h2>' + (r.warranty ? (r.works ? 'Garantía resuelta' : 'Garantía fallida') : r.abandoned ? 'Encargo abandonado' : r.works ? 'Reparación entregada' : 'Reparación fallida') + '</h2><div class="stars">' + stars + '</div>';
+    let h = '<h2>' + (r.warranty ? (r.works ? 'Garantía resuelta' : 'Garantía fallida') : r.abandoned ? 'Encargo abandonado' : r.works ? 'Reparación entregada' : 'Reparación fallida') + '</h2><div class="stars">' + stars + '</div>' + tipBox('result');
     if (r.mistakes.length || r.missingScrews) {
       h += '<h3>Fallos</h3>' + r.mistakes.map((m) => '<p class="neg">• ' + esc(m) + '</p>').join('') +
         (r.missingScrews ? '<p class="neg">• Te han sobrado ' + r.missingScrews + ' tornillo' + (r.missingScrews > 1 ? 's' : '') + '</p>' : '');
@@ -619,7 +668,7 @@
       '<p class="muted">La valoración media decide cuántos clientes entran al día (hoy ' + (s.dayCap || 4) + '; mañana ' + G.dayCapFor(s) + ') y cuánto aceptan pagar.</p>' +
       '<p class="muted">Fama ' + s.rep + ': te traen ' + G.TIER_NAMES[T0] + (next != null ? '. Con fama ' + next + ': ' + G.TIER_NAMES[T0 + 1] + '.' : '.') + '</p>';
     h += all.length ? all.slice(0, 8).map((v) => '<div class="row rv"><div class="txt"><b>' + esc(v.n) + ' <span class="muted">· día ' + v.d + '</span></b>' + reviewHTML(v) + '</div></div>').join('') : '<p>Aún no tienes reseñas. Los clientes opinan después de cada encargo.</p>';
-    sheet(h + '<button class="big alt" data-act="close">Cerrar</button>'); $('#sheet').dataset.dismiss = '1';
+    sheet(h + '<button class="big alt" data-act="close">Cerrar</button>'); $('#sheet').dataset.dismiss = '1'; did('reviews');
   };
   ACT.nextcust = () => { sheetBack = null; closeSheet(); endVisit(); };
 
@@ -662,7 +711,8 @@
     if (tab) storeTab = tab;
     const s = st(), ready = G.goalsReady(s).length;
     let h = '<h2>Tienda</h2><div class="tabs">' + TABS.map((t) => '<button class="tab' + (t[0] === storeTab ? ' on' : '') + '" data-act="stab" data-arg="' + t[0] + '">' + t[1] + (t[0] === 'goals' && ready ? '<i>' + ready + '</i>' : '') + '</button>').join('') + '</div>' +
-      (s.money < 0 ? '<p class="neg">Estás en números rojos: primero toca remontar.</p>' : '') + '<p class="muted">Tienes <b>' + G.eur(s.money) + '</b> · fama ' + s.rep + '.</p>';
+      (s.money < 0 ? '<p class="neg">Estás en números rojos: primero toca remontar.</p>' : '') + '<p class="muted">Tienes <b>' + G.eur(s.money) + '</b> · fama ' + s.rep + '.</p>' + tipBox('store');
+    if (storeTab === 'local') TU.mark('rent');
     h += storeTab === 'goods' ? goodsTab(s) : storeTab === 'local' ? localTab(s) : storeTab === 'goals' ? goalsTab(s) : toolsTab(s);
     h += '<button class="big alt" data-act="close">Cerrar</button>';
     const back = C.phase === 'quote' ? quoteSheet : (st().dayServed >= (st().dayCap || 4) && C.phase === 'idle' ? nextOrDay : null);
@@ -748,7 +798,7 @@
   ACT.buyup = (id) => { const s = st(), u = G.upById(id); if (!u || G.hasUp(id) || s.money < u.price) return; s.money = G.cents(s.money - u.price); s.ups = (s.ups || []).concat([id]); G.saveState(); G.sfx('buy'); hud(); again(); };
   ACT.buygood = (id) => {
     const s = st(), g = G.goodById(id); if (!g || s.money < g.cost || G.goodsCount(s) >= G.shelfCap(s)) return;
-    s.money = G.cents(s.money - g.cost); s.goods = s.goods || {}; s.goods[id] = (s.goods[id] || 0) + 1; G.saveState(); G.sfx('buy'); hud(); again(); buyerBtns();
+    s.money = G.cents(s.money - g.cost); s.goods = s.goods || {}; s.goods[id] = (s.goods[id] || 0) + 1; TU.mark('good'); G.saveState(); G.sfx('buy'); hud(); again(); buyerBtns();
   };
   // fungibles: en la Tienda se pagan de la caja; desde el banco es un pedido urgente, más caro, que se descuenta del encargo
   ACT.buycons = (id) => {
@@ -816,6 +866,8 @@
   function menuSheet() {
     const s = st();
     sheet('<h2>Fix It Now</h2><p class="muted">Reparaciones completadas: ' + s.done + ' · Perfectas: ' + s.perfect + ' · Herramientas: ' + s.tools.length + '/' + G.tools.length + '</p>' +
+      '<button class="big alt" data-act="manuals">Manuales de taller</button>' +
+      '<button class="big alt" data-act="tut">Primeros días: ' + (TU.on() ? TU.total() + ' / ' + TU.all() : 'desactivado') + '</button>' +
       '<button class="big alt" data-act="stab" data-arg="goals">Objetivos: ' + G.goalsDone(s) + ' / ' + G.goals.length + '</button>' +
       '<button class="big alt" data-act="sound">Sonido: ' + (s.sound ? 'activado' : 'silenciado') + '</button>' +
       '<button class="big alt" data-act="account">' + (G.cloud.user ? 'Cuenta: ' + esc(G.cloud.user) : 'Guardar en la nube (iniciar sesión)') + '</button>' +
@@ -877,6 +929,8 @@
   const HOWTO = '<ul class="how"><li><b>Mostrador:</b> escucha al cliente, examina el aparato y da un presupuesto.</li>' +
     '<li><b>Taller:</b> elige una herramienta abajo y toca la pieza. Los tornillos y las soldaduras se hacen manteniendo pulsado.</li>' +
     '<li><b>Diagnóstico:</b> mira, mide con el multímetro y usa la lupa. Pide solo el recambio que haga falta: lo pagas tú.</li>' +
+    '<li><b>Manual:</b> el libro del taller explica cada aparato por dentro y cada avería, paso a paso. Consultarlo es gratis.</li>' +
+    '<li><b>Aparatos mojados:</b> la corrosión solo sale en la cubeta de ultrasonidos, y la cubeta no cabe dentro del aparato: saca la placa entera, báñala y vuelve a montarla.</li>' +
     '<li><b>Entrega:</b> prueba, cierra con todos sus tornillos y entrega. Sin errores ni pistas, hay propina.</li>' +
     '<li><b>Cobro:</b> cuenta los billetes antes de cobrar; hay quien paga de menos y quien pide que le fíes.</li>' +
     '<li><b>Sorpresas:</b> a veces hay una segunda avería que nadie mencionó. Si la encuentras, avisa al cliente y cobra más… o cállatela y arriésgate.</li>' +
@@ -887,9 +941,143 @@
   function introSheet() {
     sheet('<div class="hero"><div class="logo">FIX IT NOW</div><div class="tagline">Tu taller de reparaciones</div></div>' +
       '<p>Acabas de abrir un pequeño taller con un destornillador y muchas ganas. Empieza por lo sencillo, compra herramientas y llega a reparar placas base a nivel de componente.</p>' +
-      HOWTO + '<button class="big" data-act="start">Abrir la tienda</button>');
+      (TU.on() ? '<h3>Tus primeros días</h3><p class="muted">Cada mañana, una lección corta: tres tareas y un pequeño premio. La de hoy:</p>' + lessonHTML(0, true) + '<p class="pos">' + esc(G.lessons[0].extra) + '</p>' : HOWTO) +
+      '<button class="big" data-act="start">Abrir la tienda</button>');
   }
   ACT.start = () => { sheetBack = null; closeSheet(); startCustomer(); };
+
+  /* ================= manual de taller: un libro por aparato, por páginas =================
+     1 por dentro · 2 abrir y desmontar · 3 síntomas · 4… una página por avería. El contenido lo da guide.js. */
+  const GD = G.guide, MAN = { id: null, page: 0, ctx: null, back: null };
+  const BASICS = [{ k: 'method', t: 'El método' }, { k: 'tools', t: 'Herramientas' }, { k: 'words', t: 'Vocabulario' }];
+  const manPages = (id) => (id === 'basics' ? BASICS : [{ k: 'inside', t: 'Por dentro' }, { k: 'open', t: 'Abrir y desmontar' }, { k: 'sym', t: 'Síntomas' }].concat(GD.faults(id).map((f) => ({ k: 'fault', f, t: GD.title(f) }))));
+  const pageOf = (id, fid) => manPages(id).findIndex((p) => p.f && p.f.id === fid);
+  // el aparato abierto y sano, con las piezas iguales agrupadas bajo un mismo número
+  function manLegend(dev) {
+    const job = new G.Job(G.faults.find((f) => f.dev === dev.id), { rnd: () => 0 }), order = { board: 0, module: 1, plug: 2 }, groups = [];
+    dev.parts.forEach((p) => { const t = job.st[p.id]; t.faulty = false; t.dirty = false; if (t.pads) t.pads = t.pads.map(() => 'ok'); if (p.kind === 'cover') t.on = false; });
+    dev.parts.filter((p) => order[p.kind] != null).sort((a, b) => order[a.kind] - order[b.kind] || partCenter(a)[1] - partCenter(b)[1] || partCenter(a)[0] - partCenter(b)[0]).forEach((p) => {
+      const desc = GD.part(dev, p); let g = groups.find((x) => x.desc === desc && x.kind === p.kind);
+      if (!g) groups.push(g = { desc, kind: p.kind, parts: [] });
+      g.parts.push(p);
+    });
+    groups.forEach((g, i) => {
+      g.n = i + 1; g.name = g.parts[0].name;
+      if (g.parts.length > 1) { const nm = g.parts.map((p) => p.name); let k = 0; while (nm.every((x) => x[k] && x[k] === nm[0][k])) k++; g.name = nm[0].slice(0, k).replace(/\s+[A-Z]?$/, '').trim() + ' (×' + nm.length + ')'; }
+      g.hidden = g.parts.every((p) => !job.visible(p.id));
+    });
+    return { job, groups };
+  }
+  function manPicture(dev, L) {
+    const el = $('#manCv'); if (!el) return;
+    const pad = 26, k = 2, sc = Math.min(($('#sheet').clientWidth - 32) / (dev.w + pad * 2), 380 / (dev.h + pad * 2));
+    el.width = Math.round((dev.w + pad * 2) * sc * k); el.height = Math.round((dev.h + pad * 2) * sc * k);
+    el.style.width = Math.round(el.width / k) + 'px'; el.style.height = Math.round(el.height / k) + 'px';
+    const c = el.getContext('2d'); c.setTransform(sc * k, 0, 0, sc * k, pad * sc * k, pad * sc * k);
+    try { drawDevice(c, dev, L.job, { fine: 0, wall: false, powered: false, on: (id) => L.job.st[id].on }); } catch (e) { /* la lámina es un extra */ }
+    const R = 11 / sc, pts = [];
+    L.groups.forEach((g) => g.parts.forEach((p) => {
+      if (!L.job.visible(p.id)) return;
+      const q = partCenter(p), sh = p.shape, half = sh.r != null ? sh.r : sh.rx != null ? Math.min(sh.rx, sh.ry) : Math.min(sh.w, sh.h) / 2, a = { n: g.n, x: q[0], y: q[1], x0: q[0], y0: q[1] };
+      if (half < R * 1.3) { // pieza pequeña: el número va al lado, para no taparla
+        const dx = a.x - dev.w / 2, dy = a.y - dev.h / 2, d = Math.hypot(dx, dy) || 1; a.x += (dx / d) * (half + R * 1.25); a.y += (dy / d) * (half + R * 1.25);
+      }
+      pts.push(a);
+    }));
+    for (let it = 0; it < 40; it++) for (let i = 0; i < pts.length; i++) { // los números que se pisan se apartan
+      const a = pts[i];
+      for (let j = 0; j < i; j++) { const b = pts[j], dx = a.x - b.x, dy = a.y - b.y, d = Math.hypot(dx, dy), min = R * 2.15; if (d < min) { const ux = d ? dx / d : 1, uy = d ? dy / d : 0, m = (min - d) / 2; a.x += ux * m; a.y += uy * m; b.x -= ux * m; b.y -= uy * m; } }
+      a.x = G.clamp(a.x, R - pad * 0.6, dev.w - R + pad * 0.6); a.y = G.clamp(a.y, R - pad * 0.6, dev.h - R + pad * 0.6);
+    }
+    c.lineWidth = 2 / sc; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 ' + (R * 1.25) + 'px -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+    pts.forEach((a) => { if (Math.hypot(a.x - a.x0, a.y - a.y0) > R * 0.7) { c.strokeStyle = '#fff'; c.beginPath(); c.moveTo(a.x0, a.y0); c.lineTo(a.x, a.y); c.stroke(); c.fillStyle = '#fff'; c.beginPath(); c.arc(a.x0, a.y0, 3 / sc, 0, TAU); c.fill(); } });
+    pts.forEach((a) => { c.fillStyle = '#f0a23b'; c.strokeStyle = '#1b1205'; c.beginPath(); c.arc(a.x, a.y, R, 0, TAU); c.fill(); c.stroke(); c.fillStyle = '#2b1a05'; c.fillText(String(a.n), a.x, a.y + R * 0.06); });
+  }
+  function pageInside(dev, L) {
+    let h = '<p>' + esc(GD.intro(dev)) + '</p><canvas id="manCv" class="manpic"></canvas><p class="muted" style="text-align:center">' + (GD.covers(dev).length ? 'Con ' + GD.covers(dev).map((p) => '«' + esc(p.name) + '»').join(' y ') + ' fuera' : 'Tal cual llega al taller') + '. Cada número es una pieza de la lista.</p><h3>Qué es cada cosa</h3>';
+    L.groups.forEach((g) => {
+      const p = g.parts[0], over = g.hidden ? p.under.map((u) => dev.byId[u]).filter((u) => u.kind !== 'cover')[0] : null;
+      h += '<div class="mpart"><i>' + g.n + '</i><div><b>' + esc(g.name) + (p.price != null ? ' <small>recambio ' + G.eur(p.price) + '</small>' : '') + '</b><span>' + esc(g.desc) + (over ? ' En la lámina no se ve: está debajo de «' + esc(over.name) + '».' : '') + '</span></div></div>';
+    });
+    return h;
+  }
+  function pageOpen(dev, L) {
+    const covers = GD.covers(dev);
+    let h = '<h3>Cómo se abre</h3><ol class="msteps">' + covers.map((p) => { const held = GD.heldBy(dev, p); return '<li><b>' + esc(p.name) + '.</b> ' + (held.length ? 'La sujetan ' + esc(held.join(', ')) + '. Después sale' : 'No lleva tornillos: sale') + ' con: ' + esc(GD.toolList(p.tool)) + '.</li>'; }).join('') + '</ol>' +
+      '<p class="muted">Si tiras de una tapa con algún tornillo puesto, la marcas: una estrella menos.</p><h3>Qué sujeta cada pieza</h3>';
+    L.groups.filter((g) => g.kind === 'module' || (g.kind === 'board' && !g.parts[0].fixed)).forEach((g) => {
+      const p = g.parts[0], held = GD.heldBy(dev, p);
+      h += '<div class="row"><div class="txt"><b>' + esc(g.name) + '</b><span>' + (held.length ? 'La sujetan: ' + esc(held.join(' · ')) : 'No la sujeta nada') + '. Se retira con: ' + esc(GD.toolList(p.tool)) + '.' + (p.kind === 'board' ? ' Solo hay que sacarla si está mojada, para bañarla en la cubeta.' : '') + '</span></div></div>';
+    });
+    return h + '<p class="muted">Para montar, el orden inverso: la pieza, su conector, sus tornillos y, al final, la tapa.</p>';
+  }
+  function pageSym(dev) {
+    const fs = GD.faults(dev.id), sym = MAN.ctx && MAN.ctx.dev === dev.id ? MAN.ctx.sym : null, hit = sym ? GD.suspects(dev.id, sym).map((f) => f.id) : [], seen = {};
+    let h = '<p class="muted">Busca lo que cuenta el cliente y toca la avería para ver cómo se confirma y cómo se repara.</p>';
+    if (hit.length) h += '<div class="coach">Tu cliente dice: «' + esc(sym) + '». ' + (hit.length > 1 ? 'Encajan ' + hit.length + ' averías (en verde): hay que mirar o medir para saber cuál es.' : 'Solo encaja una avería (en verde).') + '</div>';
+    const row = (f) => '<button class="mrow' + (hit.includes(f.id) ? ' hit' : '') + '" data-act="manfault" data-arg="' + f.id + '"><div><b>«' + esc(f.sym) + '»</b><span>' + esc(GD.title(f)) + ' · ' + GD.fixName(f).toLowerCase() + ' · ' + GD.howSeen(f) + '</span></div><i>pág. ' + (pageOf(dev.id, f.id) + 1) + ' ›</i></button>';
+    // primero lo que encaja con el cliente; las averías que se confunden entre sí van en el mismo recuadro
+    fs.slice().sort((a, b) => hit.includes(b.id) - hit.includes(a.id)).forEach((f) => {
+      if (seen[f.id]) return;
+      const grp = f.grp ? fs.filter((x) => x.grp === f.grp) : [f]; grp.forEach((x) => { seen[x.id] = 1; });
+      h += grp.length > 1 ? '<div class="mgrp"><small>Se confunden: a veces el cliente describe una y por dentro es la otra</small>' + grp.map(row).join('') + '</div>' : row(f);
+    });
+    return h;
+  }
+  function pageFault(dev, f) {
+    const ids = [].concat(f.part), cost = G.partCost(f), twins = f.grp ? G.faults.filter((x) => x.grp === f.grp && x.id !== f.id) : [], cons = f.tools.map((t) => G.consOfTool(t)).filter(Boolean);
+    return '<h2>' + esc(GD.title(f)) + '</h2><p class="muted">' + GD.fixName(f) + ' · precio justo ' + f.price + ' € · ' + (cost ? 'recambio ' + G.eur(cost) : 'sin recambio') + '</p>' +
+      '<h3>Lo que cuenta el cliente</h3><p>«' + esc(f.sym) + '»</p><h3>Qué está pasando</h3><p>' + esc(GD.why(f)) + '</p>' +
+      '<h3>Cómo confirmarlo</h3><ul class="how">' + GD.checks(f).map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
+      (twins.length ? '<p class="muted">No lo confundas con ' + twins.map((x) => '<button class="mlink" data-act="manfault" data-arg="' + x.id + '">' + esc(GD.title(x)) + ' (pág. ' + (pageOf(dev.id, x.id) + 1) + ')</button>').join(' ni con ') + ': el cliente lo cuenta casi igual.</p>' : '') +
+      '<h3>Herramientas</h3><div class="tags"><span class="tag">✓ Manos</span>' + f.tools.map((t) => '<span class="tag' + (st().tools.includes(t) ? '">✓ ' : ' no">✗ ') + esc(G.toolById(t).name) + '</span>').join('') + '</div>' +
+      (cons.length ? '<p class="muted">Gasta fungibles: ' + cons.map((c) => esc(c.name.toLowerCase())).join(', ') + '.</p>' : '') +
+      '<h3>Reparación paso a paso</h3>' + (ids.length > 1 ? '<p class="muted">Ejemplo con «' + esc(dev.byId[ids[0]].name) + '». Si la averiada es otra, los pasos son los mismos sobre ella.</p>' : '') +
+      '<ol class="msteps">' + GD.steps(f).map((x) => '<li>' + esc(x) + '</li>').join('') + '</ol>' +
+      '<h3>Las cuentas</h3><div class="sum"><span>Precio justo</span><span>' + f.price + ' €</span></div><div class="sum"><span>Recambio</span><span class="' + (cost ? 'neg">−' + G.eur(cost) : 'muted">no lleva') + '</span></div>' +
+      '<div class="sum total"><span>Te queda</span><span class="pos">' + G.eur(G.cents(f.price - cost)) + '</span></div>';
+  }
+  const pageMethod = () => '<p>Da igual el aparato: un buen técnico sigue siempre el mismo orden.</p><ol class="msteps">' + GD.method.map((m) => '<li><b>' + esc(m[0]) + '.</b> ' + esc(m[1]) + '</li>').join('') + '</ol>' +
+    '<h3>Lo que quita estrellas</h3><ul class="how">' + GD.stars.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul><p class="muted">Con 5 estrellas y sin usar la pista, el cliente deja propina.</p>';
+  const pageTools = () => '<p class="muted">Para qué sirve cada herramienta. Las que te faltan se compran en la Tienda.</p>' + G.tools.map((t) => '<div class="row"><img alt="" src="' + A.toolIconURL(t.id) + '"><div class="txt"><b>' + esc(t.name) +
+    (st().tools.includes(t.id) ? ' <span class="pos">✓ la tienes</span>' : ' <span class="neg">' + G.eur(t.price) + '</span>') + '</b><span>' + esc(GD.toolUse[t.id] || '') + '</span></div></div>').join('');
+  const pageWords = () => '<p class="muted">Lo que verás en el multímetro y en estos manuales, sin tecnicismos.</p>' + GD.words.map((w) => '<div class="row"><div class="txt"><b>' + esc(w[0]) + '</b><span>' + esc(w[1]) + '</span></div></div>').join('');
+  const manExit = () => '<button class="big alt" data-act="manclose">' + (MAN.back ? 'Volver al presupuesto' : scene === 'bench' ? 'Volver al taller' : 'Cerrar') + '</button>';
+  function manRender() {
+    const id = MAN.id, pages = manPages(id), n = pages.length, i = MAN.page = G.clamp(MAN.page, 0, n - 1), pg = pages[i], dev = id === 'basics' ? null : G.devices[id];
+    const L = pg.k === 'inside' || pg.k === 'open' ? manLegend(dev) : null;
+    const h = '<div class="mhead"><button class="hbtn icon" data-act="manpage" data-arg="-1"' + (i ? '' : ' disabled') + ' aria-label="Página anterior">‹</button>' +
+      '<div class="mtitle"><b>' + esc(dev ? 'Manual · ' + dev.name : 'Manual del aprendiz') + '</b><span>Página ' + (i + 1) + ' de ' + n + ' · ' + esc(pg.t) + '</span></div>' +
+      '<button class="hbtn icon" data-act="manpage" data-arg="1"' + (i < n - 1 ? '' : ' disabled') + ' aria-label="Página siguiente">›</button></div>' +
+      (pg.k === 'inside' ? pageInside(dev, L) : pg.k === 'open' ? pageOpen(dev, L) : pg.k === 'sym' ? pageSym(dev) : pg.k === 'fault' ? pageFault(dev, pg.f) : pg.k === 'method' ? pageMethod() : pg.k === 'tools' ? pageTools() : pageWords()) +
+      (i < n - 1 ? '<button class="big" data-act="manpage" data-arg="1">Siguiente: ' + esc(pages[i + 1].t) + ' ›</button>' : '') +
+      (pg.k === 'fault' ? '<button class="big alt" data-act="manpage" data-arg="sym">Volver a los síntomas</button>' : '') +
+      '<button class="big alt" data-act="manuals" data-arg="keep">Todos los manuales</button>' + manExit();
+    sheet(h, MAN.back); $('#sheet').dataset.dismiss = '1';
+    if (pg.k === 'inside') manPicture(dev, L);
+  }
+  function openManual(id, page) { MAN.id = id; MAN.page = page || 0; manRender(); did('manual'); }
+  // desde el taller o el presupuesto: el manual del aparato que tienes delante, abierto por los síntomas
+  ACT.manual = () => {
+    if (scene === 'bench' && B.job) { MAN.back = null; MAN.ctx = { dev: B.job.dev.id, sym: B.job.symShown || B.job.fault.sym }; return openManual(B.job.dev.id, 2); }
+    const sh = C.shown || C.fault; if (!sh || C.phase !== 'quote') return;
+    MAN.back = quoteSheet; MAN.ctx = { dev: sh.dev, sym: sh.sym }; openManual(sh.dev, 2);
+  };
+  ACT.manuals = (keep) => {
+    if (keep !== 'keep') { MAN.back = null; MAN.ctx = null; }
+    const s = st();
+    let h = '<h2>Manuales de taller</h2><p class="muted">Un libro por aparato: cómo es por dentro, cómo se abre y cada avería explicada paso a paso. Consultarlos es gratis y no quita la propina.</p>' +
+      '<div class="row"><div class="txt"><b>Manual del aprendiz</b><span>El método, para qué sirve cada herramienta y el vocabulario básico</span></div><button class="sbtn" data-act="manopen" data-arg="basics">Abrir</button></div>';
+    GD.devs().forEach((d) => {
+      const fame = G.TIERS[GD.tier(d) - 1] || 0, n = GD.faults(d.id).length;
+      h += '<div class="row"><div class="txt"><b>' + esc(d.name) + '</b><span>' + n + ' averías · ' + (s.rep >= fame ? 'ya te lo traen' : 'te lo traerán con fama ' + fame) + '</span></div><button class="sbtn" data-act="manopen" data-arg="' + d.id + '">Abrir</button></div>';
+    });
+    sheet(h + manExit(), MAN.back); $('#sheet').dataset.dismiss = '1';
+  };
+  ACT.manopen = (id) => openManual(id, 0);
+  ACT.manpage = (d) => { MAN.page = d === 'sym' ? 2 : MAN.page + (+d); manRender(); };
+  ACT.manfault = (fid) => { const f = G.faultById(fid); if (f) openManual(f.dev, pageOf(f.dev, fid)); };
+  ACT.manclose = () => closeSheet();
 
   /* ================= banco de trabajo ================= */
   const B = { job: null, tool: 'hand', view: { s: 1, ox: 0, oy: 0 }, hold: null, lens: null, ghosts: [], smoke: [], hint: null, pid: null, test: null };
@@ -898,13 +1086,14 @@
     $('#jobTitle').innerHTML = '<b>' + esc(job.dev.name) + '</b><span>' + (job.urgent ? '<i id="clock"></i>' : '') + '«' + esc(job.symShown || job.fault.sym) + '» · ' + (inDiag() ? 'diagnóstico' : G.eur(job.quote)) + '</span>';
   }
   function enterBench(job) {
-    B.job = job; B.tool = 'hand'; B.hold = null; B.lens = null; B.ghosts = []; B.smoke = []; B.hint = null; B.test = null;
+    B.job = job; B.tool = 'hand'; B.hold = null; B.lens = null; B.ghosts = []; B.smoke = []; B.hint = null; B.test = null; B.bath = null;
     scene = 'bench'; $('#counterUI').classList.add('hidden'); $('#hud').classList.add('hidden'); $('#benchUI').classList.remove('hidden');
     benchTitle();
     $('#btnDeliver').textContent = inDiag() ? 'Presupuestar' : 'Entregar';
     $('#toast').classList.add('hidden'); $('#guide').classList.add('hidden');
     renderToolbar(); renderTray(); layoutBench(); refreshGuide();
-    if (st().tutorial) toast('Elige herramienta abajo y toca la pieza. Sigue la guía verde.');
+    if (st().tutorial) toast('Elige herramienta abajo y toca la pieza. Sigue la guía verde.', '', 5000);
+    else { const t = TU.tip(freeHint() ? 'free1' : 'free'); if (t) toast(t, 'tip', 9000); }
     checkExtra();
   }
   /* ---------- segunda avería: al dar con ella, tú decides ---------- */
@@ -919,7 +1108,7 @@
   const extraPrice = () => Math.round(B.job.extra.fault.price * (B.job.urgent ? G.rushMul() : 1));
   function extraSheet() {
     const job = B.job, f = job.extra.fault, price = extraPrice();
-    sheet('<h2>¡Hay otra avería!</h2><p>Además de lo presupuestado, has encontrado: <b>' + esc(G.causeName(f)) + '</b>.</p>' +
+    sheet('<h2>¡Hay otra avería!</h2>' + tipBox('extra') + '<p>Además de lo presupuestado, has encontrado: <b>' + esc(G.causeName(f)) + '</b>.</p>' +
       '<p class="muted">Repararla vale ' + price + ' € (recambio: ' + G.eur(G.partCost(f)) + '). El cliente solo aceptó ' + G.eur(job.quote) + '.</p>' +
       '<button class="big" data-act="extra" data-arg="call">Avisar al cliente: subir a ' + G.eur(job.quote + price) + '</button>' +
       '<button class="big alt" data-act="extra" data-arg="gift">Arreglarla gratis (detalle de la casa)</button>' +
@@ -958,7 +1147,11 @@
     const lcd = $('#lcd'), probe = B.tool === 'multimeter' || B.tool === 'thermal'; lcd.classList.toggle('hidden', !probe);
     if (probe) { lcd.classList.remove('bad'); $('#lcdLabel').textContent = B.tool === 'thermal' ? 'CÁMARA TÉRMICA' : 'MULTÍMETRO'; $('#lcdValue').textContent = B.tool === 'thermal' ? 'lo rojo es lo que falla' : 'toca un componente'; }
   }
-  ACT.tool = (id) => { B.tool = id; B.hold = null; B.lens = null; renderToolbar(); markGuide(); if ((id === 'lupa' || id === 'microscope') && !B.lensTip) { B.lensTip = true; toast('Mantén el dedo sobre la placa para ampliar.'); } };
+  ACT.tool = (id) => {
+    B.tool = id; B.hold = null; B.lens = null; renderToolbar(); markGuide();
+    if ((id === 'lupa' || id === 'microscope') && !B.lensTip) { B.lensTip = true; toast('Mantén el dedo sobre la placa para ampliar.'); }
+    if (id === 'multimeter') { const t = TU.tip('meter'); if (t) toast(t, 'tip', 8000); }
+  };
   const thumbs = new Map();
   function partThumb(dev, p, faulty) {
     const key = dev.id + ':' + p.id + ':' + (faulty ? 1 : 0); if (thumbs.has(key)) return thumbs.get(key);
@@ -979,7 +1172,8 @@
     const job = B.job, n = job.screwsOut(); let h = '';
     if (job.tray.length || n) h += '<button class="chip traybtn" data-act="tray">Bandeja<small>' + (job.tray.length + n) + '</small></button>';
     job.tray.forEach((it, i) => {
-      h += '<button class="chip pic' + (it.isNew ? ' new' : '') + '" data-act="install" data-arg="' + i + '" data-part="' + it.part + '"><img alt="" src="' + partThumb(job.dev, job.P[it.part], it.faulty) + '">' + esc(job.P[it.part].name) + '<small>' + (it.isNew ? 'nuevo' : 'retirado') + '</small></button>';
+      const wet = it.dirty === 'wet';
+      h += '<button class="chip pic' + (it.isNew ? ' new' : '') + (wet ? ' wet' : '') + '" data-act="install" data-arg="' + i + '" data-part="' + it.part + '"><img alt="" src="' + partThumb(job.dev, job.P[it.part], it.faulty) + '">' + esc(job.P[it.part].name) + '<small>' + (wet ? 'mojada · a la cubeta' : it.isNew ? 'nuevo' : 'retirado') + '</small></button>';
     });
     if (n) h += '<span class="chip info">Tornillos fuera: ' + n + '</span>';
     if (!h) h = '<span class="chip info">Bandeja vacía: aquí irán las piezas que retires</span>';
@@ -989,7 +1183,7 @@
     const job = B.job, out = job.dev.parts.filter((p) => p.kind === 'screw' && !job.st[p.id].on);
     let h = '<h2>Bandeja de piezas</h2><div class="traybox">';
     job.tray.forEach((it, i) => {
-      h += '<button class="tcard' + (it.isNew ? ' new' : '') + '" data-act="trayput" data-arg="' + i + '"><img alt="" src="' + partThumb(job.dev, job.P[it.part], it.faulty) + '"><b>' + esc(job.P[it.part].name) + '</b><small>' + (it.isNew ? 'Recambio nuevo' : 'Pieza retirada') + '</small></button>';
+      h += '<button class="tcard' + (it.isNew ? ' new' : '') + '" data-act="trayput" data-arg="' + i + '"><img alt="" src="' + partThumb(job.dev, job.P[it.part], it.faulty) + '"><b>' + esc(job.P[it.part].name) + '</b><small>' + (it.dirty === 'wet' ? 'Mojada: tócala para bañarla' : it.isNew ? 'Recambio nuevo' : 'Pieza retirada') + '</small></button>';
     });
     if (!job.tray.length) h += '<p class="muted">No hay piezas sueltas.</p>';
     h += '</div>';
@@ -1027,13 +1221,24 @@
     return { tx: (r.left - a.left + 46 - v.ox) / v.s, ty: (r.top - a.top + 24 - v.oy) / v.s };
   }
   ACT.install = (i) => {
-    const job = B.job, it = job.tray[+i]; if (!it) return;
+    const job = B.job, it = job.tray[+i]; if (!it || B.bath) return;
+    if (it.dirty === 'wet') return startBath(+i); // la pieza mojada no se monta: primero, a la cubeta
     applyResult(job.install(+i));
   };
+  /* Cubeta de ultrasonidos: la pieza suelta se sumerge unos segundos y sale sin corrosión */
+  let bathT = 0;
+  function startBath(i) {
+    const job = B.job, it = job.tray[i];
+    if (!st().tools.includes('ultra')) { G.sfx('err'); toast('Esta pieza tiene corrosión por líquido: necesitas la cubeta de ultrasonidos.', 'bad'); return; }
+    if (G.consLeft('bath') <= 0) return outOf('bath');
+    B.bath = { t0: now(), dur: 2600, part: it.part }; B.hold = null; G.sfx('spin'); $('#toast').classList.add('hidden');
+    clearTimeout(bathT);
+    bathT = setTimeout(() => { if (B.job !== job) return; B.bath = null; applyResult(job.bath(job.tray.indexOf(it))); }, 2600);
+  }
   ACT.parts = () => {
     const job = B.job, stock = st().stock || {};
     if (inDiag()) { G.sfx('err'); toast('Aún no ha aceptado el presupuesto: no pidas piezas todavía.', 'bad'); return; }
-    let h = '<h2>Recambios</h2><p class="muted">Se descuentan de lo que cobres. Lo que pidas y no montes irá a tu almacén para otro encargo.</p>';
+    let h = '<h2>Recambios</h2>' + tipBox('parts') + '<p class="muted">Se descuentan de lo que cobres. Lo que pidas y no montes irá a tu almacén para otro encargo.</p>';
     job.dev.parts.filter((p) => p.price != null).forEach((p) => {
       h += '<div class="row"><div class="txt"><b>' + esc(p.name) + '</b><span>' + (p.pads ? (p.heat === 'hotair' ? 'Soldado (SMD): aire caliente' : 'Soldado: requiere soldador') : 'Sustitución directa') + '</span></div>' +
         '<button class="sbtn' + (stock[job.dev.id + ':' + p.id] ? ' own' : '') + '" data-act="buypart" data-arg="' + p.id + '">' + (stock[job.dev.id + ':' + p.id] ? 'Almacén ×' + stock[job.dev.id + ':' + p.id] : G.eur(p.price)) + '</button></div>';
@@ -1074,8 +1279,11 @@
   ACT.quit = () => inDiag() ? backToQuote() : sheet('<h2>¿Abandonar el encargo?</h2><p>Devolverás el aparato sin reparar. Perderás fama, te caerá una mala reseña y no recuperas lo gastado en recambios.</p>' +
     '<button class="big alt" data-act="close">Seguir trabajando</button><button class="big danger" data-act="quit2">Abandonar</button>');
   ACT.quit2 = () => { closeSheet(); afterJob(B.job, true); };
+  // el primer día (y en el encargo guiado) la pista no cuesta la propina
+  const freeHint = () => st().tutorial || (TU.on() && st().day === 1);
   ACT.hint = () => {
-    if (!st().tutorial) { if (!B.job.hints) toast('Pista usada: en este encargo no habrá propina.'); B.job.hints++; }
+    B.job.hinted = true;
+    if (!freeHint()) { if (!B.job.hints) toast('Pista usada: en este encargo no habrá propina.'); B.job.hints++; }
     showHint(6000);
   };
 
@@ -1094,8 +1302,8 @@
     document.querySelectorAll('#benchUI .ping').forEach((e) => e.classList.remove('ping'));
     const h = B.hint; if (!h || h.until < now()) return;
     const s = h.step;
-    if (s.tool && s.tool !== B.tool) { const el = document.querySelector('.tool[data-arg="' + s.tool + '"]'); if (el) { el.classList.add('ping'); el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } }
-    if (s.a === 'install') { const el = document.querySelector('.chip[data-arg="' + s.item + '"]'); if (el) el.classList.add('ping'); }
+    if (s.tool && s.tool !== B.tool && s.a !== 'bath') { const el = document.querySelector('.tool[data-arg="' + s.tool + '"]'); if (el) { el.classList.add('ping'); el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } }
+    if (s.a === 'install' || s.a === 'bath') { const el = document.querySelector('.chip[data-arg="' + s.item + '"]'); if (el) el.classList.add('ping'); }
     if (s.a === 'buy') $('#btnParts').classList.add('ping');
     if (s.a === 'test') $('#btnTest').classList.add('ping');
     if (s.a === 'deliver') $('#btnDeliver').classList.add('ping');
@@ -1113,7 +1321,7 @@
     if (tool === 'iron' || tool === 'hotair') {
       let best = null, bd = 1e9;
       for (const p of dev.parts) {
-        if (!p.pads || !job.visible(p.id)) continue;
+        if (!p.pads || !job.visible(p.id) || job.gone(p.id)) continue;
         p.pads.forEach((pd, i) => { const d = Math.hypot(lx - pd.x, ly - pd.y); if (d <= Math.max(pd.r * 1.4, minR) && d < bd) { bd = d; best = { id: p.id, pad: i }; } });
       }
       if (best) return best;
@@ -1138,7 +1346,7 @@
   function pos(e) { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
   cv.addEventListener('pointerdown', (e) => {
     G.audioUnlock();
-    if (scene !== 'bench' || B.pid != null || !B.job) return;
+    if (scene !== 'bench' || B.pid != null || !B.job || B.bath) return;
     B.pid = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch (_) { /* */ }
     const p = pos(e), tool = B.tool, lx = (p.x - B.view.ox) / B.view.s, ly = (p.y - B.view.oy) / B.view.s;
     e.preventDefault();
@@ -1146,7 +1354,7 @@
     const hit = hitTest(lx, ly, tool); if (!hit) return;
     const r = B.job.act(tool, hit.id, hit.pad);
     if (r.hold && r.hold.uses && r.hold.uses !== 'air' && G.consLeft(r.hold.uses) <= 0) return outOf(r.hold.uses);
-    if (r.hold) { B.hold = { h: r.hold, t0: now(), x: p.x, y: p.y, id: hit.id, pad: hit.pad }; G.sfx(r.hold.sfx); return; }
+    if (r.hold) { B.hold = { h: r.hold, t0: now(), x: p.x, y: p.y, id: hit.id, pad: hit.pad }; G.sfx(r.hold.sfx); if (r.hold.mode === 'gauge') { const t = TU.tip('solder'); if (t) toast(t, 'tip', 8000); } return; }
     if (r.removed) B.ghosts.push(Object.assign({ type: 'out', id: r.removed, t0: now(), dur: 460, faulty: B.job.tray[B.job.tray.length - 1].faulty, rot: (Math.random() - 0.5) * 0.7 }, trayPoint()));
     applyResult(r);
   });
@@ -1210,6 +1418,41 @@
       A.circle(ctx, cx, cy, r); ctx.fill();
     }
   }
+  /* La cubeta de ultrasonidos sobre el banco: acero, líquido, la pieza sumergida y burbujas */
+  function drawBath(t) {
+    const b = B.bath, p = B.job.P[b.part], k = G.clamp((t - b.t0) / b.dur, 0, 1), ar = B.area || { top: 60, bot: H - 200 };
+    const cx = W / 2, cy = (ar.top + 60 + ar.bot) / 2, w = Math.min(W * 0.8, 340), h = w * 0.68, x = cx - w / 2, y = cy - h / 2;
+    ctx.save();
+    ctx.fillStyle = 'rgba(8,10,14,.66)'; ctx.fillRect(0, 0, W, H); // el aparato espera en segundo plano
+    ctx.save(); A.shadow(ctx, 26, 12, 'rgba(0,0,0,.6)');
+    ctx.fillStyle = A.lg(ctx, x, y, x, y + h, [[0, '#e6e9ed'], [0.5, '#aeb4bc'], [1, '#737982']]); A.rr(ctx, x, y, w, h, 18); ctx.fill(); ctx.restore();
+    const m = w * 0.07, ix = x + m, iy = y + m, iw = w - 2 * m, ih = h - 2 * m - h * 0.15;
+    ctx.fillStyle = '#20262d'; A.rr(ctx, ix - 3, iy - 3, iw + 6, ih + 6, 12); ctx.fill();
+    ctx.save(); A.rr(ctx, ix, iy, iw, ih, 10); ctx.clip();
+    ctx.fillStyle = A.lg(ctx, ix, iy, ix, iy + ih, [[0, '#86c9ea'], [1, '#2f6f96']]); ctx.fillRect(ix, iy, iw, ih);
+    // la pieza, sumergida y vibrando; la corrosión se va deshaciendo
+    const sh = p.shape, bw = sh.r != null ? sh.r * 2 : sh.w, bh = sh.r != null ? sh.r * 2 : sh.h, bx = sh.r != null ? sh.cx - sh.r : sh.x, by = sh.r != null ? sh.cy - sh.r : sh.y;
+    const sc = Math.min(iw * 0.82 / bw, ih * 0.82 / bh);
+    ctx.save(); ctx.translate(ix + iw / 2 + Math.sin(t / 23) * 1.3, iy + ih / 2 + Math.cos(t / 19) * 1.3); ctx.scale(sc, sc); ctx.translate(-(bx + bw / 2), -(by + bh / 2));
+    A.flat = true;
+    try { p.draw(ctx, { on: true, plugged: true, faulty: false, pads: null }, closedEnv); if (k < 0.85) { ctx.globalAlpha = 1 - k / 0.85; A.wet(ctx, sh); } } catch (e) { /* adorno */ }
+    A.flat = false; ctx.restore();
+    ctx.fillStyle = 'rgba(90,170,215,.30)'; ctx.fillRect(ix, iy, iw, ih);
+    for (let i = 0; i < 5; i++) { // ondas
+      const yy = iy + ((t / 900 + i / 5) % 1) * ih; ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(ix, yy);
+      for (let q = 1; q <= 8; q++) ctx.lineTo(ix + iw * q / 8, yy + Math.sin(t / 160 + q + i) * 3); ctx.stroke();
+    }
+    for (let i = 0; i < 28; i++) { // burbujas
+      const ph = (t / (700 + (i % 5) * 160) + i * 0.37) % 1, xx = ix + (((i * 97) % 100) / 100) * iw + Math.sin(t / 200 + i) * 4;
+      ctx.fillStyle = 'rgba(255,255,255,' + 0.55 * (1 - ph) + ')'; A.circle(ctx, xx, iy + ih - ph * ih, 2 + (i % 3)); ctx.fill();
+    }
+    ctx.restore();
+    const py = iy + ih + h * 0.035; // panel: rótulo y progreso
+    A.text(ctx, 'ULTRASONIDOS · 40 kHz', x + m, py + 12, 11, '#2a2f36', 'left', '800');
+    ctx.fillStyle = '#3a4048'; A.rr(ctx, x + w * 0.56, py + 5, w * 0.37, 12, 6); ctx.fill();
+    ctx.fillStyle = '#39c26a'; A.rr(ctx, x + w * 0.56, py + 5, Math.max(12, w * 0.37 * k), 12, 6); ctx.fill();
+    ctx.restore();
+  }
   function drawBench(t) {
     A.bench(ctx, W, H);
     const job = B.job, v = B.view;
@@ -1270,6 +1513,7 @@
       ctx.setLineDash([]);
     } else if (B.hint && B.hint.until <= t) { B.hint = null; $('#guide').classList.add('hidden'); markGuide(); }
     ctx.restore();
+    if (B.bath) drawBath(t);
     // indicador de pulsación
     if (B.hold) {
       const h = B.hold, frac = (t - h.t0) / h.h.dur, R = 30;
@@ -1333,7 +1577,7 @@
     requestAnimationFrame(frame);
   }
   $('#btnStore').dataset.act = 'store'; $('#btnMenu').dataset.act = 'menu';
-  $('#btnQuit').dataset.act = 'quit'; $('#btnHint').dataset.act = 'hint';
+  $('#btnQuit').dataset.act = 'quit'; $('#btnHint').dataset.act = 'hint'; $('#btnManual').dataset.act = 'manual';
   $('#btnParts').dataset.act = 'parts'; $('#btnTest').dataset.act = 'test'; $('#btnDeliver').dataset.act = 'deliver';
 
   resize(); hud();

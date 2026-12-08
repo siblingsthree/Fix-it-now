@@ -428,7 +428,8 @@
     },
     parts: [
       {
-        id: 'pcb', name: 'Placa base', kind: 'board', fixed: true, shape: { x: 70, y: 54, w: 300, h: 238 }, z: 5, under: ['back'],
+        // desmontable: si se moja hay que sacarla entera (chapa, cámara y conector de batería fuera) para bañarla en la cubeta
+        id: 'pcb', name: 'Placa base', kind: 'board', shape: { x: 70, y: 54, w: 300, h: 238 }, z: 5, under: ['back'], tool: ['tweezers', 'hand'], locks: ['shield', 'camera', 'batPlug'],
         draw(c) {
           A.pcb(c, 'phone', 70, 54, 300, 238, { color: 'black', r: 16 });
           A.metal(c, 206, 60, 152, 34, 3, { color: '#c9cdd3', blur: 3 });
@@ -439,14 +440,14 @@
         }
       },
       {
-        id: 'camera', name: 'Módulo de cámara', kind: 'module', shape: { x: 82, y: 64, w: 112, h: 132 }, z: 20, under: ['back'], tool: ['tweezers'], price: 18, defectLevel: 0,
+        id: 'camera', name: 'Módulo de cámara', kind: 'module', shape: { x: 82, y: 64, w: 112, h: 132 }, z: 20, under: ['back'], needs: ['pcb'], tool: ['tweezers'], price: 18, defectLevel: 0,
         draw(c, st) {
           A.metal(c, 82, 64, 112, 132, 14, { color: '#8e949c' });
           lens(c, 138, 102, 30); lens(c, 138, 164, 22);
           if (st.faulty) { A.crack(c, 138, 102, 50, 12); A.crack(c, 132, 110, 34, 5); }
         }
       },
-      plug({ id: 'camPlug', name: 'Flex de cámara', x: 214, y: 122, w: 44, h: 26, of: 'camera', tiny: true, under: ['back', 'shield'], from: [192, 136], rest: [226, 172], flex: '#c97a1e', head: '#2a2c30', socket: '#2c2e33', z: 22 }),
+      plug({ id: 'camPlug', name: 'Flex de cámara', x: 214, y: 122, w: 44, h: 26, of: 'camera', host: 'pcb', needs: ['pcb'], tiny: true, under: ['back', 'shield'], from: [192, 136], rest: [226, 172], flex: '#c97a1e', head: '#2a2c30', socket: '#2c2e33', z: 22 }),
       {
         id: 'battery', name: 'Batería', kind: 'module', shape: { x: 122, y: 300, w: 238, h: 380 }, z: 20, under: ['back'], tool: ['spudger'], price: 12, defectLevel: 9,
         meter: { label: 'Batería', ok: '3.85 V ⎓ · salud 96 %', bad: '3.31 V ⎓ · salud 41 %' },
@@ -455,7 +456,7 @@
           c.fillStyle = '#2ea45b'; A.rr(c, 200, 664, 80, 26, 5); c.fill(); A.text(c, 'PULL', 240, 677, 10, '#0b3a1d', 'center', '700');
         }
       },
-      plug({ id: 'batPlug', name: 'Conector de batería', x: 258, y: 240, w: 62, h: 26, of: 'battery', tiny: true, under: ['back', 'shield'], from: [290, 304], rest: [228, 262], flex: '#1c1d20', head: '#2a2c30', socket: '#2c2e33', z: 22 }),
+      plug({ id: 'batPlug', name: 'Conector de batería', x: 258, y: 240, w: 62, h: 26, of: 'battery', host: 'pcb', needs: ['pcb'], tiny: true, under: ['back', 'shield'], from: [290, 304], rest: [228, 262], flex: '#1c1d20', head: '#2a2c30', socket: '#2c2e33', z: 22 }),
       {
         id: 'sub', name: 'Placa de carga', kind: 'module', shape: { x: 80, y: 700, w: 280, h: 112 }, z: 20, under: ['back'], tool: ['tweezers', 'hand'], price: 7, defectLevel: 1,
         meter: { label: 'Puerto de carga (VBUS)', ok: '5.01 V ⎓', bad: '0.02 V ⎓' },
@@ -472,7 +473,7 @@
       S('u1', 96, 716, 8, 'ph0', 'sub', ['back'], 26), S('u2', 346, 716, 8, 'ph0', 'sub', ['back'], 26),
       plug({ id: 'subPlug', name: 'Flex de la placa de carga', x: 118, y: 706, w: 58, h: 24, of: 'sub', tiny: true, under: ['back'], from: [104, 690], rest: [150, 678], bend: [0, -4], flex: '#c97a1e', head: '#2a2c30', socket: '#2c2e33', z: 22 }),
       {
-        id: 'shield', name: 'Chapa protectora', kind: 'cover', shape: { x: 200, y: 100, w: 164, h: 178 }, z: 40, under: ['back'], tool: ['tweezers', 'hand'],
+        id: 'shield', name: 'Chapa protectora', kind: 'cover', shape: { x: 200, y: 100, w: 164, h: 178 }, z: 40, under: ['back'], needs: ['pcb'], tool: ['tweezers', 'hand'],
         draw(c) {
           A.metal(c, 200, 100, 164, 178, 8, { color: '#b9bec5' });
           c.strokeStyle = 'rgba(0,0,0,.25)'; c.lineWidth = 1.5; A.rr(c, 214, 132, 136, 96, 6); c.stroke();
@@ -480,6 +481,7 @@
         }
       },
       S('s1', 214, 114, 8, 'ph0', 'shield', ['back'], 45), S('s2', 350, 114, 8, 'ph0', 'shield', ['back'], 45), S('s3', 350, 264, 8, 'ph0', 'shield', ['back'], 45),
+      S('pb1', 352, 74, 7, 'ph0', 'pcb', ['back'], 12), S('pb2', 90, 272, 7, 'ph0', 'pcb', ['back'], 12),
       {
         id: 'back', name: 'Tapa trasera de cristal', kind: 'cover', shape: { x: 50, y: 30, w: 340, h: 820 }, z: 50, tool: ['spudger'],
         draw(c) {
@@ -512,7 +514,8 @@
     },
     parts: [
       {
-        id: 'pcb', name: 'Placa base', kind: 'board', fixed: true, shape: { x: 50, y: 76, w: 500, h: 330 }, z: 5, under: ['bottom'],
+        // desmontable: con café dentro hay que sacarla entera (ventilador, RAM y batería desconectados) para bañarla en la cubeta
+        id: 'pcb', name: 'Placa base', kind: 'board', shape: { x: 50, y: 76, w: 500, h: 330 }, z: 5, under: ['bottom'], tool: ['hand'], locks: ['fan', 'ram', 'batPlug'],
         draw(c) {
           A.pcb(c, 'laptop', 50, 76, 500, 330, { color: 'green', r: 10 });
           // disipador y tubo de calor
@@ -530,7 +533,7 @@
         }
       },
       {
-        id: 'jack', name: 'Conector de carga', kind: 'module', shape: { x: 44, y: 112, w: 86, h: 60 }, z: 15, under: ['bottom'], tool: ['hand', 'tweezers'], price: 4, defectLevel: 9,
+        id: 'jack', name: 'Conector de carga', kind: 'module', rides: 'pcb', shape: { x: 44, y: 112, w: 86, h: 60 }, z: 15, under: ['bottom'], tool: ['hand', 'tweezers'], price: 4, defectLevel: 9,
         pads: [{ x: 60, y: 102, r: 10 }, { x: 116, y: 102, r: 10 }, { x: 60, y: 182, r: 10 }, { x: 116, y: 182, r: 10 }], heat: 'iron',
         meter: { label: 'Entrada de carga', ok: '19.5 V ⎓ estable', bad: '19.5 ⇄ 0 V — intermitente' },
         draw(c) {
@@ -541,14 +544,14 @@
         }
       },
       {
-        id: 'fan', name: 'Ventilador', kind: 'module', shape: { x: 400, y: 90, w: 140, h: 140 }, z: 20, under: ['bottom'], tool: ['hand', 'tweezers'], price: 12, defectLevel: 0,
+        id: 'fan', name: 'Ventilador', kind: 'module', shape: { x: 400, y: 90, w: 140, h: 140 }, z: 20, under: ['bottom'], needs: ['pcb'], tool: ['hand', 'tweezers'], price: 12, defectLevel: 0,
         meter: { label: 'Motor del ventilador', ok: '9 Ω — bobinado OK', bad: 'OL — bobina abierta' },
         draw(c, st) { A.fan(c, 470, 160, 70, { dusty: st.dirty, broken: st.faulty, ang: 0.9 }); }
       },
       S('lf1', 412, 102, 8, 'ph', 'fan', ['bottom'], 26), S('lf2', 528, 218, 8, 'ph', 'fan', ['bottom'], 26),
-      plug({ id: 'fanPlug', name: 'Conector del ventilador', x: 346, y: 86, w: 40, h: 24, of: 'fan', tiny: true, under: ['bottom'], from: [404, 106], rest: [376, 128], bend: [0, -6], colors: ['#d22', '#111', '#e9c21c'], z: 22 }),
+      plug({ id: 'fanPlug', name: 'Conector del ventilador', x: 346, y: 86, w: 40, h: 24, of: 'fan', host: 'pcb', needs: ['pcb'], tiny: true, under: ['bottom'], from: [404, 106], rest: [376, 128], bend: [0, -6], colors: ['#d22', '#111', '#e9c21c'], z: 22 }),
       {
-        id: 'ram', name: 'Módulo de RAM', kind: 'module', shape: { x: 148, y: 252, w: 232, h: 88 }, z: 20, under: ['bottom'], tool: ['hand'], price: 22, defectLevel: 9,
+        id: 'ram', name: 'Módulo de RAM', kind: 'module', shape: { x: 148, y: 252, w: 232, h: 88 }, z: 20, under: ['bottom'], needs: ['pcb'], tool: ['hand'], price: 22, defectLevel: 9,
         draw(c) {
           A.pcb(c, 'ram', 148, 252, 232, 88, { color: 'green', r: 3, traces: 6, buses: 0 });
           for (let i = 0; i < 4; i++) A.ic(c, 170 + i * 50, 264, 38, 34, { pins: 'none', label: 'K4A' });
@@ -563,7 +566,8 @@
         draw(c) { A.battery(c, 70, 440, 460, 290, { label: 'Li‑Po 11.4V', cap: '4600 mAh  52 Wh', tape: false }); }
       },
       S('lb1', 88, 458, 9, 'ph', 'battery', ['bottom'], 26), S('lb2', 512, 458, 9, 'ph', 'battery', ['bottom'], 26),
-      plug({ id: 'batPlug', name: 'Conector de batería', x: 258, y: 370, w: 84, h: 30, of: 'battery', under: ['bottom'], from: [300, 444], rest: [392, 424], colors: ['#d22', '#d22', '#e9e9e9', '#111', '#111'], z: 22 }),
+      S('lp1', 70, 386, 8, 'ph', 'pcb', ['bottom'], 12), S('lp2', 530, 386, 8, 'ph', 'pcb', ['bottom'], 12), S('lp3', 276, 96, 8, 'ph', 'pcb', ['bottom'], 12),
+      plug({ id: 'batPlug', name: 'Conector de batería', x: 258, y: 370, w: 84, h: 30, of: 'battery', host: 'pcb', needs: ['pcb'], under: ['bottom'], from: [300, 444], rest: [392, 424], colors: ['#d22', '#d22', '#e9e9e9', '#111', '#111'], z: 22 }),
       {
         id: 'bottom', name: 'Tapa inferior', kind: 'cover', shape: { x: 30, y: 40, w: 540, h: 760 }, z: 50, tool: ['spudger'],
         draw(c) {

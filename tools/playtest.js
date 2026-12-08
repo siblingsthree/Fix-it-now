@@ -2,6 +2,7 @@
 // 1) resuelve todas las averías con el solucionador (sin atascos, sin errores)
 // 2) juega el encargo tutorial con toques reales y hace capturas de cada aparato
 // 3) repara cada avería con toques reales; 4) encargos con segunda avería oculta; 5) tienda, local y compradores
+// 6) manual de taller, cubeta de ultrasonidos con la placa fuera y lecciones de los primeros días
 const { chromium, devices } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const root = path.resolve(__dirname, '..'), out = process.argv[2] || path.join(root, '.shots');
@@ -108,6 +109,7 @@ const server = http.createServer((req, res) => {
       if (st.tool) { const sel = '.tool[data-arg="' + st.tool + '"]'; if (!(await page.$(sel))) { console.log('FALLO UI: falta herramienta', st.tool); fail++; return; } await page.click(sel); }
       if (st.a === 'buy') { await page.click('#btnParts'); await page.waitForTimeout(150); await page.click('[data-act="buypart"][data-arg="' + st.part + '"]'); }
       else if (st.a === 'install') await page.click('.chip[data-arg="' + st.item + '"]');
+      else if (st.a === 'bath') { await page.click('.chip[data-arg="' + st.item + '"]'); await page.waitForTimeout(2800); }
       else if (st.a === 'test') await page.click('#btnTest');
       else if (st.a === 'decide') { await page.click('[data-act="extra"][data-arg="' + (how || 'gift') + '"]'); await page.waitForTimeout(120); }
       else if (st.a === 'deliver') { if (shots) await shot(label + '-listo'); await page.click('#btnDeliver'); break; }
@@ -228,6 +230,105 @@ const server = http.createServer((req, res) => {
   else expect(false, 'tras comprar ' + want + ' con el cliente esperando, el botón de vender no aparece');
   await page.waitForTimeout(3400);
   console.log('tienda: fungibles, productos, mudanza, servicio, mejora, objetivo y comprador comprobados');
+  }
+
+  // ---------- 6. manual de taller, cubeta fuera del aparato y lecciones de los primeros días ----------
+  if (si === sn - 1) {
+  const expect = (ok, what) => { if (!ok) { fail++; console.log('FALLO manual/tutorial:', what); } };
+  const vis = (sel) => page.locator(sel).first().isVisible().catch(() => false);
+  // a) todos los manuales, página a página
+  const man = await page.evaluate(() => {
+    const G = window.G, A = G.ui.ACT, bad = [], sheet = document.querySelector('#sheet'); let pages = 0;
+    document.querySelector('#modal').classList.add('hidden');
+    for (const id of ['basics'].concat(Object.keys(G.devices))) {
+      A.manopen(id);
+      const n = id === 'basics' ? 3 : 3 + G.faults.filter((f) => f.dev === id).length;
+      for (let i = 0; i < n; i++) {
+        pages++;
+        const t = sheet.querySelector('.mtitle span').textContent;
+        if (t.indexOf('Página ' + (i + 1) + ' de ' + n) !== 0) bad.push(id + ': cabecera «' + t + '» en la página ' + (i + 1));
+        if (sheet.textContent.length < 250) bad.push(id + ' pág. ' + (i + 1) + ': casi vacía');
+        if (/undefined|NaN|\[object/.test(sheet.textContent)) bad.push(id + ' pág. ' + (i + 1) + ': texto roto');
+        if (id !== 'basics' && i === 0) { const cv = sheet.querySelector('#manCv'); if (!cv || cv.width < 200) bad.push(id + ': sin lámina'); if (!sheet.querySelectorAll('.mpart').length) bad.push(id + ': sin lista de piezas'); }
+        if (id !== 'basics' && i === 2 && sheet.querySelectorAll('.mrow').length !== n - 3) bad.push(id + ': faltan averías en los síntomas');
+        if (id !== 'basics' && i > 2 && sheet.querySelectorAll('ol.msteps li').length < 4) bad.push(id + ' pág. ' + (i + 1) + ': sin pasos');
+        if (i < n - 1) A.manpage(1);
+      }
+    }
+    for (const f of G.faults) { const st = G.guide.steps(f); if (st[st.length - 1] !== 'Pulsa «Entregar».') bad.push(f.id + ': la reparación del manual no llega a la entrega'); if (!G.guide.why(f)) bad.push(f.id + ': sin explicación'); }
+    A.manclose();
+    return { pages, bad };
+  });
+  man.bad.forEach((x) => expect(false, x));
+  // b) desde el taller: el libro abre por los síntomas, con lo que encaja marcado, y al cerrar se vuelve al banco
+  await page.evaluate(() => { const G = window.G; G.ui.C.cust = G.ui.C.cust || { name: 'Test', look: {}, gen: 0 }; G.ui.C.fault = G.faultById('laptop-dust'); G.ui.C.level = 'fair'; G.ui.enterBench(new G.Job(G.faultById('laptop-dust'))); });
+  await page.waitForTimeout(250); await page.click('#btnManual'); await page.waitForTimeout(200); await shot('manual-sintomas');
+  expect((await page.locator('.mrow.hit').count()) === 2, 'laptop-dust: deben marcarse las dos averías de sobrecalentamiento');
+  await page.click('.mrow.hit'); await page.waitForTimeout(150); await shot('manual-averia');
+  expect((await page.locator('ol.msteps li').count()) >= 6, 'la página de la avería enseña la reparación paso a paso');
+  await page.click('.mhead [data-act="manpage"][data-arg="-1"]'); await page.waitForTimeout(120);
+  await page.evaluate(() => window.G.ui.ACT.manopen('laptop')); await page.waitForTimeout(250); await shot('manual-por-dentro');
+  await page.evaluate(() => window.G.ui.ACT.manpage(1)); await page.waitForTimeout(150); await shot('manual-abrir');
+  await page.click('[data-act="manclose"]'); await page.waitForTimeout(150);
+  expect(!(await vis('#sheet')) && (await page.evaluate(() => window.G.ui.view().scene)) === 'bench', 'cerrar el manual devuelve al taller');
+  // c) la cubeta no cabe en el aparato: con la placa montada no limpia; fuera, sí
+  const wet = await page.evaluate(() => {
+    const G = window.G, out = [];
+    for (const id of ['laptop-wet', 'phone-wet', 'watch-wet']) {
+      const job = new G.Job(G.faultById(id)), all = G.tools.map((t) => t.id); let n = 0;
+      while (n++ < 80 && !job.visible('pcb')) G.runStep(job, job.solve(all));
+      const r = job.act('ultra', 'pcb'), r2 = job.act('brush', 'pcb');
+      if (r.ok || r.hold || r2.ok || r2.hold || job.st.pcb.dirty !== 'wet') out.push(id + ': la placa se limpia sin sacarla');
+      n = 0; while (n++ < 80 && job.st.pcb.on) G.runStep(job, job.solve(all));
+      const i = job.tray.findIndex((it) => it.part === 'pcb');
+      if (i < 0 || job.tray[i].dirty !== 'wet') out.push(id + ': la placa no llega mojada a la bandeja');
+      else { const b = job.bath(i); if (!b.ok || b.consumed !== 'bath' || job.tray[i].dirty) out.push(id + ': el baño en la bandeja no limpia'); }
+      if (job.mistakes.length) out.push(id + ': sacar la placa penaliza (' + job.mistakes.join(', ') + ')');
+    }
+    // una placa seca no se puede sacar ni penaliza al tocarla
+    const dry = new G.Job(G.faultById('laptop-ram')); let n = 0; while (n++ < 80 && !dry.visible('pcb')) G.runStep(dry, dry.solve(G.tools.map((t) => t.id)));
+    const t = dry.act('hand', 'pcb'); if (t.ok || t.removed || dry.mistakes.length || !dry.st.pcb.on) out.push('una placa seca no debe poder sacarse');
+    return out;
+  });
+  wet.forEach((x) => expect(false, x));
+  // d) partida nueva: lecciones de los primeros días
+  await page.evaluate(() => { try { localStorage.clear(); } catch (e) { /* */ } }); await page.reload(); await page.waitForTimeout(600);
+  expect((await page.locator('#sheet .lesson .task').count()) === 3, 'la portada enseña la lección del día 1'); await shot('tutorial-portada');
+  await page.click('[data-act="start"]'); await page.waitForTimeout(1300);
+  expect(await vis('#bubTip'), 'el primer cliente trae un consejo en el globo'); await shot('tutorial-cliente');
+  // el cliente es aleatorio (puede traer algo para lo que falta herramienta): el encargo se fija para que la prueba sea repetible
+  const toBench = async (id) => {
+    await page.evaluate((fid) => { const G = window.G, C = G.ui.C; C.fault = G.faultById(fid); C.shown = C.fault; C.extra = null; C.urgent = false; C.guess = null; C.diag = false; }, id);
+    await page.click('[data-act="examine"]'); await page.waitForTimeout(300);
+    if (await vis('[data-act="guess"]:not([disabled])')) { await page.click('[data-act="guess"]:not([disabled])'); await page.waitForTimeout(150); }
+    await page.click('[data-act="quote"][data-arg="low"]'); await page.waitForTimeout(300);
+    await page.click('[data-act="bench"]'); await page.waitForTimeout(400);
+  };
+  const T = () => page.evaluate(() => { const s = window.G.state, t = s.tut || {}; return { money: s.money, day: s.day, did: t.did || {}, paid: t.paid || {}, seen: Object.keys(t.seen || {}).length, hints: window.G.ui.B.job ? window.G.ui.B.job.hints : -1, phase: window.G.ui.C.phase }; });
+  const untilTalk = async () => { for (let i = 0; i < 60 && (await T()).phase !== 'talk'; i++) { if (await vis('[data-act="nosell"]')) await page.click('[data-act="nosell"]'); await page.waitForTimeout(250); } };
+  await toBench('bulb-led'); await playJob('tutorial-1', false);
+  let t1 = await T(); expect(t1.did.quote && !t1.paid[0], 'tras el primer encargo: presupuesto apuntado, lección aún abierta ' + JSON.stringify(t1));
+  await page.click('[data-act="nextcust"]');
+  await untilTalk(); await toBench('remote-cells');
+  await page.click('#btnHint'); await page.waitForTimeout(150);
+  let t2 = await T(); expect(t2.hints === 0, 'el día 1 la pista no cuesta la propina');
+  await page.evaluate(() => { window.G.ui.B.job.hinted = false; }); // la pista era solo para comprobar que es gratis
+  await playJob('tutorial-2', false); await page.waitForTimeout(200);
+  let t3 = await T(); expect(t3.did.cash && t3.paid[0] === 1, 'al cobrar el segundo encargo se completa la lección 1 ' + JSON.stringify(t3));
+  await shot('tutorial-leccion-completada');
+  await page.evaluate(() => { window.G.state.dayServed = 99; });
+  await page.click('[data-act="nextcust"]'); await page.waitForSelector('[data-act="newday"]'); await shot('tutorial-fin-de-dia');
+  await page.click('[data-act="newday"]'); await page.waitForTimeout(250);
+  expect(await vis('[data-act="tutgo"]'), 'la mañana del día 2 abre con su lección'); await shot('tutorial-dia-2');
+  await page.click('[data-act="tutgo"]');
+  await untilTalk(); await toBench('bulb-led'); await page.click('#btnHint'); await page.waitForTimeout(150);
+  let t4 = await T(); expect(t4.hints === 1, 'desde el día 2 la pista sí cuesta la propina');
+  await page.click('#btnManual'); await page.waitForTimeout(200); await page.click('[data-act="manclose"]'); await page.waitForTimeout(150);
+  let t5 = await T(); expect(t5.did.manual, 'abrir el manual cuenta para la lección 2');
+  // desactivar: ni lecciones ni consejos
+  const off = await page.evaluate(() => { const G = window.G; G.ui.ACT.tuttoggle(); const r = { on: G.tut.on(), tip: G.tut.tip('fiado') }; G.ui.ACT.tuttoggle(); document.querySelector('#modal').classList.add('hidden'); return r; });
+  expect(!off.on && off.tip === '', 'el tutorial se puede desactivar');
+  console.log('manual: ' + man.pages + ' páginas revisadas · cubeta solo con la placa fuera · lecciones del día 1 y 2 comprobadas');
   }
 
   const ferr = await page.evaluate(() => { const e = window.G.ui.frameError(); return e ? String(e.stack || e) : null; });

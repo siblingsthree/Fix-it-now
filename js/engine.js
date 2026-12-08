@@ -45,7 +45,9 @@
     spot() {
       const ex = this.extra; if (!ex || ex.state !== 'hidden') return false;
       const p = this.P[ex.part];
-      if (this.visible(ex.part) && this.st[ex.part].on && (ex.fault.fix === 'clean' || p.defectLevel === 0)) { ex.state = 'found'; return true; }
+      if (ex.fault.fix !== 'clean' && p.defectLevel !== 0) return false;
+      // a la vista en el aparato, o en la mano al sacar la pieza
+      if ((this.visible(ex.part) && this.st[ex.part].on) || this.tray.some((it) => it.part === ex.part && !it.isNew)) { ex.state = 'found'; return true; }
       return false;
     }
     // qué se hace con ella: accepted (el cliente paga más), gift (gratis), declined / ignored (se queda como está), quoted (entra en el presupuesto)
@@ -57,10 +59,12 @@
     }
     lockOpen(id) { const p = this.P[id], s = this.st[id]; return p.kind === 'screw' ? !s.on : p.kind === 'plug' ? !s.plugged : !s.on; }
     visible(id) { return this.P[id].under.every((u) => !this.st[u].on); }
+    // va soldada a una placa que ahora mismo está fuera del aparato: se ha ido con ella
+    gone(id) { const r = this.P[id].rides; return !!r && !this.st[r].on; }
     // ¿se dibuja / se puede tocar?
     shown(id) {
       const p = this.P[id];
-      if (!this.visible(id)) return false;
+      if (!this.visible(id) || this.gone(id)) return false;
       if (p.kind === 'screw') return this.st[p.holds].on;
       if (p.kind === 'plug') return true;
       return this.st[id].on || !!p.pads || !!p.footprint;
@@ -136,10 +140,11 @@
       if (tool === 'brush' || tool === 'air' || tool === 'ultra') {
         if (!s.on) return { ok: false, msg: 'Ahí no hay nada que limpiar.' };
         if (!s.dirty) return { ok: false, msg: p.name + ': está limpio. La suciedad se ve a simple vista.' };
-        if (s.dirty === 'wet' && tool !== 'ultra') return { ok: false, msg: 'Es corrosión por líquido: así no sale. Necesita la cubeta de ultrasonidos.' };
-        if (s.dirty !== 'wet' && tool === 'ultra') return { ok: false, msg: 'Esto es polvo: con la brocha o aire comprimido basta.' };
-        const uses = tool === 'air' ? 'air' : tool === 'ultra' ? 'bath' : 'iso'; // fungible que gasta (lo descuenta la interfaz)
-        return { hold: { dur: tool === 'air' ? 450 : tool === 'ultra' ? 2200 : 1500, mode: 'auto', sfx: tool === 'ultra' ? 'sizzle' : 'air', dust: tool === 'ultra' ? 'bubbles' : 'dust', uses,
+        // la corrosión por líquido no sale con la pieza montada: hay que sacarla entera y sumergirla
+        if (s.dirty === 'wet') return { ok: false, msg: tool === 'ultra' ? 'La cubeta no cabe dentro del aparato: saca «' + p.name + '» entera y tócala en la bandeja para bañarla.' : 'Es corrosión por líquido: así no sale. Saca «' + p.name + '» entera y báñala en la cubeta de ultrasonidos.' };
+        if (tool === 'ultra') return { ok: false, msg: 'Esto es polvo: con la brocha o aire comprimido basta.' };
+        const uses = tool === 'air' ? 'air' : 'iso'; // fungible que gasta (lo descuenta la interfaz)
+        return { hold: { dur: tool === 'air' ? 450 : 1500, mode: 'auto', sfx: 'air', dust: 'dust', uses,
           commit() { s.dirty = false; J.touch(); return { ok: true, sfx: 'blip', consumed: uses, msg: p.name + ': como nuevo. Pruébalo.' }; } } };
       }
       // soldador / aire caliente sobre pads
@@ -167,18 +172,22 @@
       }
       if (p.fixed) return { ok: false, msg: p.name + '.' };
       if (!s.on) return { ok: false, msg: 'Hueco de: ' + p.name + '. Colócala desde la bandeja.' };
+      // una placa solo se saca del aparato si hay que bañarla; tocarla sin querer no rompe nada
+      if (p.kind === 'board' && s.dirty !== 'wet') return { ok: false, msg: p.name + '.' };
       // retirar tapa o módulo
       if (!p.tool.includes(tool)) return { ok: false, msg: p.name + ': usa ' + p.tool.map(toolName).join(' o ') + '.' };
       for (const l of p.locks) {
         if (this.lockOpen(l)) continue;
         const lp = this.P[l];
+        if (p.kind === 'board') return { ok: false, msg: p.name + ': sigue sujeta. Antes ' + (lp.kind === 'screw' ? 'quita sus tornillos' : lp.kind === 'plug' ? 'desconecta «' + lp.name + '»' : 'retira «' + lp.name + '»') + '.' };
         if (lp.kind === 'screw') { this.mistake('force:' + id, 'Forzaste ' + p.name + ' con tornillos puestos'); return { ok: false, sfx: 'crack', msg: '¡Crac! Aún quedan tornillos. Has marcado la pieza.' }; }
         if (lp.kind === 'plug') { this.mistake('pull:' + id, 'Tiraste de ' + p.name + ' sin desconectar'); return { ok: false, sfx: 'crack', msg: '¡Cuidado! Sigue conectado: ' + lp.name + '.' }; }
         return { ok: false, msg: 'Antes retira: ' + lp.name + '.' };
       }
       if (s.pads && s.pads.some((x) => x !== 'open')) return { ok: false, msg: 'Sigue soldado. ' + (p.heat === 'hotair' ? 'Caliéntalo con aire caliente.' : 'Desuelda todos sus puntos con el soldador.') };
-      s.on = false; this.tray.push({ part: id, faulty: s.faulty, isNew: !!s.isNew, dirty: !!s.dirty }); s.faulty = false; s.isNew = false; s.dirty = false; this.touch();
-      return { ok: true, sfx: p.kind === 'cover' ? 'pop' : 'lift', removed: id, msg: p.name + ': retirado.' };
+      const wet = s.dirty === 'wet';
+      s.on = false; this.tray.push({ part: id, faulty: s.faulty, isNew: !!s.isNew, dirty: s.dirty || false }); s.faulty = false; s.isNew = false; s.dirty = false; this.touch();
+      return { ok: true, sfx: p.kind === 'cover' ? 'pop' : 'lift', removed: id, msg: p.name + (wet ? ': fuera. Ahora tócala en la bandeja para meterla en la cubeta.' : ': retirado.') };
     }
 
     canBuy(id) { return this.P[id].price != null; }
@@ -197,9 +206,17 @@
       if (miss) return { ok: false, msg: 'Primero coloca: ' + this.P[miss].name + '.' };
       const cov = p.under.find((u) => this.st[u].on);
       if (cov) return { ok: false, msg: 'No hay acceso: lo tapa ' + this.P[cov].name + '.' };
-      s.on = true; s.faulty = it.faulty; s.isNew = !!it.isNew; s.dirty = !!it.dirty; if (s.pads) s.pads = s.pads.map(() => 'open');
+      s.on = true; s.faulty = it.faulty; s.isNew = !!it.isNew; s.dirty = it.dirty || false; if (s.pads) s.pads = s.pads.map(() => 'open');
       this.tray.splice(idx, 1); this.touch();
       return { ok: true, sfx: p.kind === 'cover' ? 'pop' : 'plug', installed: it.part, msg: p.name + ': colocado.' + (s.pads ? ' Ahora suéldalo.' : '') };
+    }
+    /* Cubeta de ultrasonidos: solo admite la pieza suelta, ya fuera del aparato (posición en la bandeja) */
+    bath(idx) {
+      const it = this.tray[idx]; if (!it) return { ok: false };
+      const p = this.P[it.part];
+      if (it.dirty !== 'wet') return { ok: false, msg: it.dirty ? p.name + ': es polvo, se quita con la brocha una vez montada.' : p.name + ': no necesita baño.' };
+      it.dirty = false; this.touch();
+      return { ok: true, sfx: 'blip', consumed: 'bath', bathed: it.part, msg: p.name + ': ni rastro de corrosión. Vuelve a montarla.' };
     }
     test() {
       this.tests++;
@@ -262,7 +279,10 @@
       }
       const mend = (T) => {
         const ts = S[T];
-        if (ts.dirty && ts.on) return access(T) || { a: 'clean', part: T, tool: ts.dirty === 'wet' ? 'ultra' : 'brush' };
+        if (ts.dirty === 'wet' && ts.on) return remove(T); // corrosión: la pieza sale entera…
+        const wi = J.tray.findIndex((it) => it.part === T && it.dirty === 'wet');
+        if (wi >= 0) return { a: 'bath', part: T, item: wi, tool: 'ultra' }; // …y va a la cubeta
+        if (ts.dirty && ts.on) return access(T) || { a: 'clean', part: T, tool: 'brush' };
         if (ts.faulty && ts.on) return remove(T);
         if (!ts.on && !J.tray.some((it) => it.part === T && !it.faulty)) return { a: 'buy', part: T };
         return null;
@@ -271,6 +291,7 @@
       const ex = this.extra;
       if (ex && !ex.skip) {
         if (ex.state === 'hidden' && this.spot()) return { a: 'decide' };
+        if (ex.state === 'hidden' && !S[ex.part].on) return install(ex.part); // salió del aparato sin delatarse: se mide montada
         if (ex.state === 'hidden') return access(ex.part) || { a: 'inspect', part: ex.part, tool: 'multimeter' };
         if (ex.state === 'found') return { a: 'decide' };
         m = mend(ex.part); if (m) return m;
@@ -280,9 +301,10 @@
         const i = S[p.id].pads.findIndex((x) => !GOOD(x));
         if (i >= 0) return access(p.id) || { a: 'solder', part: p.id, pad: i, tool: p.heat };
       }
-      for (const p of this.dev.sorted) if (p.kind === 'module' && !S[p.id].on && !needsCover(p)) return install(p.id);
+      const loose = (p) => (p.kind === 'module' || p.kind === 'board') && !S[p.id].on; // pieza o placa fuera de su sitio
+      for (const p of this.dev.sorted) if (loose(p) && !needsCover(p)) return install(p.id);
       for (const p of this.dev.sorted) if (p.kind === 'plug' && !S[p.id].plugged && !needsCover(p)) return access(p.id) || { a: 'plug', part: p.id, tool: pickTool(plugTools(p)) };
-      for (const p of this.dev.sorted) if (p.kind === 'module' && !S[p.id].on) return install(p.id);
+      for (const p of this.dev.sorted) if (loose(p)) return install(p.id);
       for (const p of this.dev.sorted) if (p.kind === 'plug' && !S[p.id].plugged) return access(p.id) || { a: 'plug', part: p.id, tool: pickTool(plugTools(p)) };
       if (!this.testedOk) return { a: 'test' };
       for (const p of this.dev.sorted) if (p.kind === 'cover' && !S[p.id].on) {
@@ -305,6 +327,7 @@
         case 'desolder': return (st.tool === 'hotair' ? 'Calienta «' : 'Desuelda el punto marcado de «') + n + '» con: ' + t + ' (mantén pulsado).';
         case 'solder': return 'Suelda «' + n + '» con: ' + t + '. Mantén pulsado y suelta en la zona verde.';
         case 'clean': return 'Limpia «' + n + '» con: ' + t + ' (mantén pulsado).';
+        case 'bath': return 'Mete «' + n + '» en la cubeta de ultrasonidos: tócala en la bandeja.';
         case 'inspect': return 'Algo más falla: mide «' + n + '» con: ' + t + '.';
         case 'decide': return 'Has encontrado otra avería: decide qué hacer con ella.';
         case 'buy': return 'Pide el recambio «' + n + '» en Recambios.';
@@ -316,11 +339,13 @@
   }
   G.Job = Job;
   G.plugTools = plugTools;
+  G.DRIVER = DRIVER; G.HEADNAME = HEADNAME;
 
   /* Ejecuta un paso del solucionador (para pruebas automáticas) */
   G.runStep = function (job, st) {
     if (st.a === 'buy') return job.buy(st.part);
     if (st.a === 'install') return job.install(st.item);
+    if (st.a === 'bath') return job.bath(st.item);
     if (st.a === 'test') return job.test();
     if (st.a === 'deliver') return { ok: true, done: true };
     if (st.a === 'decide') { job.decide('accepted', job.extra.fault.price); return { ok: true }; }

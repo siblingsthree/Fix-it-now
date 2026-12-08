@@ -92,7 +92,8 @@
     },
     parts: [
       {
-        id: 'pcb', name: 'Placa del reloj', kind: 'board', fixed: true, shape: { x: 150, y: 270, w: 220, h: 220 }, z: 5, under: ['back'],
+        // desmontable: si entra agua sale entera (batería fuera, motor desconectado) y va a la cubeta
+        id: 'pcb', name: 'Placa del reloj', kind: 'board', shape: { x: 150, y: 270, w: 220, h: 220 }, z: 5, under: ['back'], tool: ['tweezers', 'spudger'], locks: ['battery', 'motPlug'],
         draw(c) {
           A.pcb(c, 'watch', 150, 270, 220, 220, { color: 'blue', r: 38 });
           A.ic(c, 296, 286, 58, 58, { label: 'SiP' });
@@ -101,11 +102,11 @@
         }
       },
       {
-        id: 'battery', name: 'Batería', kind: 'module', shape: { x: 162, y: 296, w: 118, h: 168 }, z: 20, under: ['back'], tool: ['spudger'], price: 9, defectLevel: 9,
+        id: 'battery', name: 'Batería', kind: 'module', shape: { x: 162, y: 296, w: 118, h: 168 }, z: 20, under: ['back'], needs: ['pcb'], tool: ['spudger'], price: 9, defectLevel: 9,
         meter: { label: 'Batería (300 mAh)', ok: '3.9 V ⎓', bad: '0.4 V ⎓ — muerta' },
         draw(c) { A.battery(c, 162, 296, 118, 168, { label: 'Li‑Po 3.8V', cap: '300 mAh', tape: false }); }
       },
-      plug({ id: 'batPlug', name: 'Conector de batería', x: 294, y: 356, w: 36, h: 20, of: 'battery', tiny: true, under: ['back'], from: [278, 366], rest: [346, 378], bend: [0, -6], colors: ['#d22', '#111'], z: 24 }),
+      plug({ id: 'batPlug', name: 'Conector de batería', x: 294, y: 356, w: 36, h: 20, of: 'battery', host: 'pcb', needs: ['pcb'], tiny: true, under: ['back'], from: [278, 366], rest: [346, 378], bend: [0, -6], colors: ['#d22', '#111'], z: 24 }),
       {
         id: 'motor', name: 'Motor de vibración', kind: 'module', shape: { cx: 328, cy: 444, r: 26 }, z: 20, under: ['back'], tool: ['tweezers'], price: 2.5, defectLevel: 9,
         meter: { label: 'Motor háptico', ok: '28 Ω — bobina OK', bad: 'OL — bobina abierta' },
@@ -115,7 +116,7 @@
           A.text(c, 'LRA', 328, 444, 9, 'rgba(40,44,50,.6)', 'center', '700');
         }
       },
-      plug({ id: 'motPlug', name: 'Conector del motor', x: 294, y: 392, w: 34, h: 18, of: 'motor', tiny: true, under: ['back'], from: [322, 420], rest: [350, 410], bend: [0, 0], colors: ['#2a8a3a', '#e9c21c'], z: 24 }),
+      plug({ id: 'motPlug', name: 'Conector del motor', x: 294, y: 392, w: 34, h: 18, of: 'motor', host: 'pcb', needs: ['pcb'], tiny: true, under: ['back'], from: [322, 420], rest: [350, 410], bend: [0, 0], colors: ['#2a8a3a', '#e9c21c'], z: 24 }),
       {
         id: 'back', name: 'Tapa trasera', kind: 'cover', shape: { x: 110, y: 230, w: 300, h: 300 }, z: 50, tool: ['spudger'],
         draw(c) {
@@ -126,7 +127,8 @@
           A.text(c, 'PULSO 2 · 5 ATM · GPS', 260, 492, 9, 'rgba(255,255,255,.3)', 'center', '600');
         }
       },
-      S('w1', 146, 266, 8, 'tri', 'back'), S('w2', 374, 266, 8, 'tri', 'back'), S('w3', 146, 494, 8, 'tri', 'back'), S('w4', 374, 494, 8, 'tri', 'back')
+      S('w1', 146, 266, 8, 'tri', 'back'), S('w2', 374, 266, 8, 'tri', 'back'), S('w3', 146, 494, 8, 'tri', 'back'), S('w4', 374, 494, 8, 'tri', 'back'),
+      S('wp1', 322, 290, 6, 'ph0', 'pcb', ['back'], 12), S('wp2', 196, 478, 6, 'ph0', 'pcb', ['back'], 12)
     ]
   });
 

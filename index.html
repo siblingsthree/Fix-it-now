@@ -29,7 +29,7 @@
   </div>
 
   <div id="counterUI">
-    <div id="bubble" class="hidden"><div id="bubName"></div><div id="bubText"></div></div>
+    <div id="bubble" class="hidden"><div id="bubName"></div><div id="bubText"></div><div id="bubTip" class="hidden"></div></div>
     <div id="counterBtns"></div>
   </div>
 
@@ -37,6 +37,7 @@
     <div id="benchTop">
       <button class="hbtn icon" id="btnQuit" aria-label="Abandonar">✕</button>
       <div id="jobTitle"></div>
+      <button class="hbtn icon" id="btnManual" aria-label="Manual del aparato"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M12 6.4C10.2 5.1 7.6 4.5 4 4.7v13c3.4-.2 6 .4 8 1.8 2-1.4 4.6-2 8-1.8v-13c-3.6-.2-6.2.4-8 1.7z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 6.4v13" stroke="currentColor" stroke-width="1.9"/></svg></button>
       <button class="hbtn" id="btnHint">Pista</button>
     </div>
     <div id="lcd" class="hidden"><div id="lcdLabel">MULTÍMETRO</div><div id="lcdValue">toca un componente</div></div>
@@ -54,6 +55,7 @@
   </div>
 
   <div id="modal" class="hidden"><div id="sheet"></div></div>
+  <div id="banner" class="hidden"></div>
   <div id="rotate">Gira el móvil: Fix It Now se juega en vertical.</div>
 </div>
 <script src="js/core.js"></script>
@@ -67,6 +69,7 @@
 <script src="js/engine.js"></script>
 <script src="js/shop.js"></script>
 <script src="js/services.js"></script>
+<script src="js/guide.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

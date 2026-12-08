@@ -32,7 +32,7 @@ ni paso de compilación. Todo el arte (placas, pistas, conectores, clientes, tie
   herramientas hasta remontar.
 - **Almacén de recambios:** la pieza que pides y no montas se guarda y sale gratis en otro encargo del mismo aparato.
   Cambiar una pieza que estaba bien resta una estrella.
-- **Pistas:** usar la pista fuera del tutorial anula la propina.
+- **Pistas:** usar la pista anula la propina, salvo el primer día, que son gratis mientras se aprende.
 
 ## Presupuestar con dudas
 
@@ -44,6 +44,25 @@ ni paso de compilación. Todo el arte (placas, pistas, conectores, clientes, tie
 - **Cobro:** hay que contar los billetes; algunos pagan de menos y otros piden fiado y vuelven (o no) con otro arreglo.
 - **Clientes habituales:** quien se va con 5 ★ puede volver; regatea menos y no hace trampas al pagar.
 - **Limpieza:** con la brocha y el isopropílico se arreglan sin recambio ventiladores con polvo y placas pegajosas.
+
+## Manual de taller y primeros días
+
+Pensado para quien no sabe electrónica y se pierde.
+
+- **Manuales de taller** (`js/guide.js`). Un manual por aparato, por páginas: *Por dentro* (lámina del aparato
+  abierto con las piezas numeradas y qué hace cada una, en lenguaje llano), *Abrir y desmontar* (qué sujeta cada
+  pieza y con qué se quita), *Síntomas* (lo que cuenta el cliente → averías posibles, agrupando las que se confunden)
+  y **una página por avería**: qué está pasando, cómo confirmarlo, herramientas, fungibles, la reparación paso a paso
+  y las cuentas. Se abre con el libro del taller (va directo a los síntomas del encargo, con lo que encaja en verde),
+  desde el presupuesto y desde el menú. Consultarlo es gratis: no quita propina ni estrellas.
+- **Manual del aprendiz**: el método de trabajo en ocho pasos, para qué sirve cada herramienta y un vocabulario.
+- El texto de cada reparación **no está escrito a mano**: lo genera el solucionador del juego, así que el manual no
+  puede quedarse desfasado respecto a las reglas. Lo escrito a mano son las explicaciones (`DEV`, `PART`, `FAULT`).
+- **Primeros días.** Tres lecciones, una por día, con tres tareas y un pequeño premio cada una: *El oficio* (reparar,
+  presupuestar, cobrar), *Saber antes de tocar* (manual, primera herramienta, un arreglo de 5 ★ sin pista) y
+  *El negocio* (reseñas, productos, alquiler). Además, consejos que salen **una sola vez**, justo cuando toca: el
+  primer presupuesto, el primer cobro, la primera urgencia, el primer fiado… Se desactiva desde el menú y no aparece
+  en partidas ya empezadas.
 
 ## Varias averías en el mismo aparato
 
@@ -122,7 +141,9 @@ dinero que entra o sale flota junto a la caja y el aparato se posa en el mostrad
 | Reloj inteligente | batería, motor de vibración, agua dentro |
 | Dron | motor quemado (cualquiera de los cuatro), batería, arena en los motores |
 
-Además, móvil y portátil pueden llegar **mojados** (café, agua): solo se recuperan en la cubeta de ultrasonidos.
+Además, móvil, portátil y reloj pueden llegar **mojados** (café, agua). La cubeta de ultrasonidos no cabe dentro del
+aparato: hay que desconectar lo que va a la placa, soltar sus tornillos, **sacarla entera a la bandeja**, bañarla allí
+y volver a montarla. Una placa seca no se deja sacar (ni penaliza intentarlo).
 
 Herramientas: manos, Phillips, palanca, kit de precisión, pinzas, brocha e isopropílico, multímetro, lupa, soldador,
 aire caliente, cubeta de ultrasonidos, cámara térmica (señala en rojo lo que falla y está a la vista) y microscopio.
@@ -132,7 +153,7 @@ Los aparatos y marcas son ficticios (sin diseños ni nombres con copyright).
 
 ```bash
 node tools/serve.js 8080        # http://localhost:8080
-node tools/playtest.js          # bot: 49 averías (59 variantes), 512 parejas con segunda avería y la tienda
+node tools/playtest.js          # bot: 49 averías (59 variantes), 512 parejas, tienda, manuales y primeros días
 node tools/build.js             # dist/index.html autocontenido (un solo fichero)
 node tools/make-icons.js        # regenera los iconos de la app
 ```
@@ -198,6 +219,7 @@ Iconos y pantallas de arranque salen de `node tools/make-icons.js` (icono maestr
 | `js/engine.js` | `Job`: reglas de desmontaje, diagnóstico, soldadura, prueba, puntuación y solucionador |
 | `js/config.js` | dirección de la API e identificadores de anuncios |
 | `js/services.js` | mejoras por vídeo, capa de anuncios y cliente de la partida en la nube |
+| `js/guide.js` | manuales de taller (textos y generación de pasos), lecciones de los primeros días y consejos |
 | `js/main.js` | escenas (mostrador / taller), entrada táctil, HUD y menús |
 
 Añadir un aparato o una avería es añadir datos en `js/devices.js`; el solucionador (`Job.solve`) da
