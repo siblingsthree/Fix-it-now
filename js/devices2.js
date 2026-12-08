@@ -19,6 +19,7 @@
   }
   def({
     id: 'mouse', name: 'Ratón de ordenador', w: 520, h: 760,
+    sil(c) { mousePath(c); c.fill(); },
     base(c) {
       A.wire(c, [[260, 70], [262, 40], [256, 8]], '#1b1c1f', 13);
       c.save(); A.shadow(c, 22, 8); mousePath(c); c.fillStyle = A.lg(c, 50, 60, 470, 730, [[0, '#2a2c31'], [1, '#131417']]); c.fill(); c.restore();

@@ -15,7 +15,7 @@
 
   /* ================= dibujo de aparatos ================= */
   function drawDevice(c, dev, job, env) {
-    dev.base(c, env);
+    A.flat = !!env.wall; dev.base(c, env); A.flat = false; // con canto 3D, la sombra la pone el canto
     for (const p of dev.sorted) {
       const s = job ? job.st[p.id] : CLOSED;
       if (job ? !job.visible(p.id) : p.under.length > 0) continue;
@@ -47,14 +47,37 @@
     for (const p of job.dev.parts) { const t = job.st[p.id]; s += (t.on ? 'a' : 'b') + (t.plugged ? 'c' : 'd') + (t.faulty ? 'e' : 'f') + (t.dirty ? 'g' : '') + (t.pads ? t.pads.map((x) => x[0] + x[1]).join('') : ''); }
     return s;
   }
+  /* Canto 3D del aparato en el taller: la silueta de la base extruida hacia abajo (proyección oblicua).
+     La cara superior no se mueve, así que los toques siguen cayendo donde se ve la pieza. */
+  const DEPTH = { remote: 16, laptop: 12, pad: 24, handheld: 16, phone: 10, mouse: 24, speaker: 30, console: 30 };
+  const WALL = { remote: ['#08090a', '#2a2c31'], laptop: ['#101113', '#4a4e56'], pad: ['#08090b', '#2c3038'], handheld: ['#08090b', '#2b2e35'], phone: ['#0b1626', '#2f5388'], mouse: ['#08090a', '#34373d'], speaker: ['#090d18', '#2b3854'], console: ['#08090a', '#2c2e33'] };
+  const walls = new Map();
+  function wall(dev, ppu, w, h) {
+    const d = DEPTH[dev.id]; if (!d) return null;
+    const key = dev.id + ':' + ppu.toFixed(3); if (walls.has(key)) return walls.get(key);
+    const mk = () => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; return cv; };
+    const sil = mk(), ks = sil.getContext('2d');
+    ks.setTransform(ppu, 0, 0, ppu, M * ppu, M * ppu); A.flat = true; ks.fillStyle = '#000';
+    if (dev.sil) dev.sil(ks); else dev.base(ks, { fine: 0, powered: false, on: () => true });
+    A.flat = false;
+    const tint = (col) => { const cv = mk(), k = cv.getContext('2d'); k.drawImage(sil, 0, 0); k.globalCompositeOperation = 'source-in'; k.fillStyle = col; k.fillRect(0, 0, w, h); return cv; };
+    const lo = tint(WALL[dev.id][0]), hi = tint(WALL[dev.id][1]), out = mk(), k = out.getContext('2d'), n = Math.max(2, Math.round(d * ppu));
+    k.save(); k.shadowColor = 'rgba(0,0,0,.6)'; k.shadowBlur = 16 * ppu; k.shadowOffsetY = 7 * ppu; k.drawImage(lo, 0, n); k.restore();
+    for (let i = n; i >= 1; i--) { k.globalAlpha = 1; k.drawImage(lo, 0, i); k.globalAlpha = Math.pow(1 - i / n, 0.8); k.drawImage(hi, 0, i); }
+    k.globalAlpha = 0.5; k.drawImage(hi, 0, 1); k.globalAlpha = 1;
+    if (walls.size > 3) walls.clear();
+    walls.set(key, out); return out;
+  }
   function layer(L, job, ppu, fine, sig) {
     if (L.sig === sig && L.ppu === ppu && L.job === job && L.fine === fine) return L.cv;
     const dev = job.dev, w = Math.ceil((dev.w + 2 * M) * ppu), h = Math.ceil((dev.h + 2 * M) * ppu);
     if (!L.cv) L.cv = document.createElement('canvas');
     if (L.cv.width !== w || L.cv.height !== h) { L.cv.width = w; L.cv.height = h; }
     const k = L.cv.getContext('2d');
-    k.setTransform(1, 0, 0, 1, 0, 0); k.clearRect(0, 0, w, h); k.setTransform(ppu, 0, 0, ppu, M * ppu, M * ppu);
-    drawDevice(k, dev, job, { fine, powered: fine ? false : job.testedOk, on: (id) => job.st[id].on });
+    k.setTransform(1, 0, 0, 1, 0, 0); k.clearRect(0, 0, w, h);
+    const wl = wall(dev, ppu, w, h); if (wl) k.drawImage(wl, 0, 0);
+    k.setTransform(ppu, 0, 0, ppu, M * ppu, M * ppu);
+    drawDevice(k, dev, job, { fine, wall: !!wl, powered: fine ? false : job.testedOk, on: (id) => job.st[id].on });
     L.sig = sig; L.ppu = ppu; L.job = job; L.fine = fine;
     return L.cv;
   }
@@ -510,15 +533,10 @@
     }
     A.counter(ctx, W, H);
     if (C.cust && C.fault && C.phase !== 'enter' && C.phase !== 'leave') {
-      const dev = G.devices[C.fault.dev], rot = dev.h > dev.w * 1.15;
-      const dw = rot ? dev.h : dev.w, dh = rot ? dev.w : dev.h;
-      const bw = W * 0.46, bh = (H - cy) * 0.5, sq = 0.6;
-      const s = Math.min(bw / dw, bh / (dh * sq));
-      ctx.save(); ctx.translate(W / 2, cy + (H - cy) * 0.35); ctx.scale(s, s * sq);
-      if (rot) ctx.rotate(-Math.PI / 2);
-      ctx.translate(-dev.w / 2, -dev.h / 2);
-      const dv = A.cache('closed:' + dev.id, dev.w + 2 * M, dev.h + 2 * M, (k) => { k.translate(M, M); drawDevice(k, dev, null, closedEnv); });
-      ctx.drawImage(dv, -M, -M, dev.w + 2 * M, dev.h + 2 * M); ctx.restore();
+      const dev = G.devices[C.fault.dev], hb = A.heroBox, gy = cy + (H - cy) * 0.36;
+      const hv = A.cache('hero:' + dev.id, hb.w, hb.h, (k) => { k.translate(hb.ox, hb.oy); A.hero(k, dev.id); });
+      const s = Math.min((W * 0.66) / 440, (H * 0.3) / 330);
+      ctx.drawImage(hv, W / 2 - hb.ox * s, gy - hb.oy * s, hb.w * s, hb.h * s);
     }
   }
 
@@ -647,8 +665,8 @@
     if (!B.job) return;
     const top = $('#benchTop').offsetHeight + 66, bot = $('#benchBottom').offsetHeight + 6, dev = B.job.dev;
     const aw = W - 14, ah = Math.max(120, H - top - bot);
-    const s = Math.min(aw / dev.w, ah / dev.h);
-    B.view = { s, ox: (W - dev.w * s) / 2, oy: top + (ah - dev.h * s) / 2 };
+    const dz = DEPTH[dev.id] || 0, s = Math.min(aw / dev.w, ah / (dev.h + dz));
+    B.view = { s, ox: (W - dev.w * s) / 2, oy: top + (ah - (dev.h + dz) * s) / 2 };
     B.area = { top: top - 60, bot: H - bot };
   }
   function renderToolbar() {
@@ -926,13 +944,6 @@
 
   /* ================= bucle ================= */
   function resize() {
-    // app instalada en iOS: la ventana se queda corta por la barra de estado y deja una franja abajo
-    const rootSt = document.documentElement.style;
-    if (window.navigator.standalone === true && window.screen) {
-      const long = Math.max(window.screen.width, window.screen.height), short = Math.min(window.screen.width, window.screen.height);
-      const full = window.innerHeight >= window.innerWidth ? long : short;
-      if (full > window.innerHeight + 1) rootSt.setProperty('--apph', full + 'px'); else rootSt.removeProperty('--apph');
-    }
     const r = app.getBoundingClientRect();
     W = Math.max(200, r.width); H = Math.max(300, r.height); dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);

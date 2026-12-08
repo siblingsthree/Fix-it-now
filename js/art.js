@@ -40,7 +40,7 @@
     r = Math.round(r + (f - r) * t); g = Math.round(g + (f - g) * t); b = Math.round(b + (f - b) * t);
     return 'rgb(' + r + ',' + g + ',' + b + ')';
   };
-  A.shadow = (c, blur, oy, col) => { c.shadowColor = col || 'rgba(0,0,0,.5)'; c.shadowBlur = blur; c.shadowOffsetY = oy; c.shadowOffsetX = 0; };
+  A.shadow = (c, blur, oy, col) => { if (A.flat) return; c.shadowColor = col || 'rgba(0,0,0,.5)'; c.shadowBlur = blur; c.shadowOffsetY = oy; c.shadowOffsetX = 0; };
   A.noShadow = (c) => { c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetY = 0; };
   A.text = function (c, s, x, y, size, color, align, font) {
     c.font = (font || '600') + ' ' + size + 'px ' + (font && font.indexOf('mono') >= 0 ? '' : '') + 'ui-monospace, Menlo, Consolas, monospace';

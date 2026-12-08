@@ -107,6 +107,7 @@ solución con las herramientas que el juego declara necesarias.
 |---|---|
 | `js/core.js` | utilidades, guardado (localStorage), sonido sintetizado (WebAudio) |
 | `js/art.js` | primitivas de dibujo: PCB con pistas, chips, tornillos, soldaduras, personas, tienda |
+| `js/hero.js` | vistas 3D (axonométricas) de cada aparato sobre el mostrador |
 | `js/devices2.js` | más aparatos y averías (ratón, altavoz, consola de sobremesa) |
 | `js/talk.js` | diálogos, personalidades de cliente y textos de reseñas |
 | `js/devices.js` | aparatos (piezas, dependencias, dibujo), averías y herramientas — **datos** |
