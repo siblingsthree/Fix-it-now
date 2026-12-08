@@ -20,6 +20,16 @@ ni paso de compilación. Todo el arte (placas, pistas, conectores, clientes, tie
    - Recambios: pide solo la pieza averiada; sale de tu bolsillo.
 3. **Entrega:** prueba, cierra con todos sus tornillos y entrega. Sin errores hay propina y reputación.
 
+## Economía
+
+- **Recambios a precio real de mercado:** un disco de LED cuesta 0,80 €, un MLCC 0,10 €, una batería de portátil 38 €.
+  El margen sale de la mano de obra, no de la pieza.
+- **Presupuestos proporcionales al aparato:** 6 € por una bombilla, 45–70 € por un portátil, 75–90 € por microsoldadura.
+- **Herramientas de gama profesional:** de 8 € (palancas) a 320 € (microscopio estéreo).
+- **Reputación ★:** decide qué te traen (★ 4 portátiles, ★ 10 consolas y móviles, ★ 18 soldadura, ★ 28 microsoldadura).
+- **Gastos del local:** 5 € por día y nivel de reputación, desde el segundo día.
+- **Pistas:** usar la pista fuera del tutorial anula la propina. Pedir un recambio que no hacía falta resta una estrella.
+
 ## Contenido del MVP
 
 | Aparato | Averías |

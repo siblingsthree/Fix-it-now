@@ -20,7 +20,8 @@
     return h >>> 0;
   };
   G.pick = (arr, r) => arr[Math.floor((r || Math.random)() * arr.length)];
-  G.eur = (n) => (n < 0 ? '−' : '') + Math.abs(Math.round(n)) + ' €';
+  G.cents = (n) => Math.round(n * 100) / 100;
+  G.eur = (n) => { const v = G.cents(Math.abs(n)); return (n < -0.004 ? '−' : '') + (Number.isInteger(v) ? String(v) : v.toFixed(2).replace('.', ',')) + ' €'; };
 
   /* ---------- guardado ---------- */
   const KEY = 'fixitnow.save.v1';

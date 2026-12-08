@@ -59,10 +59,11 @@ const server = http.createServer((req, res) => {
     const G = window.G, B = G.ui.B, job = B.job, st = job.solve(); let pt = null;
     if (st.part) {
       const p = job.P[st.part], v = B.view; let x, y;
-      if (st.pad != null) { x = p.pads[st.pad].x; y = p.pads[st.pad].y; } else if (p.shape.r != null) { x = p.shape.cx; y = p.shape.cy; } else { x = p.shape.x + p.shape.w / 2; y = p.shape.y + p.shape.h / 2; }
+      if (st.pad != null) { x = p.pads[st.pad].x; y = p.pads[st.pad].y; } else if (p.shape.r != null || p.shape.rx != null) { x = p.shape.cx; y = p.shape.cy; } else { x = p.shape.x + p.shape.w / 2; y = p.shape.y + p.shape.h / 2; }
       // si el centro lo tapa otra pieza, busca un punto libre dentro de la forma
       const free = (px, py) => { const h = G.ui.hitTest(px, py, st.tool); return h && h.id === st.part && (st.pad == null || h.pad === st.pad); };
-      if (!free(x, y) && p.shape.r == null) { outer: for (let i = 1; i < 10; i++) for (let j = 1; j < 10; j++) { const px = p.shape.x + p.shape.w * i / 10, py = p.shape.y + p.shape.h * j / 10; if (free(px, py)) { x = px; y = py; break outer; } } }
+      if (!free(x, y) && p.shape.rx != null) { outer: for (const k of [0.45, 0.7, 0.9]) for (let a = 0; a < 6.3; a += 0.3) { const px = p.shape.cx + Math.cos(a) * p.shape.rx * k, py = p.shape.cy + Math.sin(a) * p.shape.ry * k; if (free(px, py)) { x = px; y = py; break outer; } } }
+      if (!free(x, y) && p.shape.r == null && p.shape.rx == null) { outer: for (let i = 1; i < 10; i++) for (let j = 1; j < 10; j++) { const px = p.shape.x + p.shape.w * i / 10, py = p.shape.y + p.shape.h * j / 10; if (free(px, py)) { x = px; y = py; break outer; } } }
       if (!free(x, y) && p.shape.r != null) { for (let a = 0; a < 6.3; a += 0.4) { const px = p.shape.cx + Math.cos(a) * p.shape.r * 0.8, py = p.shape.cy + Math.sin(a) * p.shape.r * 0.8; if (free(px, py)) { x = px; y = py; break; } } }
       const r = document.querySelector('#cv').getBoundingClientRect();
       pt = { x: r.left + v.ox + x * v.s, y: r.top + v.oy + y * v.s, free: free(x, y) };

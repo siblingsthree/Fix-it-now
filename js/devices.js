@@ -41,73 +41,119 @@
   }
 
   /* =====================================================================
-     1 · BOMBILLA LED
+     1 · BOMBILLA LED  (vista inclinada: se ve el casquillo, el cuerpo y la boca)
      ===================================================================== */
+  const K = 0.5, RIM = 270, DISC_Y = 277, DRV_Y = 305;
+  const mouth = (c) => { c.beginPath(); c.ellipse(300, RIM, 213, 107, 0, 0, TAU); };
+  // dibuja arte «visto desde arriba» (centrado en 300,350) tumbado sobre un plano inclinado
+  const tilt = (c, cy, fn) => { c.save(); c.translate(300, cy); c.scale(1, K); c.translate(-300, -350); fn(); c.restore(); };
+  function cyl(c, x, y, rx, h, col, top) {
+    c.fillStyle = A.lg(c, x - rx, 0, x + rx, 0, [[0, A.shade(col, -0.3)], [0.3, A.shade(col, 0.28)], [0.6, col], [1, A.shade(col, -0.45)]]);
+    c.beginPath(); c.moveTo(x - rx, y - h); c.lineTo(x - rx, y); c.ellipse(x, y, rx, rx * K, 0, Math.PI, 0, true); c.lineTo(x + rx, y - h); c.closePath(); c.fill();
+    c.save(); c.translate(x, y - h); c.scale(1, K); top(c); c.restore();
+  }
   def({
-    id: 'bulb', name: 'Bombilla LED', w: 600, h: 700,
+    id: 'bulb', name: 'Bombilla LED', w: 600, h: 780,
     base(c) {
-      c.save(); A.shadow(c, 26, 10);
-      c.fillStyle = A.rg(c, 300, 350, 150, 268, [[0, '#d6d6d1'], [0.82, '#f6f6f2'], [1, '#bdbdb7']]); A.circle(c, 300, 350, 266); c.fill(); c.restore();
-      c.strokeStyle = 'rgba(0,0,0,.14)'; c.lineWidth = 3;
-      for (let i = 0; i < 40; i++) { const a = (i * TAU) / 40; c.beginPath(); c.moveTo(300 + Math.cos(a) * 238, 350 + Math.sin(a) * 238); c.lineTo(300 + Math.cos(a) * 263, 350 + Math.sin(a) * 263); c.stroke(); }
-      c.fillStyle = A.rg(c, 300, 350, 120, 232, [[0, '#35373b'], [0.85, '#54575d'], [1, '#93969c']]); A.circle(c, 300, 350, 230); c.fill();
-      c.fillStyle = A.rg(c, 300, 350, 10, 170, [[0, '#2b2c2f'], [1, '#17181a']]); A.circle(c, 300, 350, 168); c.fill();
-      [130, 470].forEach((x) => { c.fillStyle = '#7d8087'; A.circle(c, x, 350, 24); c.fill(); A.hole(c, x, 350, 9); });
+      // sombra sobre el tapete
+      c.fillStyle = A.rg(c, 300, 742, 10, 170, [[0, 'rgba(0,0,0,.5)'], [1, 'rgba(0,0,0,0)']]); c.beginPath(); c.ellipse(300, 742, 170, 34, 0, 0, TAU); c.fill();
+      // casquillo E27
+      c.fillStyle = A.lg(c, 228, 0, 372, 0, [[0, '#63676e'], [0.22, '#d3d6db'], [0.42, '#f6f7f9'], [0.7, '#b3b7be'], [1, '#575b62']]);
+      c.beginPath(); c.moveTo(226, 580); c.lineTo(232, 704); c.ellipse(300, 704, 68, 30, 0, Math.PI, 0, true); c.lineTo(374, 580); c.closePath(); c.fill();
+      for (let i = 0; i < 5; i++) {
+        const y = 606 + i * 21;
+        c.strokeStyle = 'rgba(0,0,0,.3)'; c.lineWidth = 6; c.beginPath(); c.ellipse(300, y, 71, 30, 0, 0.08, Math.PI - 0.08); c.stroke();
+        c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 2; c.beginPath(); c.ellipse(300, y + 6, 70, 30, 0, 0.3, Math.PI - 0.9); c.stroke();
+      }
+      c.fillStyle = '#26282c'; c.beginPath(); c.ellipse(300, 728, 42, 15, 0, 0, TAU); c.fill();
+      c.fillStyle = A.lg(c, 280, 0, 320, 0, [[0, '#8a6a22'], [0.5, '#f0d27a'], [1, '#7a5a16']]); c.beginPath(); c.ellipse(300, 736, 20, 8, 0, 0, TAU); c.fill();
+      // cuerpo cónico de plástico
+      const body = () => { c.beginPath(); c.moveTo(74, RIM); c.bezierCurveTo(76, 410, 204, 470, 222, 590); c.ellipse(300, 590, 78, 30, 0, Math.PI, 0, true); c.bezierCurveTo(396, 470, 524, 410, 526, RIM); c.ellipse(300, RIM, 226, 113, 0, 0, Math.PI, true); c.closePath(); };
+      c.save(); A.shadow(c, 22, 8); body();
+      c.fillStyle = A.lg(c, 74, 0, 526, 0, [[0, '#b9b9b3'], [0.22, '#f1f1ed'], [0.45, '#ffffff'], [0.75, '#deded8'], [1, '#a9a9a3']]); c.fill(); c.restore();
+      c.save(); body(); c.clip();
+      c.fillStyle = A.lg(c, 0, 330, 0, 620, [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,.2)']]); c.fillRect(60, 330, 480, 300);
+      c.strokeStyle = 'rgba(0,0,0,.07)'; c.lineWidth = 3;
+      for (let i = -7; i <= 7; i++) { const t = i / 8; c.beginPath(); c.moveTo(300 + t * 222, RIM + 113 * Math.sqrt(1 - t * t) + 10); c.quadraticCurveTo(300 + t * 150, 470, 300 + t * 76, 590 + 28 * Math.sqrt(1 - t * t)); c.stroke(); }
+      c.restore();
+      A.text(c, 'LED 12W · E27 · 4000K', 300, 452, 13, 'rgba(90,90,86,.75)', 'center', '600');
+      A.text(c, '220‑240V~ 50Hz  1055 lm', 300, 472, 9, 'rgba(110,110,105,.7)', 'center', '500');
+      // labio y boca
+      c.fillStyle = A.lg(c, 0, RIM - 113, 0, RIM + 113, [[0, '#d9d9d3'], [1, '#fbfbf8']]); c.beginPath(); c.ellipse(300, RIM, 226, 113, 0, 0, TAU); c.fill();
+      c.strokeStyle = 'rgba(0,0,0,.2)'; c.lineWidth = 1.5; c.stroke();
+      mouth(c); c.fillStyle = A.lg(c, 0, RIM - 107, 0, RIM + 107, [[0, '#9a9da3'], [0.45, '#4a4d53'], [1, '#2a2c30']]); c.fill();
+      c.save(); mouth(c); c.clip();
+      c.fillStyle = A.rg(c, 300, 312, 10, 170, [[0, '#2e2f33'], [1, '#17181a']]); c.beginPath(); c.ellipse(300, 312, 170, 85, 0, 0, TAU); c.fill();
+      [130, 470].forEach((x) => { c.fillStyle = '#868a91'; c.beginPath(); c.ellipse(x, DISC_Y + 3, 24, 13, 0, 0, TAU); c.fill(); c.fillStyle = '#0c0c0d'; c.beginPath(); c.ellipse(x, DISC_Y + 3, 8, 4.5, 0, 0, TAU); c.fill(); });
+      c.restore();
     },
     powered(c, env) {
-      if (env.on('diffuser')) { A.glow(c, 300, 350, 330, 'rgba(255,238,190,.85)'); return; }
+      if (env.on('diffuser')) { A.glow(c, 300, 220, 340, 'rgba(255,238,190,.85)'); return; }
       if (!env.on('disc')) return;
-      for (let i = 0; i < 12; i++) { const a = (i * TAU) / 12 + 0.26; A.glow(c, 300 + Math.cos(a) * 150, 350 + Math.sin(a) * 150, 46, 'rgba(255,246,205,.95)'); }
+      for (let i = 0; i < 12; i++) { const a = (i * TAU) / 12 + 0.26; A.glow(c, 300 + Math.cos(a) * 150, DISC_Y + Math.sin(a) * 150 * K, 44, 'rgba(255,246,205,.95)'); }
     },
     parts: [
       {
-        id: 'driver', name: 'Driver (fuente)', kind: 'module', shape: { cx: 300, cy: 350, r: 150 }, z: 10, under: ['diffuser', 'disc'], tool: ['hand'], price: 6, defectLevel: 0,
+        id: 'driver', name: 'Driver (fuente)', kind: 'module', shape: { cx: 300, cy: DRV_Y, rx: 150, ry: 75 }, z: 10, under: ['diffuser', 'disc'], tool: ['hand'], price: 1.5, defectLevel: 0,
         meter: { label: 'Salida del driver', ok: '31.8 V ⎓', bad: '0.0 V ⎓' },
         draw(c, st) {
-          A.pcb(c, 'bulbdrv', 150, 200, 300, 300, { path: (k) => A.circle(k, 150, 150, 150), color: 'green' });
-          A.elcap(c, 240, 300, 42, { bulged: st.faulty, sleeve: '#1d2a55' });
-          A.elcap(c, 352, 282, 25, { sleeve: '#202024' });
-          c.save(); A.shadow(c, 5, 3); c.fillStyle = '#18181a'; A.circle(c, 358, 392, 34); c.fill(); c.restore();
-          c.strokeStyle = '#c0762c'; c.lineWidth = 9; A.circle(c, 358, 392, 22); c.stroke();
-          c.strokeStyle = 'rgba(255,220,160,.5)'; c.lineWidth = 1.5; for (let i = 0; i < 14; i++) { const a = (i * TAU) / 14; c.beginPath(); c.moveTo(358 + Math.cos(a) * 18, 392 + Math.sin(a) * 18); c.lineTo(358 + Math.cos(a) * 26, 392 + Math.sin(a) * 26); c.stroke(); }
-          A.ic(c, 222, 380, 56, 36, { pins: 'dual', n: 4, label: 'MB10F' });
-          A.ic(c, 286, 232, 40, 30, { pins: 'dual', n: 4, label: 'BP' });
-          A.smdRow(c, 196, 440, 4, 30, 0, 20, 10, ['r', 'c', 'r', 'd']);
-          A.smd(c, 300, 300, 12, 26, 'r'); A.smd(c, 322, 330, 24, 12, 'c');
-          A.silk(c, 'LED DRV 12W', 300, 470, 10); A.silk(c, 'L', 205, 260, 10); A.silk(c, 'N', 400, 330, 10);
-          A.pad(c, 288, 352, 6, 'ok'); A.pad(c, 312, 352, 6, 'ok');
+          c.save(); mouth(c); c.clip();
+          tilt(c, DRV_Y, () => {
+            A.pcb(c, 'bulbdrv', 150, 200, 300, 300, { path: (k) => A.circle(k, 150, 150, 150), color: 'green' });
+            A.ic(c, 222, 380, 56, 36, { pins: 'dual', n: 4, label: 'MB10F' });
+            A.ic(c, 286, 232, 40, 30, { pins: 'dual', n: 4, label: 'BP' });
+            A.smdRow(c, 196, 440, 4, 30, 0, 20, 10, ['r', 'c', 'r', 'd']);
+            A.smd(c, 300, 300, 12, 26, 'r'); A.smd(c, 322, 330, 24, 12, 'c');
+            A.silk(c, 'LED DRV 12W', 300, 470, 10); A.silk(c, 'L', 205, 260, 10); A.silk(c, 'N', 400, 330, 10);
+            A.pad(c, 288, 352, 6, 'ok'); A.pad(c, 312, 352, 6, 'ok');
+          });
+          const sy = (y) => DRV_Y + (y - 350) * K;
+          cyl(c, 352, sy(282), 25, 20, '#26262b', (k) => A.elcap(k, 0, 0, 25, { sleeve: '#26262b' }));
+          cyl(c, 240, sy(300), 42, 34, '#1d2a55', (k) => A.elcap(k, 0, 0, 42, { bulged: st.faulty, sleeve: '#1d2a55' }));
+          cyl(c, 358, sy(392), 32, 14, '#3a3a3e', (k) => {
+            k.fillStyle = '#18181a'; A.circle(k, 0, 0, 32); k.fill(); k.strokeStyle = '#c0762c'; k.lineWidth = 9; A.circle(k, 0, 0, 20); k.stroke();
+            k.strokeStyle = 'rgba(255,220,160,.5)'; k.lineWidth = 1.5; for (let i = 0; i < 14; i++) { const a = (i * TAU) / 14; k.beginPath(); k.moveTo(Math.cos(a) * 16, Math.sin(a) * 16); k.lineTo(Math.cos(a) * 24, Math.sin(a) * 24); k.stroke(); }
+          });
+          c.restore();
         }
       },
       {
-        id: 'disc', name: 'Disco de LED', kind: 'module', shape: { cx: 300, cy: 350, r: 205 }, z: 20, under: ['diffuser'], tool: ['hand'], price: 4, defectLevel: 0,
+        id: 'disc', name: 'Disco de LED', kind: 'module', shape: { cx: 300, cy: DISC_Y, rx: 205, ry: 102 }, z: 20, under: ['diffuser'], tool: ['hand'], price: 0.8, defectLevel: 0,
         meter: { label: 'Cadena de LED', ok: 'Continuidad ✓ (bip)', bad: 'OL — circuito abierto' },
         draw(c, st, env) {
-          A.pcb(c, 'bulbdisc', 95, 145, 410, 410, {
-            color: 'white', traces: 0, buses: 0,
-            path: (k) => { k.beginPath(); k.arc(205, 205, 205, 0, TAU); k.moveTo(205 + 42, 205); k.arc(205, 205, 42, 0, TAU, true); }
+          c.save(); mouth(c); c.clip();
+          tilt(c, DISC_Y, () => {
+            A.pcb(c, 'bulbdisc', 95, 145, 410, 410, {
+              color: 'white', traces: 0, buses: 0,
+              path: (k) => { k.beginPath(); k.arc(205, 205, 205, 0, TAU); k.moveTo(205 + 42, 205); k.arc(205, 205, 42, 0, TAU, true); }
+            });
+            c.strokeStyle = 'rgba(160,160,150,.7)'; c.lineWidth = 7; A.circle(c, 300, 350, 150); c.stroke();
+            for (let i = 0; i < 12; i++) {
+              const a = (i * TAU) / 12 + 0.26, x = 300 + Math.cos(a) * 150, y = 350 + Math.sin(a) * 150;
+              c.save(); c.translate(x, y); c.rotate(a + Math.PI / 2);
+              c.fillStyle = '#c9ccd2'; c.fillRect(-24, -7, 48, 14);
+              A.led(c, 0, 0, 30, { burnt: st.faulty && i === 4, lit: env.powered && !env.on('diffuser') });
+              c.restore();
+            }
+            A.text(c, 'LED‑12W  4000K  CRI80', 300, 238, 13, '#6a6a66', 'center', '600');
+            A.text(c, '2835 ×12   94V‑0', 300, 486, 11, '#8a8a84', 'center', '500');
           });
-          c.strokeStyle = 'rgba(160,160,150,.7)'; c.lineWidth = 7; A.circle(c, 300, 350, 150); c.stroke();
-          for (let i = 0; i < 12; i++) {
-            const a = (i * TAU) / 12 + 0.26, x = 300 + Math.cos(a) * 150, y = 350 + Math.sin(a) * 150;
-            c.save(); c.translate(x, y); c.rotate(a + Math.PI / 2);
-            c.fillStyle = '#c9ccd2'; c.fillRect(-22, -6, 44, 12);
-            A.led(c, 0, 0, 26, { burnt: st.faulty && i === 4, lit: env.powered && !env.on('diffuser') });
-            c.restore();
-          }
-          A.text(c, 'LED‑12W  4000K  CRI80', 300, 232, 11, '#6a6a66', 'center', '600');
-          A.text(c, '2835 ×12   94V‑0', 300, 482, 9, '#8a8a84', 'center', '500');
+          c.restore();
         }
       },
-      S('sA', 130, 350, 15, 'ph', 'disc', ['diffuser'], 25), S('sB', 470, 350, 15, 'ph', 'disc', ['diffuser'], 25),
-      plug({ id: 'plug', name: 'Conector del disco', x: 272, y: 404, w: 56, h: 34, of: 'disc', host: 'disc', cable: 'driver', needs: ['driver'], under: ['diffuser'], from: [300, 352], rest: [300, 350], bend: [0, 4], z: 26 }),
+      S('sA', 130, DISC_Y, 13, 'ph', 'disc', ['diffuser'], 25), S('sB', 470, DISC_Y, 13, 'ph', 'disc', ['diffuser'], 25),
+      plug({ id: 'plug', name: 'Conector del disco', x: 270, y: 300, w: 60, h: 24, of: 'disc', host: 'disc', cable: 'driver', needs: ['driver'], under: ['diffuser'], from: [300, 284], rest: [300, 280], bend: [0, 2], z: 26 }),
       {
-        id: 'diffuser', name: 'Difusor', kind: 'cover', shape: { cx: 300, cy: 350, r: 250 }, z: 50, tool: ['hand'],
+        id: 'diffuser', name: 'Difusor', kind: 'cover', shape: { cx: 300, cy: 214, rx: 228, ry: 172 }, z: 50, tool: ['hand'],
         draw(c) {
-          c.save(); A.shadow(c, 18, 8);
-          c.fillStyle = A.rg(c, 300, 350, 20, 252, [[0, '#ffffff'], [0.6, '#f2f2ed'], [1, '#d2d2cc']], 250, 290); A.circle(c, 300, 350, 250); c.fill(); c.restore();
-          c.fillStyle = 'rgba(255,255,255,.75)'; c.beginPath(); c.ellipse(232, 262, 62, 32, -0.6, 0, TAU); c.fill();
-          c.strokeStyle = 'rgba(0,0,0,.16)'; c.lineWidth = 2; A.circle(c, 300, 350, 249); c.stroke();
-          A.text(c, '12W · E27 · 1055 lm', 300, 560, 11, 'rgba(120,120,115,.7)', 'center', '500');
+          const dome = () => { c.beginPath(); c.moveTo(74, RIM); c.arc(300, RIM, 226, Math.PI, 0); c.ellipse(300, RIM, 226, 113, 0, 0, Math.PI); c.closePath(); };
+          c.save(); A.shadow(c, 18, 8); dome();
+          c.fillStyle = A.rg(c, 300, 230, 20, 300, [[0, '#ffffff'], [0.55, '#f3f3ee'], [1, '#c9c9c3']], 230, 150); c.fill(); c.restore();
+          c.save(); dome(); c.clip();
+          c.fillStyle = A.lg(c, 0, 300, 0, 390, [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,.12)']]); c.fillRect(60, 300, 480, 100);
+          c.restore();
+          c.fillStyle = 'rgba(255,255,255,.8)'; c.beginPath(); c.ellipse(212, 150, 58, 30, -0.7, 0, TAU); c.fill();
+          dome(); c.strokeStyle = 'rgba(0,0,0,.16)'; c.lineWidth = 2; c.stroke();
         }
       }
     ]
@@ -149,7 +195,7 @@
         }
       },
       {
-        id: 'ir', name: 'LED infrarrojo', kind: 'module', shape: { x: 185, y: 38, w: 50, h: 70 }, z: 12, under: ['back'], tool: ['tweezers', 'hand'], price: 1, defectLevel: 9,
+        id: 'ir', name: 'LED infrarrojo', kind: 'module', shape: { x: 185, y: 38, w: 50, h: 70 }, z: 12, under: ['back'], tool: ['tweezers', 'hand'], price: 0.3, defectLevel: 9,
         pads: [{ x: 194, y: 126, r: 9 }, { x: 226, y: 126, r: 9 }], heat: 'iron',
         meter: { label: 'LED infrarrojo (diodo)', ok: '1.18 V — conduce', bad: 'OL — abierto' },
         draw(c) {
@@ -162,7 +208,7 @@
         }
       },
       {
-        id: 'spring', name: 'Contactos de pila', kind: 'module', shape: { x: 136, y: 724, w: 148, h: 56 }, z: 12, under: ['back'], tool: ['tweezers', 'hand'], price: 2, defectLevel: 0,
+        id: 'spring', name: 'Contactos de pila', kind: 'module', shape: { x: 136, y: 724, w: 148, h: 56 }, z: 12, under: ['back'], tool: ['tweezers', 'hand'], price: 0.6, defectLevel: 0,
         pads: [{ x: 150, y: 714, r: 9 }, { x: 270, y: 714, r: 9 }], heat: 'iron',
         meter: { label: 'Contactos de pila', ok: '0.2 Ω — buen contacto', bad: '48 kΩ — sulfatado' },
         draw(c, st) {
@@ -190,7 +236,7 @@
       },
       S('sR', 210, 740, 11, 'ph', 'back', ['batCover'], 33),
       {
-        id: 'cells', name: 'Pilas AAA', kind: 'module', shape: { x: 130, y: 538, w: 160, h: 186 }, z: 34, under: ['batCover'], needs: ['back'], tool: ['hand'], price: 2, defectLevel: 0,
+        id: 'cells', name: 'Pilas AAA', kind: 'module', shape: { x: 130, y: 538, w: 160, h: 186 }, z: 34, under: ['batCover'], needs: ['back'], tool: ['hand'], price: 1.2, defectLevel: 0,
         meter: { label: 'Pilas AAA (en serie)', ok: '3.12 V ⎓', bad: '0.41 V ⎓' },
         draw(c, st) { aaa(c, 136, 542, 66, 176, true, st.faulty); aaa(c, 218, 542, 66, 176, false, st.faulty); }
       },
@@ -255,26 +301,26 @@
         }
       },
       {
-        id: 'usb', name: 'Puerto USB‑C', kind: 'module', shape: { x: 325, y: 84, w: 70, h: 54 }, z: 15, under: ['back'], tool: ['tweezers', 'hand'], price: 5, defectLevel: 1,
+        id: 'usb', name: 'Puerto USB‑C', kind: 'module', shape: { x: 325, y: 84, w: 70, h: 54 }, z: 15, under: ['back'], tool: ['tweezers', 'hand'], price: 1.2, defectLevel: 1,
         pads: [{ x: 314, y: 98, r: 9 }, { x: 406, y: 98, r: 9 }, { x: 336, y: 150, r: 9 }, { x: 384, y: 150, r: 9 }], heat: 'iron',
         meter: { label: 'Entrada USB (VBUS)', ok: '5.02 V ⎓', bad: '0.00 V ⎓' },
         draw(c) { A.usbc(c, 325, 84, 70, 54, { mouth: 'top' }); },
         defect(c) { A.burn(c, 360, 92, 16); A.crack(c, 360, 120, 34, 4); A.corrosion(c, 342, 96, 8, 2); }
       },
       {
-        id: 'stickL', name: 'Joystick izquierdo', kind: 'module', shape: { x: 150, y: 190, w: 92, h: 92 }, z: 15, under: ['back'], tool: ['hand', 'tweezers'], price: 7, defectLevel: 9,
+        id: 'stickL', name: 'Joystick izquierdo', kind: 'module', shape: { x: 150, y: 190, w: 92, h: 92 }, z: 15, under: ['back'], tool: ['hand', 'tweezers'], price: 2.5, defectLevel: 9,
         pads: [{ x: 150, y: 190, r: 9 }, { x: 242, y: 190, r: 9 }, { x: 150, y: 290, r: 9 }, { x: 242, y: 290, r: 9 }], heat: 'iron',
         meter: { label: 'Joystick izq. (eje X)', ok: '5.0 kΩ — centrado', bad: '9.7 kΩ — descentrado' },
         draw(c) { stick(c, 150, 190); }
       },
       {
-        id: 'stickR', name: 'Joystick derecho', kind: 'module', shape: { x: 478, y: 222, w: 92, h: 92 }, z: 15, under: ['back'], tool: ['hand', 'tweezers'], price: 7, defectLevel: 9,
+        id: 'stickR', name: 'Joystick derecho', kind: 'module', shape: { x: 478, y: 222, w: 92, h: 92 }, z: 15, under: ['back'], tool: ['hand', 'tweezers'], price: 2.5, defectLevel: 9,
         pads: [{ x: 478, y: 222, r: 9 }, { x: 570, y: 222, r: 9 }, { x: 478, y: 322, r: 9 }, { x: 570, y: 322, r: 9 }], heat: 'iron',
         meter: { label: 'Joystick der. (eje X)', ok: '5.1 kΩ — centrado', bad: '1.2 kΩ — descentrado' },
         draw(c) { stick(c, 478, 222); }
       },
       {
-        id: 'battery', name: 'Batería', kind: 'module', shape: { x: 262, y: 164, w: 176, h: 112 }, z: 20, under: ['back'], tool: ['spudger', 'hand'], price: 9, defectLevel: 9,
+        id: 'battery', name: 'Batería', kind: 'module', shape: { x: 262, y: 164, w: 176, h: 112 }, z: 20, under: ['back'], tool: ['spudger', 'hand'], price: 8, defectLevel: 9,
         meter: { label: 'Batería Li‑ion', ok: '3.92 V ⎓', bad: '0.18 V ⎓' },
         draw(c) { A.battery(c, 262, 164, 176, 112, { label: 'Li‑ion 3.7V', cap: '1200 mAh  4.4 Wh' }); }
       },
@@ -328,20 +374,20 @@
         }
       },
       {
-        id: 'fan', name: 'Ventilador', kind: 'module', shape: { x: 226, y: 150, w: 128, h: 128 }, z: 20, under: ['back'], tool: ['hand', 'tweezers'], price: 12, defectLevel: 0,
+        id: 'fan', name: 'Ventilador', kind: 'module', shape: { x: 226, y: 150, w: 128, h: 128 }, z: 20, under: ['back'], tool: ['hand', 'tweezers'], price: 9, defectLevel: 0,
         meter: { label: 'Motor del ventilador', ok: '12 Ω — bobinado OK', bad: 'OL — bobina abierta' },
         draw(c, st) { A.fan(c, 290, 214, 64, { dusty: st.faulty, broken: st.faulty }); }
       },
       S('f1', 238, 162, 8, 'ph0', 'fan', ['back'], 26), S('f2', 342, 266, 8, 'ph0', 'fan', ['back'], 26),
       plug({ id: 'fanPlug', name: 'Conector del ventilador', x: 152, y: 300, w: 40, h: 26, of: 'fan', tiny: true, under: ['back'], from: [232, 262], rest: [214, 318], colors: ['#d22', '#111', '#e9c21c'], z: 22 }),
       {
-        id: 'battery', name: 'Batería', kind: 'module', shape: { x: 90, y: 430, w: 260, h: 300 }, z: 20, under: ['back'], tool: ['spudger'], price: 18, defectLevel: 0,
+        id: 'battery', name: 'Batería', kind: 'module', shape: { x: 90, y: 430, w: 260, h: 300 }, z: 20, under: ['back'], tool: ['spudger'], price: 24, defectLevel: 0,
         meter: { label: 'Batería (2 celdas)', ok: '7.68 V ⎓', bad: '5.21 V ⎓ — celda degradada' },
         draw(c, st) { A.battery(c, 90, 430, 260, 300, { label: 'Li‑ion 7.7V', cap: '5200 mAh  40 Wh', swollen: st.faulty }); }
       },
       plug({ id: 'batPlug', name: 'Conector de batería', x: 186, y: 366, w: 70, h: 30, of: 'battery', under: ['back'], from: [220, 434], rest: [296, 416], colors: ['#d22', '#d22', '#111', '#111'], z: 22 }),
       {
-        id: 'usb', name: 'Puerto USB‑C', kind: 'module', shape: { x: 185, y: 772, w: 70, h: 54 }, z: 15, under: ['back'], tool: ['tweezers', 'hand'], price: 8, defectLevel: 1,
+        id: 'usb', name: 'Puerto USB‑C', kind: 'module', shape: { x: 185, y: 772, w: 70, h: 54 }, z: 15, under: ['back'], tool: ['tweezers', 'hand'], price: 1.5, defectLevel: 1,
         pads: [{ x: 172, y: 782, r: 9 }, { x: 268, y: 782, r: 9 }, { x: 172, y: 816, r: 9 }, { x: 268, y: 816, r: 9 }], heat: 'iron',
         meter: { label: 'Entrada USB (VBUS)', ok: '5.03 V ⎓', bad: '0.00 V ⎓' },
         draw(c) { A.usbc(c, 185, 772, 70, 54, { mouth: 'bottom' }); },
@@ -392,7 +438,7 @@
         }
       },
       {
-        id: 'camera', name: 'Módulo de cámara', kind: 'module', shape: { x: 82, y: 64, w: 112, h: 132 }, z: 20, under: ['back'], tool: ['tweezers'], price: 20, defectLevel: 0,
+        id: 'camera', name: 'Módulo de cámara', kind: 'module', shape: { x: 82, y: 64, w: 112, h: 132 }, z: 20, under: ['back'], tool: ['tweezers'], price: 18, defectLevel: 0,
         draw(c, st) {
           A.metal(c, 82, 64, 112, 132, 14, { color: '#8e949c' });
           lens(c, 138, 102, 30); lens(c, 138, 164, 22);
@@ -401,7 +447,7 @@
       },
       plug({ id: 'camPlug', name: 'Flex de cámara', x: 214, y: 122, w: 44, h: 26, of: 'camera', tiny: true, under: ['back', 'shield'], from: [192, 136], rest: [226, 172], flex: '#c97a1e', head: '#2a2c30', socket: '#2c2e33', z: 22 }),
       {
-        id: 'battery', name: 'Batería', kind: 'module', shape: { x: 122, y: 300, w: 238, h: 380 }, z: 20, under: ['back'], tool: ['spudger'], price: 15, defectLevel: 9,
+        id: 'battery', name: 'Batería', kind: 'module', shape: { x: 122, y: 300, w: 238, h: 380 }, z: 20, under: ['back'], tool: ['spudger'], price: 12, defectLevel: 9,
         meter: { label: 'Batería', ok: '3.85 V ⎓ · salud 96 %', bad: '3.31 V ⎓ · salud 41 %' },
         draw(c) {
           A.battery(c, 122, 300, 238, 380, { label: 'Li‑Po 3.85V', cap: '4300 mAh  16.6 Wh' });
@@ -410,7 +456,7 @@
       },
       plug({ id: 'batPlug', name: 'Conector de batería', x: 258, y: 240, w: 62, h: 26, of: 'battery', tiny: true, under: ['back', 'shield'], from: [290, 304], rest: [228, 262], flex: '#1c1d20', head: '#2a2c30', socket: '#2c2e33', z: 22 }),
       {
-        id: 'sub', name: 'Placa de carga', kind: 'module', shape: { x: 80, y: 700, w: 280, h: 112 }, z: 20, under: ['back'], tool: ['tweezers', 'hand'], price: 12, defectLevel: 1,
+        id: 'sub', name: 'Placa de carga', kind: 'module', shape: { x: 80, y: 700, w: 280, h: 112 }, z: 20, under: ['back'], tool: ['tweezers', 'hand'], price: 7, defectLevel: 1,
         meter: { label: 'Puerto de carga (VBUS)', ok: '5.01 V ⎓', bad: '0.02 V ⎓' },
         draw(c) {
           A.pcb(c, 'phonesub', 80, 700, 280, 112, { color: 'purple', r: 12 });
@@ -483,7 +529,7 @@
         }
       },
       {
-        id: 'jack', name: 'Conector de carga', kind: 'module', shape: { x: 44, y: 112, w: 86, h: 60 }, z: 15, under: ['bottom'], tool: ['hand', 'tweezers'], price: 9, defectLevel: 9,
+        id: 'jack', name: 'Conector de carga', kind: 'module', shape: { x: 44, y: 112, w: 86, h: 60 }, z: 15, under: ['bottom'], tool: ['hand', 'tweezers'], price: 4, defectLevel: 9,
         pads: [{ x: 60, y: 102, r: 10 }, { x: 116, y: 102, r: 10 }, { x: 60, y: 182, r: 10 }, { x: 116, y: 182, r: 10 }], heat: 'iron',
         meter: { label: 'Entrada de carga', ok: '19.5 V ⎓ estable', bad: '19.5 ⇄ 0 V — intermitente' },
         draw(c) {
@@ -494,14 +540,14 @@
         }
       },
       {
-        id: 'fan', name: 'Ventilador', kind: 'module', shape: { x: 400, y: 90, w: 140, h: 140 }, z: 20, under: ['bottom'], tool: ['hand', 'tweezers'], price: 14, defectLevel: 0,
+        id: 'fan', name: 'Ventilador', kind: 'module', shape: { x: 400, y: 90, w: 140, h: 140 }, z: 20, under: ['bottom'], tool: ['hand', 'tweezers'], price: 12, defectLevel: 0,
         meter: { label: 'Motor del ventilador', ok: '9 Ω — bobinado OK', bad: 'OL — bobina abierta' },
         draw(c, st) { A.fan(c, 470, 160, 70, { dusty: st.faulty, broken: st.faulty, ang: 0.9 }); }
       },
       S('lf1', 412, 102, 8, 'ph', 'fan', ['bottom'], 26), S('lf2', 528, 218, 8, 'ph', 'fan', ['bottom'], 26),
       plug({ id: 'fanPlug', name: 'Conector del ventilador', x: 346, y: 86, w: 40, h: 24, of: 'fan', tiny: true, under: ['bottom'], from: [404, 106], rest: [376, 128], bend: [0, -6], colors: ['#d22', '#111', '#e9c21c'], z: 22 }),
       {
-        id: 'ram', name: 'Módulo de RAM', kind: 'module', shape: { x: 148, y: 252, w: 232, h: 88 }, z: 20, under: ['bottom'], tool: ['hand'], price: 28, defectLevel: 9,
+        id: 'ram', name: 'Módulo de RAM', kind: 'module', shape: { x: 148, y: 252, w: 232, h: 88 }, z: 20, under: ['bottom'], tool: ['hand'], price: 22, defectLevel: 9,
         draw(c) {
           A.pcb(c, 'ram', 148, 252, 232, 88, { color: 'green', r: 3, traces: 6, buses: 0 });
           for (let i = 0; i < 4; i++) A.ic(c, 170 + i * 50, 264, 38, 34, { pins: 'none', label: 'K4A' });
@@ -511,7 +557,7 @@
         }
       },
       {
-        id: 'battery', name: 'Batería', kind: 'module', shape: { x: 70, y: 440, w: 460, h: 290 }, z: 20, under: ['bottom'], tool: ['hand', 'spudger'], price: 30, defectLevel: 9,
+        id: 'battery', name: 'Batería', kind: 'module', shape: { x: 70, y: 440, w: 460, h: 290 }, z: 20, under: ['bottom'], tool: ['hand', 'spudger'], price: 38, defectLevel: 9,
         meter: { label: 'Batería (3 celdas)', ok: '11.4 V ⎓', bad: '2.7 V ⎓ — no retiene carga' },
         draw(c) { A.battery(c, 70, 440, 460, 290, { label: 'Li‑Po 11.4V', cap: '4600 mAh  52 Wh', tape: false }); }
       },
@@ -541,13 +587,13 @@
     A.text(c, '4C10N', x + 23, y + 25, 8, 'rgba(210,210,215,.55)', 'center', '500');
   }
   const capPart = (id, y) => ({
-    id, name: 'Condensador ' + id.toUpperCase(), kind: 'module', shape: { cx: 475, cy: y, r: 23 }, z: 15, tool: ['hand', 'tweezers'], price: 2, defectLevel: 0,
+    id, name: 'Condensador ' + id.toUpperCase(), kind: 'module', shape: { cx: 475, cy: y, r: 23 }, z: 15, tool: ['hand', 'tweezers'], price: 0.6, defectLevel: 0,
     pads: [{ x: 437, y, r: 9 }, { x: 513, y, r: 9 }], heat: 'iron',
     meter: { label: 'Condensador 820 µF', ok: 'ESR 0.02 Ω — OK', bad: 'ESR 4.7 Ω — seco' },
     draw(c, st) { A.elcap(c, 475, y, 23, { bulged: st.faulty, sleeve: '#3a2a12' }); }
   });
   const mlccPart = (id, x) => ({
-    id, name: 'Condensador cerámico ' + id.toUpperCase(), kind: 'module', shape: { x: x - 13, y: 336, w: 26, h: 16 }, z: 15, tool: ['tweezers'], price: 1, defectLevel: 2,
+    id, name: 'Condensador cerámico ' + id.toUpperCase(), kind: 'module', shape: { x: x - 13, y: 336, w: 26, h: 16 }, z: 15, tool: ['tweezers'], price: 0.1, defectLevel: 2,
     pads: [{ x, y: 344, r: 18 }], heat: 'hotair',
     meter: { label: 'MLCC línea de 12 V', ok: 'OL — sin corto', bad: '0.4 Ω — ¡CORTO!' },
     footprint(c) { c.fillStyle = '#d9bb62'; c.fillRect(x - 13, 337, 8, 14); c.fillRect(x + 5, 337, 8, 14); },
@@ -615,7 +661,7 @@
         }
       },
       {
-        id: 'fet', name: 'MOSFET de la fuente (VRM)', kind: 'module', shape: { x: 122, y: 176, w: 46, h: 56 }, z: 15, under: ['heatsink'], tool: ['tweezers', 'hand'], price: 4, defectLevel: 0,
+        id: 'fet', name: 'MOSFET de la fuente (VRM)', kind: 'module', shape: { x: 122, y: 176, w: 46, h: 56 }, z: 15, under: ['heatsink'], tool: ['tweezers', 'hand'], price: 1.2, defectLevel: 0,
         pads: [{ x: 145, y: 166, r: 10 }, { x: 130, y: 240, r: 9 }, { x: 160, y: 240, r: 9 }], heat: 'iron',
         meter: { label: 'MOSFET (drenador‑fuente)', ok: '0.52 V — diodo OK', bad: '0.00 V — ¡CORTO!' },
         draw(c) { fet(c, 122, 180); },
@@ -624,7 +670,7 @@
       capPart('c1', 140), capPart('c2', 215), capPart('c3', 290),
       mlccPart('m1', 262), mlccPart('m2', 312), mlccPart('m3', 362), mlccPart('m4', 412),
       {
-        id: 'cmos', name: 'Pila CR2032', kind: 'module', shape: { cx: 250, cy: 650, r: 36 }, z: 20, tool: ['hand', 'spudger'], price: 2, defectLevel: 9,
+        id: 'cmos', name: 'Pila CR2032', kind: 'module', shape: { cx: 250, cy: 650, r: 36 }, z: 20, tool: ['hand', 'spudger'], price: 1, defectLevel: 9,
         meter: { label: 'Pila CR2032', ok: '3.05 V ⎓', bad: '0.42 V ⎓' },
         footprint(c) { c.fillStyle = '#17181b'; A.circle(c, 250, 650, 40); c.fill(); c.fillStyle = '#c9a94e'; A.circle(c, 250, 650, 16); c.fill(); },
         draw(c) {
@@ -635,7 +681,7 @@
         }
       },
       {
-        id: 'bios', name: 'Chip de BIOS', kind: 'module', shape: { x: 172, y: 704, w: 58, h: 46 }, z: 15, tool: ['tweezers'], price: 9, defectLevel: 2,
+        id: 'bios', name: 'Chip de BIOS', kind: 'module', shape: { x: 172, y: 704, w: 58, h: 46 }, z: 15, tool: ['tweezers'], price: 3.5, defectLevel: 2,
         pads: [{ x: 201, y: 727, r: 30 }], heat: 'hotair',
         footprint(c) { c.fillStyle = '#d9bb62'; for (let i = 0; i < 4; i++) { c.fillRect(178 + i * 13, 698, 6, 10); c.fillRect(178 + i * 13, 746, 6, 10); } },
         draw(c) { A.ic(c, 172, 704, 58, 46, { pins: 'dual', n: 4, label: 'BIOS', sub: '25Q128' }); },
@@ -653,89 +699,94 @@
      AVERÍAS (encargos)
      ===================================================================== */
   G.faults = [
-    { id: 'bulb-led', dev: 'bulb', part: 'disc', tools: ['ph'], price: 12, tier: 1, sym: 'No enciende',
+    { id: 'bulb-led', dev: 'bulb', part: 'disc', tools: ['ph'], price: 6, tier: 1, sym: 'No enciende',
       diag: 'Lo habitual: un LED del disco fundido o el driver muerto.',
       lines: ['Esta bombilla dejó de encender de un día para otro. Me da rabia tirarla, ¿tiene arreglo?', 'Se fundió con dos meses. Si se puede reparar, prefiero no generar más basura.'] },
-    { id: 'bulb-driver', dev: 'bulb', part: 'driver', tools: ['ph'], price: 15, tier: 1, sym: 'Parpadea y se apaga',
+    { id: 'bulb-driver', dev: 'bulb', part: 'driver', tools: ['ph'], price: 7, tier: 1, sym: 'Parpadea y se apaga',
       diag: 'Parpadeo: suele ser el condensador del driver o un LED abierto.',
       lines: ['Parpadea como una discoteca y a los diez minutos se apaga.', 'Hace un zumbido, parpadea y muere. ¿Se puede mirar?'] },
-    { id: 'remote-cells', dev: 'remote', part: 'cells', tools: [], price: 8, tier: 1, sym: 'No responde',
+    { id: 'remote-cells', dev: 'remote', part: 'cells', tools: [], price: 5, tier: 1, sym: 'No responde',
       diag: 'Primero las pilas; después contactos y LED infrarrojo.',
       lines: ['El mando de la tele no hace nada. Mi nieto dice que es "de las pilas", pero yo no me aclaro.', 'No responde ningún botón. Lleva años en un cajón.'] },
-    { id: 'mobo-cmos', dev: 'mobo', part: 'cmos', tools: [], price: 14, tier: 1, sym: 'Pierde la hora y la configuración',
+    { id: 'mobo-cmos', dev: 'mobo', part: 'cmos', tools: [], price: 10, tier: 1, sym: 'Pierde la hora y la configuración',
       diag: 'Clásico de la pila CR2032 de la placa.',
       lines: ['Cada vez que enciendo el PC me pide la fecha y la hora. He sacado la placa para traérsela.', 'El ordenador se olvida de todo al apagarlo. ¿Será la placa?'] },
-    { id: 'laptop-ram', dev: 'laptop', part: 'ram', tools: ['ph', 'spudger'], price: 55, tier: 2, sym: 'Pita 3 veces y pantalla negra',
+    { id: 'laptop-ram', dev: 'laptop', part: 'ram', tools: ['ph', 'spudger'], price: 45, tier: 2, sym: 'Pita 3 veces y pantalla negra',
       diag: 'Tres pitidos al arrancar: memoria RAM.',
       lines: ['Lo enciendo, pita tres veces y la pantalla se queda en negro.', 'Tres pitidos y nada más. Tengo el trabajo de fin de grado dentro…'] },
-    { id: 'laptop-bat', dev: 'laptop', part: 'battery', tools: ['ph', 'spudger', 'multimeter'], price: 68, tier: 3, sym: 'Solo funciona enchufado',
+    { id: 'laptop-bat', dev: 'laptop', part: 'battery', tools: ['ph', 'spudger', 'multimeter'], price: 70, tier: 3, sym: 'Solo funciona enchufado',
       diag: 'Batería agotada o entrada de carga dañada: hay que medir.',
       lines: ['En cuanto lo desenchufo, se apaga. Así no es muy "portátil".', 'Marca 0 % y "no se está cargando". Solo aguanta con el cable.'] },
-    { id: 'laptop-fan', dev: 'laptop', part: 'fan', tools: ['ph', 'spudger', 'tweezers'], price: 52, tier: 3, sym: 'Se calienta y se apaga solo',
+    { id: 'laptop-fan', dev: 'laptop', part: 'fan', tools: ['ph', 'spudger', 'tweezers'], price: 42, tier: 3, sym: 'Se calienta y se apaga solo',
       diag: 'Sobrecalentamiento: ventilador atascado o averiado.',
       lines: ['Quema por abajo y se apaga en mitad de las videollamadas.', 'Suena como un secador y luego se apaga de golpe.'] },
-    { id: 'laptop-jack', dev: 'laptop', part: 'jack', fix: 'reflow', tools: ['ph', 'spudger', 'iron', 'lupa', 'multimeter'], price: 70, tier: 4, sym: 'Carga solo si muevo el cable',
+    { id: 'laptop-jack', dev: 'laptop', part: 'jack', fix: 'reflow', tools: ['ph', 'spudger', 'iron', 'lupa', 'multimeter'], price: 55, tier: 4, sym: 'Carga solo si muevo el cable',
       diag: 'Falso contacto: soldaduras agrietadas del conector de carga.',
       lines: ['Solo carga si sujeto el cable en una postura imposible.', 'El cargador baila y la carga va y viene.'] },
-    { id: 'pad-battery', dev: 'pad', part: 'battery', tools: ['precision', 'spudger', 'multimeter'], price: 30, tier: 3, sym: 'No enciende ni carga',
+    { id: 'pad-battery', dev: 'pad', part: 'battery', tools: ['precision', 'spudger', 'multimeter'], price: 25, tier: 3, sym: 'No enciende ni carga',
       diag: 'Batería muerta o puerto USB dañado: hay que medir.',
       lines: ['El mando no enciende ni enchufado. Mi hijo está que trina.', 'Lo dejé cargando toda la noche y nada, muerto.'] },
-    { id: 'pad-usb', dev: 'pad', part: 'usb', tools: ['precision', 'spudger', 'iron', 'multimeter'], price: 45, tier: 4, sym: 'No enciende ni carga',
+    { id: 'pad-usb', dev: 'pad', part: 'usb', tools: ['precision', 'spudger', 'iron', 'multimeter'], price: 35, tier: 4, sym: 'No enciende ni carga',
       diag: 'Batería muerta o puerto USB dañado: hay que medir.',
       lines: ['No carga. Creo que alguien tiró del cable más de la cuenta…', 'El cable entra flojo y ya no carga de ninguna manera.'] },
-    { id: 'pad-drift', dev: 'pad', part: ['stickL', 'stickR'], tools: ['precision', 'spudger', 'iron', 'multimeter'], price: 42, tier: 4, sym: 'El personaje se mueve solo (drift)',
+    { id: 'pad-drift', dev: 'pad', part: ['stickL', 'stickR'], tools: ['precision', 'spudger', 'iron', 'multimeter'], price: 32, tier: 4, sym: 'El personaje se mueve solo (drift)',
       diag: 'Drift: un joystick descentrado. Mide ambos para saber cuál.',
       lines: ['El personaje anda solo. Así no hay quien juegue.', 'La cámara gira sin que toque nada. Dicen que es "drift".'] },
-    { id: 'hh-battery', dev: 'handheld', part: 'battery', tools: ['precision', 'spudger'], price: 48, tier: 3, sym: 'La batería dura 20 min y la tapa abulta',
+    { id: 'hh-battery', dev: 'handheld', part: 'battery', tools: ['precision', 'spudger'], price: 52, tier: 3, sym: 'La batería dura 20 min y la tapa abulta',
       diag: 'Batería hinchada: cambiar sin perforarla.',
       lines: ['La batería dura veinte minutos y la tapa de atrás está como abombada.', 'Ya no cierra bien por detrás y se apaga enseguida.'] },
-    { id: 'hh-fan', dev: 'handheld', part: 'fan', tools: ['precision', 'spudger', 'tweezers'], price: 42, tier: 3, sym: 'Ruido y sobrecalentamiento',
+    { id: 'hh-fan', dev: 'handheld', part: 'fan', tools: ['precision', 'spudger', 'tweezers'], price: 38, tier: 3, sym: 'Ruido y sobrecalentamiento',
       diag: 'Ventilador sucio o roto.',
       lines: ['Hace un ruido de carraca y se pone a hervir.', 'El ventilador rasca y el juego va a tirones.'] },
-    { id: 'hh-usb', dev: 'handheld', part: 'usb', tools: ['precision', 'spudger', 'iron', 'lupa'], price: 62, tier: 4, sym: 'No carga, conector flojo',
+    { id: 'hh-usb', dev: 'handheld', part: 'usb', tools: ['precision', 'spudger', 'iron', 'lupa'], price: 55, tier: 4, sym: 'No carga, conector flojo',
       diag: 'Puerto USB‑C dañado: revisar con lupa y sustituir.',
       lines: ['Se me cayó mientras cargaba y ahora el conector baila.', 'No carga. Se ve algo raro dentro del puerto.'] },
-    { id: 'phone-battery', dev: 'phone', part: 'battery', tools: ['precision', 'spudger', 'tweezers'], price: 42, tier: 3, sym: 'Se apaga con un 30 % de batería',
+    { id: 'phone-battery', dev: 'phone', part: 'battery', tools: ['precision', 'spudger', 'tweezers'], price: 38, tier: 3, sym: 'Se apaga con un 30 % de batería',
       diag: 'Batería degradada.',
       lines: ['Se apaga cuando aún marca un 30 %. Y en invierno, peor.', 'No me llega ni al mediodía y se apaga de golpe.'] },
-    { id: 'phone-sub', dev: 'phone', part: 'sub', tools: ['precision', 'spudger', 'tweezers', 'multimeter'], price: 46, tier: 3, sym: 'No carga',
+    { id: 'phone-sub', dev: 'phone', part: 'sub', tools: ['precision', 'spudger', 'tweezers', 'multimeter'], price: 36, tier: 3, sym: 'No carga',
       diag: 'Placa de carga o batería: hay que medir.',
       lines: ['No carga con ningún cable. He probado cuatro.', 'Tengo que ponerlo en una postura rarísima para que cargue… y ya ni eso.'] },
-    { id: 'phone-camera', dev: 'phone', part: 'camera', tools: ['precision', 'spudger', 'tweezers'], price: 52, tier: 3, sym: 'La cámara sale negra',
+    { id: 'phone-camera', dev: 'phone', part: 'camera', tools: ['precision', 'spudger', 'tweezers'], price: 48, tier: 3, sym: 'La cámara sale negra',
       diag: 'Módulo de cámara dañado por golpe.',
       lines: ['Se me cayó y ahora la cámara trasera sale en negro.', 'Las fotos salen con una raya enorme desde la caída.'] },
-    { id: 'remote-spring', dev: 'remote', part: 'spring', tools: ['ph', 'spudger', 'iron'], price: 24, tier: 4, sym: 'No responde ni con pilas nuevas',
+    { id: 'remote-spring', dev: 'remote', part: 'spring', tools: ['ph', 'spudger', 'iron'], price: 16, tier: 4, sym: 'No responde ni con pilas nuevas',
       diag: 'Contactos sulfatados o LED infrarrojo.',
       lines: ['Le he puesto pilas nuevas y sigue sin funcionar. Las viejas se habían "derretido".', 'Las pilas soltaron líquido hace tiempo. Ahora no va.'] },
-    { id: 'remote-ir', dev: 'remote', part: 'ir', tools: ['ph', 'spudger', 'iron', 'multimeter'], price: 28, tier: 4, sym: 'No responde ni con pilas nuevas',
+    { id: 'remote-ir', dev: 'remote', part: 'ir', tools: ['ph', 'spudger', 'iron', 'multimeter'], price: 18, tier: 4, sym: 'No responde ni con pilas nuevas',
       diag: 'Contactos sulfatados o LED infrarrojo.',
       lines: ['Pilas nuevas y nada. Con la cámara del móvil no se ve la lucecita.', 'Funciona el piloto rojo pero la tele ni se inmuta.'] },
-    { id: 'mobo-cap', dev: 'mobo', part: ['c1', 'c2', 'c3'], tools: ['iron'], price: 58, tier: 4, sym: 'Se reinicia sola',
+    { id: 'mobo-cap', dev: 'mobo', part: ['c1', 'c2', 'c3'], tools: ['iron'], price: 35, tier: 4, sym: 'Se reinicia sola',
       diag: 'Reinicios aleatorios: condensadores electrolíticos hinchados.',
       lines: ['El PC se reinicia cuando le da la gana. Un amigo me dijo que mirase "los condensadores".', 'Se cuelga y se reinicia solo. Tiene ya sus añitos.'] },
-    { id: 'mobo-fet', dev: 'mobo', part: 'fet', tools: ['ph', 'iron', 'multimeter'], price: 92, tier: 4, sym: 'No arranca, olió a quemado',
+    { id: 'mobo-fet', dev: 'mobo', part: 'fet', tools: ['ph', 'iron', 'multimeter'], price: 60, tier: 4, sym: 'No arranca, olió a quemado',
       diag: 'Posible MOSFET del VRM en corto, bajo el disipador.',
       lines: ['Hizo "puf", olió a quemado y ya no arranca.', 'Saltó una chispa cerca del procesador y murió.'] },
-    { id: 'mobo-mlcc', dev: 'mobo', part: ['m1', 'm2', 'm3', 'm4'], tools: ['hotair', 'tweezers', 'multimeter', 'microscope'], price: 125, tier: 5, sym: 'La fuente se protege y no arranca',
+    { id: 'mobo-mlcc', dev: 'mobo', part: ['m1', 'm2', 'm3', 'm4'], tools: ['hotair', 'tweezers', 'multimeter', 'microscope'], price: 90, tier: 5, sym: 'La fuente se protege y no arranca',
       diag: 'Corto en la línea de 12 V: un cerámico agrietado. Mide y confirma al microscopio.',
       lines: ['Le doy al botón, los ventiladores hacen un amago y se apaga.', 'La fuente hace "clic" y se corta. En otra placa funciona perfecta.'] },
-    { id: 'mobo-bios', dev: 'mobo', part: 'bios', tools: ['hotair', 'tweezers', 'microscope'], price: 110, tier: 5, sym: 'No da imagen tras actualizar la BIOS',
+    { id: 'mobo-bios', dev: 'mobo', part: 'bios', tools: ['hotair', 'tweezers', 'microscope'], price: 75, tier: 5, sym: 'No da imagen tras actualizar la BIOS',
       diag: 'Chip de BIOS dañado: sustituir por uno programado.',
       lines: ['Se fue la luz actualizando la BIOS. Ahora giran los ventiladores pero no da imagen.', 'Actualicé la BIOS y se quedó como un ladrillo.'] }
   ];
+  // La fama del taller decide qué te traen: nadie deja un portátil en un local desconocido.
+  G.TIERS = [0, 4, 10, 18, 28];
+  G.TIER_NAMES = ['', 'bombillas, mandos y pilas', 'ampliaciones de portátil', 'consolas, móviles y baterías', 'soldadura de conectores y componentes', 'microsoldadura en placa base'];
+  G.tierOf = (rep) => G.TIERS.filter((v) => rep >= v).length;
+  G.RENT = 5; // gastos del local por día y nivel
   G.faultById = (id) => G.faults.find((f) => f.id === id);
 
   G.tools = [
     { id: 'hand', name: 'Manos', price: 0, desc: 'Para tapas, módulos y conectores grandes.' },
     { id: 'ph', name: 'Destornillador Phillips', price: 0, desc: 'Tornillos de estrella normales.' },
-    { id: 'spudger', name: 'Palanca de plástico', price: 15, desc: 'Abre carcasas a presión y despega baterías sin dañarlas.' },
-    { id: 'precision', name: 'Kit de precisión', price: 30, desc: 'Puntas Torx, tri‑punta y Phillips diminutas para consolas y móviles.' },
-    { id: 'tweezers', name: 'Pinzas', price: 12, desc: 'Conectores y componentes diminutos.' },
-    { id: 'multimeter', name: 'Multímetro', price: 40, desc: 'Mide tensión, continuidad y cortos. Imprescindible para diagnosticar.' },
-    { id: 'lupa', name: 'Lupa con luz', price: 25, desc: 'Revela soldaduras agrietadas y pines dañados.' },
-    { id: 'iron', name: 'Soldador', price: 70, desc: 'Desuelda y suelda componentes. Mantén pulsado y suelta en la zona verde.' },
-    { id: 'hotair', name: 'Estación de aire caliente', price: 180, desc: 'Para componentes SMD y chips de placas base.' },
-    { id: 'microscope', name: 'Microscopio', price: 300, desc: 'Ve microfisuras invisibles a simple vista.' }
+    { id: 'spudger', name: 'Palanca de plástico', price: 8, desc: 'Abre carcasas a presión y despega baterías sin dañarlas.' },
+    { id: 'precision', name: 'Kit de precisión', price: 25, desc: 'Puntas Torx, tri‑punta y Phillips diminutas para consolas y móviles.' },
+    { id: 'tweezers', name: 'Pinzas', price: 10, desc: 'Conectores y componentes diminutos.' },
+    { id: 'multimeter', name: 'Multímetro', price: 35, desc: 'Mide tensión, continuidad y cortos. Imprescindible para diagnosticar.' },
+    { id: 'lupa', name: 'Lupa con luz', price: 22, desc: 'Revela soldaduras agrietadas y pines dañados.' },
+    { id: 'iron', name: 'Soldador', price: 65, desc: 'Desuelda y suelda componentes. Mantén pulsado y suelta en la zona verde.' },
+    { id: 'hotair', name: 'Estación de aire caliente', price: 140, desc: 'Para componentes SMD y chips de placas base.' },
+    { id: 'microscope', name: 'Microscopio', price: 320, desc: 'Ve microfisuras invisibles a simple vista.' }
   ];
   G.toolById = (id) => G.tools.find((t) => t.id === id);
 })();

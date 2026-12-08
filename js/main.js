@@ -109,8 +109,9 @@
     const s = st();
     if (s.tutorial && s.done === 0) return G.faultById('bulb-led');
     const own = s.tools;
-    const can = G.faults.filter((f) => f.tools.every((t) => own.includes(t)));
-    const tease = G.faults.filter((f) => f.tools.filter((t) => !own.includes(t)).length === 1);
+    const T = G.tierOf(s.rep);
+    const can = G.faults.filter((f) => f.tier <= T && f.tools.every((t) => own.includes(t)));
+    const tease = G.faults.filter((f) => f.tier <= T && f.tools.filter((t) => !own.includes(t)).length === 1);
     if (tease.length && s.served >= 2 && Math.random() < 0.2) return G.pick(tease);
     let pool = can.filter((f) => f.id !== s.lastFault); if (!pool.length) pool = can;
     let tot = 0; const w = pool.map((f) => (tot += 1 + f.tier * f.tier * 0.5));
@@ -142,10 +143,14 @@
   function nextOrDay() {
     const s = st();
     if (s.dayServed >= 4) {
-      const earned = s.dayEarned;
+      const T = G.tierOf(s.rep);
+      if (s.rentDay !== s.day) { s.rentDay = s.day; s.dayRent = s.day > 1 ? G.RENT * T : 0; s.money = G.cents(Math.max(0, s.money - s.dayRent)); G.saveState(); hud(); }
+      const rent = s.dayRent || 0, earned = G.cents(s.dayEarned - rent), next = G.TIERS[T];
       sheet('<h2>Fin del día ' + s.day + '</h2><p>Has atendido a ' + s.dayServed + ' clientes.</p>' +
+        '<div class="sum"><span>Beneficio de los encargos</span><span class="' + (s.dayEarned >= 0 ? 'pos' : 'neg') + '">' + G.eur(s.dayEarned) + '</span></div>' +
+        '<div class="sum"><span>Alquiler, luz y consumibles</span><span class="' + (rent ? 'neg">−' + G.eur(rent) : 'muted">primer día gratis') + '</span></div>' +
         '<div class="sum total"><span>Caja del día</span><span class="' + (earned >= 0 ? 'pos' : 'neg') + '">' + G.eur(earned) + '</span></div>' +
-        '<p class="muted">Pásate por la Tienda: mejores herramientas te traen encargos más difíciles y mejor pagados.</p>' +
+        '<p class="muted">Reputación ★ ' + s.rep + ': te traen ' + G.TIER_NAMES[T] + (next != null ? '. Con ★ ' + next + ' llegarán ' + G.TIER_NAMES[T + 1] + '.' : '. Ya te confían lo más difícil.') + '</p>' +
         '<button class="big" data-act="newday">Abrir mañana</button><button class="big alt" data-act="store">Ir a la tienda</button>');
       return;
     }
@@ -211,8 +216,10 @@
   function afterJob(job, abandoned) {
     const s = st(), r = abandoned ? { works: false, stars: 0, mistakes: [], missingScrews: 0, pay: 0, tip: 0, spent: job.spent, net: -job.spent, rep: -1, abandoned: true } : job.result();
     if (r.works && C.level === 'low') r.rep += 1;
-    s.money = Math.max(0, s.money + r.net); s.rep = Math.max(0, s.rep + r.rep); s.dayEarned += r.net; s.lastFault = job.fault.id;
+    const tier0 = G.tierOf(s.rep);
+    s.money = G.cents(Math.max(0, s.money + r.net)); s.rep = Math.max(0, s.rep + r.rep); s.dayEarned = G.cents(s.dayEarned + r.net); s.lastFault = job.fault.id;
     if (r.works) { s.done++; if (r.stars === 5) s.perfect++; }
+    if (G.tierOf(s.rep) > tier0) r.tierUp = G.tierOf(s.rep);
     const firstWin = r.works && job.fault.tier >= 5 && !s.won; if (firstWin) s.won = true;
     if (!abandoned) s.tutorial = false;
     G.saveState();
@@ -233,10 +240,11 @@
         (r.missingScrews ? '<p class="neg">• Te han sobrado ' + r.missingScrews + ' tornillo' + (r.missingScrews > 1 ? 's' : '') + '</p>' : '');
     } else if (r.works) h += '<p class="pos" style="text-align:center">Trabajo impecable.</p>';
     h += '<h3>Caja</h3><div class="sum"><span>Presupuesto cobrado</span><span>' + G.eur(r.pay) + '</span></div>' +
-      (r.tip ? '<div class="sum"><span>Propina</span><span class="pos">+' + G.eur(r.tip) + '</span></div>' : '') +
+      (r.tip ? '<div class="sum"><span>Propina</span><span class="pos">+' + G.eur(r.tip) + '</span></div>' : r.works && r.stars === 5 && r.hinted ? '<div class="sum"><span>Propina</span><span class="muted">no: usaste la pista</span></div>' : '') +
       '<div class="sum"><span>Recambios</span><span class="neg">−' + G.eur(r.spent) + '</span></div>' +
       '<div class="sum total"><span>Beneficio</span><span class="' + (r.net >= 0 ? 'pos' : 'neg') + '">' + G.eur(r.net) + '</span></div>' +
       '<div class="sum"><span>Reputación</span><span class="' + (r.rep >= 0 ? 'pos' : 'neg') + '">' + (r.rep >= 0 ? '+' : '−') + Math.abs(r.rep) + ' ★</span></div>';
+    if (r.tierUp) h += '<h3>Se corre la voz</h3><p>Tu reputación ya atrae encargos nuevos: ' + G.TIER_NAMES[r.tierUp] + '. Mira en la Tienda qué herramientas piden.</p>';
     if (firstWin) h += '<h3>¡Hito conseguido!</h3><p>Has reparado una placa base a nivel de componente. Ya eres técnico de microsoldadura: el taller no tiene techo.</p>';
     h += '<button class="big" data-act="nextcust">Siguiente cliente</button>';
     sheet(h);
@@ -274,7 +282,7 @@
   /* ================= tienda / menú ================= */
   function storeSheet() {
     const s = st();
-    let h = '<h2>Tienda de herramientas</h2><p class="muted">Tienes ' + G.eur(s.money) + '. Cada herramienta desbloquea reparaciones nuevas.</p>';
+    let h = '<h2>Tienda de herramientas</h2><p class="muted">Tienes ' + G.eur(s.money) + '. Las herramientas te permiten aceptar más encargos; la reputación (★ ' + s.rep + ') decide cuáles te traen.</p>';
     G.tools.forEach((t) => {
       const own = s.tools.includes(t.id);
       const unlocks = G.faults.filter((f) => f.tools.includes(t.id)).map((f) => G.devices[f.dev].name).filter((v, i, a) => a.indexOf(v) === i).slice(0, 3);
@@ -290,7 +298,7 @@
   ACT.close = () => closeSheet();
   ACT.buytool = (id) => {
     const s = st(), t = G.toolById(id); if (!t || s.tools.includes(id) || s.money < t.price) return;
-    s.money -= t.price; s.tools = G.tools.map((x) => x.id).filter((x) => s.tools.includes(x) || x === id);
+    s.money = G.cents(s.money - t.price); s.tools = G.tools.map((x) => x.id).filter((x) => s.tools.includes(x) || x === id);
     G.saveState(); G.sfx('buy'); hud(); const b = sheetBack; storeSheet(); sheetBack = b;
   };
   function menuSheet() {
@@ -308,7 +316,8 @@
   const HOWTO = '<ul class="how"><li><b>Mostrador:</b> escucha al cliente, examina el aparato y da un presupuesto.</li>' +
     '<li><b>Taller:</b> elige una herramienta abajo y toca la pieza. Los tornillos y las soldaduras se hacen manteniendo pulsado.</li>' +
     '<li><b>Diagnóstico:</b> mira, mide con el multímetro y usa la lupa. Pide solo el recambio que haga falta: lo pagas tú.</li>' +
-    '<li><b>Entrega:</b> prueba, cierra con todos sus tornillos y entrega. Sin errores, hay propina.</li></ul>';
+    '<li><b>Entrega:</b> prueba, cierra con todos sus tornillos y entrega. Sin errores ni pistas, hay propina.</li>' +
+    '<li><b>Negocio:</b> la reputación ★ atrae aparatos más caros; cada día pagas los gastos del local.</li></ul>';
   ACT.howto = () => { sheet('<h2>Cómo se juega</h2>' + HOWTO + '<button class="big" data-act="close">Entendido</button>'); $('#sheet').dataset.dismiss = '1'; };
   function introSheet() {
     sheet('<div class="hero"><div class="logo">FIX IT NOW</div><div class="tagline">Tu taller de reparaciones</div></div>' +
@@ -369,7 +378,7 @@
     let h = '<h2>Recambios</h2><p class="muted">Se descuentan de lo que cobres. Pide solo lo que esté averiado.</p>';
     job.dev.parts.filter((p) => p.price != null).forEach((p) => {
       h += '<div class="row"><div class="txt"><b>' + esc(p.name) + '</b><span>' + (p.pads ? (p.heat === 'hotair' ? 'Soldado (SMD): aire caliente' : 'Soldado: requiere soldador') : 'Sustitución directa') + '</span></div>' +
-        '<button class="sbtn" data-act="buypart" data-arg="' + p.id + '">' + p.price + ' €</button></div>';
+        '<button class="sbtn" data-act="buypart" data-arg="' + p.id + '">' + G.eur(p.price) + '</button></div>';
     });
     h += '<button class="big alt" data-act="close">Cerrar</button>';
     sheet(h); $('#sheet').dataset.dismiss = '1';
@@ -392,7 +401,10 @@
   ACT.quit = () => sheet('<h2>¿Abandonar el encargo?</h2><p>Devolverás el aparato sin reparar. Perderás reputación y lo gastado en recambios.</p>' +
     '<button class="big alt" data-act="close">Seguir trabajando</button><button class="big danger" data-act="quit2">Abandonar</button>');
   ACT.quit2 = () => { closeSheet(); afterJob(B.job, true); };
-  ACT.hint = () => { B.job.hints++; showHint(6000); };
+  ACT.hint = () => {
+    if (!st().tutorial) { if (!B.job.hints) toast('Pista usada: en este encargo no habrá propina.'); B.job.hints++; }
+    showHint(6000);
+  };
 
   function showHint(ms) {
     const job = B.job, step = job.solve();
@@ -418,6 +430,7 @@
   /* ---------- detección de toques ---------- */
   function shapeDist(sh, x, y) {
     if (sh.r != null) return Math.max(0, Math.hypot(x - sh.cx, y - sh.cy) - sh.r);
+    if (sh.rx != null) { const k = Math.hypot((x - sh.cx) / sh.rx, (y - sh.cy) / sh.ry); return k <= 1 ? 0 : (k - 1) * Math.min(sh.rx, sh.ry); }
     const dx = Math.max(sh.x - x, 0, x - (sh.x + sh.w)), dy = Math.max(sh.y - y, 0, y - (sh.y + sh.h));
     return Math.hypot(dx, dy);
   }
@@ -435,7 +448,7 @@
     let best = null, bd = 1e9;
     for (let i = dev.sorted.length - 1; i >= 0; i--) {
       const p = dev.sorted[i]; if (!job.shown(p.id)) continue;
-      const sh = p.shape, small = sh.r != null ? sh.r < minR : Math.min(sh.w, sh.h) < minR * 2;
+      const sh = p.shape, small = sh.r != null ? sh.r < minR : sh.rx != null ? false : Math.min(sh.w, sh.h) < minR * 2;
       if (!small || p.kind === 'cover' || p.fixed) continue;
       if (p.kind === 'screw' && !driver) continue;
       const d = shapeDist(sh, lx, ly);
@@ -485,7 +498,7 @@
   function partCenter(p, pad) {
     if (pad != null && p.pads) return [p.pads[pad].x, p.pads[pad].y, Math.max(p.pads[pad].r * 1.8, 16)];
     const sh = p.shape;
-    return sh.r != null ? [sh.cx, sh.cy, sh.r * 1.25 + 6] : [sh.x + sh.w / 2, sh.y + sh.h / 2, 0];
+    return sh.r != null ? [sh.cx, sh.cy, sh.r * 1.25 + 6] : sh.rx != null ? [sh.cx, sh.cy, 0] : [sh.x + sh.w / 2, sh.y + sh.h / 2, 0];
   }
   function drawBench(t) {
     A.bench(ctx, W, H);
@@ -519,6 +532,7 @@
       ctx.strokeStyle = 'rgba(155,226,143,' + (0.55 + 0.45 * pulse) + ')'; ctx.lineWidth = (3 + pulse * 2) / v.s; ctx.setLineDash([10 / v.s, 7 / v.s]); ctx.lineDashOffset = -t / 40;
       if (stp.pad != null) { const pc = partCenter(p, stp.pad); A.circle(ctx, pc[0], pc[1], pc[2] + 6 / v.s); ctx.stroke(); }
       else if (p.shape.r != null) { A.circle(ctx, p.shape.cx, p.shape.cy, p.shape.r + 10 / v.s); ctx.stroke(); }
+      else if (p.shape.rx != null) { ctx.beginPath(); ctx.ellipse(p.shape.cx, p.shape.cy, p.shape.rx + 8, p.shape.ry + 8, 0, 0, Math.PI * 2); ctx.stroke(); }
       else { const sh = p.shape; A.rr(ctx, sh.x - 6, sh.y - 6, sh.w + 12, sh.h + 12, 12); ctx.stroke(); }
       ctx.setLineDash([]);
     } else if (B.hint && B.hint.until <= t) { B.hint = null; $('#guide').classList.add('hidden'); markGuide(); }

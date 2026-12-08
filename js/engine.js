@@ -19,7 +19,7 @@
       this.dev.parts.forEach((p) => { this.st[p.id] = { on: true, plugged: true, faulty: false, pads: p.pads ? p.pads.map(() => 'ok') : null }; });
       if (fault.fix === 'reflow') { const pd = this.st[this.target].pads; pd[0] = 'cracked'; pd[pd.length - 1] = 'cracked'; }
       else this.st[this.target].faulty = true;
-      this.tray = []; this.mistakes = []; this.spent = 0; this.testedOk = false; this.tests = 0; this.hints = 0; this.forced = {};
+      this.tray = []; this.mistakes = []; this.spent = 0; this.testedOk = false; this.tests = 0; this.hints = 0; this.forced = {}; this.bought = [];
     }
     lockOpen(id) { const p = this.P[id], s = this.st[id]; return p.kind === 'screw' ? !s.on : p.kind === 'plug' ? !s.plugged : !s.on; }
     visible(id) { return this.P[id].under.every((u) => !this.st[u].on); }
@@ -119,7 +119,7 @@
     canBuy(id) { return this.P[id].price != null; }
     buy(id) {
       const p = this.P[id];
-      this.spent += p.price; this.tray.push({ part: id, faulty: false, isNew: true });
+      this.spent = G.cents(this.spent + p.price); this.bought.push(id); this.tray.push({ part: id, faulty: false, isNew: true });
       return { ok: true, sfx: 'buy', msg: 'Recambio pedido: ' + p.name + ' (' + G.eur(p.price) + ').' };
     }
     install(idx) {
@@ -146,12 +146,15 @@
     }
     result() {
       const works = this.works().ok, miss = this.screwsOut();
-      let stars = 5 - Math.min(3, this.mistakes.length) - (miss ? 1 : 0);
+      const need = this.fault.fix === 'reflow' ? null : this.target;
+      const extra = this.bought.filter((id, i, a) => (id !== need || a.indexOf(id) !== i)).map((id) => 'Recambio innecesario: ' + this.P[id].name);
+      const mistakes = this.mistakes.concat(extra.filter((v, i, a) => a.indexOf(v) === i));
+      let stars = 5 - Math.min(3, mistakes.length) - (miss ? 1 : 0);
       stars = Math.max(1, stars);
       if (!works) stars = 1;
       const pay = !works ? 0 : stars <= 2 ? Math.round(this.quote * 0.6) : this.quote;
-      const tip = works && stars === 5 ? Math.max(1, Math.round(this.quote * 0.15)) : 0;
-      return { works, stars, missingScrews: miss, mistakes: this.mistakes.slice(), pay, tip, spent: this.spent, net: pay + tip - this.spent, rep: !works ? -2 : stars - 3 };
+      const tip = works && stars === 5 && !this.hints ? Math.max(1, Math.round(this.quote * 0.15)) : 0;
+      return { works, stars, missingScrews: miss, mistakes, hinted: this.hints > 0, pay, tip, spent: this.spent, net: G.cents(pay + tip - this.spent), rep: !works ? -2 : stars - 3 };
     }
 
     /* Siguiente paso recomendado (pistas y pruebas automáticas) */
