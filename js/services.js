@@ -27,7 +27,7 @@
      El juego solo llama a G.ads.showRewarded(lugar) → Promise<boolean> (true = vídeo visto entero).
      Proveedores, por orden de preferencia:
        1. AdMob nativo, si el juego va empaquetado con Capacitor y el plugin @capacitor-community/admob
-          (rellena G.ads.config.admobRewardedId con el identificador del bloque de anuncios).
+          (los identificadores de los bloques de anuncios están en js/config.js).
        2. Google H5 Games Ads (Ad Placement API de AdSense), si la página ha cargado adsbygoogle.js y define adBreak().
        3. Simulador: un «anuncio» de prueba de unos segundos, para desarrollar sin cuenta publicitaria. */
   const sim = {
@@ -65,26 +65,67 @@
       });
     }
   };
+  // AdMob nativo a través de Capacitor (iOS y Android)
+  const native = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  let AdMob = null, adReady = null;
+  const plugin = () => {
+    if (AdMob) return AdMob;
+    const reg = (window.capacitorExports && window.capacitorExports.registerPlugin) || (window.Capacitor && window.Capacitor.registerPlugin);
+    AdMob = reg ? reg('AdMob') : null; return AdMob;
+  };
+  const adUnit = () => ((G.config.admob || {})[window.Capacitor.getPlatform()] || {}).rewarded || '';
+  // consentimiento (RGPD), permiso de seguimiento de iOS y arranque del SDK, una sola vez
+  function adInit() {
+    if (!adReady) {
+      adReady = (async () => {
+        const P = plugin();
+        try { const info = await P.requestConsentInfo(); if (info.isConsentFormAvailable && info.status === 'REQUIRED') await P.showConsentForm(); } catch (e) { /* sin formulario configurado */ }
+        try { await P.requestTrackingAuthorization(); } catch (e) { /* solo iOS */ }
+        await P.initialize({});
+      })().catch((e) => { adReady = null; throw e; });
+    }
+    return adReady;
+  }
+  const waitBox = (on) => {
+    let el = document.getElementById('adWait');
+    if (on && !el) { el = document.createElement('div'); el.id = 'adWait'; el.innerHTML = '<div class="adbox"><small>ANUNCIO</small><b>Cargando vídeo…</b></div>'; document.body.appendChild(el); }
+    if (!on && el) el.remove();
+  };
   const admob = {
     name: 'admob',
     async showRewarded() {
-      const AdMob = window.Capacitor.Plugins.AdMob;
-      if (!admob.init) { await AdMob.initialize({}); admob.init = true; }
-      await AdMob.prepareRewardVideoAd({ adId: G.ads.config.admobRewardedId });
-      const reward = await AdMob.showRewardVideoAd();
-      return !!reward;
+      const P = plugin(), id = adUnit(); if (!P || !id) return false;
+      waitBox(true);
+      const subs = [];
+      try {
+        await adInit();
+        await Promise.race([P.prepareRewardVideoAd({ adId: id }), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 15000))]);
+        let earned = false;
+        const done = new Promise((resolve) => {
+          subs.push(P.addListener('onRewardedVideoAdReward', () => { earned = true; }));
+          subs.push(P.addListener('onRewardedVideoAdDismissed', () => resolve(true)));
+          subs.push(P.addListener('onRewardedVideoAdFailedToShow', () => resolve(false)));
+        });
+        await Promise.all(subs);
+        waitBox(false);
+        P.showRewardVideoAd().catch(() => { /* el resultado llega por los eventos */ });
+        const shown = await done;
+        return shown && earned;
+      } catch (e) { return false; }
+      finally { waitBox(false); subs.forEach((s) => Promise.resolve(s).then((h) => h && h.remove && h.remove()).catch(() => {})); }
     }
   };
   G.ads = {
-    config: { admobRewardedId: '' },
     simSeconds: 5,
     provider() {
-      const cap = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AdMob;
-      if (cap && this.config.admobRewardedId) return admob;
+      if (native() && plugin() && adUnit()) return admob;
       if (typeof window.adBreak === 'function') return h5;
       return sim;
     },
     isSim() { return this.provider() === sim; },
+    isNative: native,
+    // el RGPD obliga a dejar cambiar el consentimiento de anuncios desde dentro de la app
+    privacy() { const P = native() && plugin(); return P ? adInit().then(() => P.showPrivacyOptionsForm()).catch(() => {}) : Promise.resolve(); },
     showRewarded(placement) {
       let p; try { p = this.provider().showRewarded(placement); } catch (e) { p = Promise.resolve(false); }
       return Promise.resolve(p).catch(() => false);
@@ -107,7 +148,7 @@
     return j;
   }
   G.cloud = {
-    base: '',
+    base: native() ? G.config.apiBase : '',
     get user() { return sess ? sess.user : null; },
     get lastSync() { return sess ? sess.at || 0 : 0; },
     ERR: {
@@ -127,6 +168,12 @@
       return r; // r.save = partida guardada en la nube (o null)
     },
     logout() { sess = null; keep(); },
+    async remove(pass) { // borra la cuenta y su partida del servidor
+      if (!sess) return { ok: false, error: 'session' };
+      const r = await call('/api/delete', { user: sess.user, pass });
+      if (r.ok) { sess = null; keep(); }
+      return r;
+    },
     async push() {
       if (!sess) return { ok: false, error: 'session' };
       const r = await call('/api/save', { user: sess.user, token: sess.token, save: G.state });

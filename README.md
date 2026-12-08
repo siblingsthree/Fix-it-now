@@ -101,6 +101,40 @@ solución con las herramientas que el juego declara necesarias.
 - **App Store / TestFlight:** empaquetar esta misma web con Capacitor (`npx cap add ios`) requiere un
   Mac con Xcode y cuenta de Apple Developer. No cambia el código del juego.
 
+## App nativa para iPhone y Android (Capacitor + AdMob)
+
+El mismo juego se empaqueta como app con [Capacitor](https://capacitorjs.com) (`ios/` y `android/` ya están
+generados) y usa AdMob nativo para los vídeos con recompensa. Requisitos: Node 22+, Xcode (Mac) y Android Studio.
+
+```bash
+npm install
+npm run ios        # compila la web, sincroniza y abre Xcode
+npm run android    # compila la web, sincroniza y abre Android Studio
+```
+
+`npm run sync` hace lo mismo sin abrir el IDE. Tras cualquier cambio en `js/`, `css/` o `index.html` hay que
+volver a sincronizar: la app lleva la web dentro, no la descarga.
+
+**Antes de publicar**
+
+1. **Identificador de la app.** Ahora es `net.siblingsthree.fixitnow`. Si registras otro, cámbialo en
+   `capacitor.config.json`, en Xcode (*Signing & Capabilities*, donde también se elige el equipo) y en
+   `android/app/build.gradle` (`applicationId` y `namespace`).
+2. **AdMob.** El proyecto lleva los identificadores de **prueba** de Google. Crea la app y un bloque «con
+   recompensa» por plataforma en AdMob y sustituye:
+   - identificador de aplicación: `ios/App/App/Info.plist` (`GADApplicationIdentifier`) y
+     `android/app/src/main/res/values/strings.xml` (`admob_app_id`);
+   - bloques de anuncios: `js/config.js`.
+3. **Consentimiento.** En AdMob → *Privacidad y mensajes*, crea el mensaje de RGPD y el aviso previo de
+   seguimiento de iOS. La app ya los muestra antes del primer anuncio y ofrece «Privacidad de los anuncios» en el
+   menú. Completa la lista `SKAdNetworkItems` de `Info.plist` con la que publica Google.
+4. **Fichas de tienda.** Política de privacidad pública, etiquetas de privacidad (identificador publicitario,
+   apodo y partida), clasificación por edad (no es una app infantil) y `app-ads.txt` en el dominio del desarrollador.
+5. **Cuenta.** La app permite crear cuenta, así que también permite borrarla (menú → cuenta → «Borrar mi cuenta»),
+   como exige Apple.
+
+Iconos y pantallas de arranque salen de `node tools/make-icons.js` (icono maestro en `icons/icon-1024.png`).
+
 ## Arquitectura
 
 | Fichero | Contenido |
@@ -112,6 +146,7 @@ solución con las herramientas que el juego declara necesarias.
 | `js/talk.js` | diálogos, personalidades de cliente y textos de reseñas |
 | `js/devices.js` | aparatos (piezas, dependencias, dibujo), averías y herramientas — **datos** |
 | `js/engine.js` | `Job`: reglas de desmontaje, diagnóstico, soldadura, prueba, puntuación y solucionador |
+| `js/config.js` | dirección de la API e identificadores de anuncios |
 | `js/services.js` | mejoras por vídeo, capa de anuncios y cliente de la partida en la nube |
 | `js/main.js` | escenas (mostrador / taller), entrada táctil, HUD y menús |
 

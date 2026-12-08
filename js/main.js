@@ -588,6 +588,7 @@
     sheet('<h2>Fix It Now</h2><p class="muted">Reparaciones completadas: ' + s.done + ' · Perfectas: ' + s.perfect + ' · Herramientas: ' + s.tools.length + '/' + G.tools.length + '</p>' +
       '<button class="big alt" data-act="sound">Sonido: ' + (s.sound ? 'activado' : 'silenciado') + '</button>' +
       '<button class="big alt" data-act="account">' + (G.cloud.user ? 'Cuenta: ' + esc(G.cloud.user) : 'Guardar en la nube (iniciar sesión)') + '</button>' +
+      (G.ads.isNative() ? '<button class="big alt" data-act="adprivacy">Privacidad de los anuncios</button>' : '') +
       '<button class="big alt" data-act="howto">Cómo se juega</button>' +
       '<button class="big danger" data-act="reset">Borrar partida</button><button class="big" data-act="close">Volver</button>');
     $('#sheet').dataset.dismiss = '1';
@@ -599,7 +600,10 @@
     const u = G.cloud.user, note = msg ? '<p class="' + (bad ? 'neg' : 'pos') + '">' + esc(msg) + '</p>' : '';
     if (u) {
       sheet('<h2>Tu cuenta</h2><p>Has entrado como <b>' + esc(u) + '</b>.</p><p class="muted">Última subida: ' + when(G.cloud.lastSync) + '. La partida se sube sola al terminar cada encargo.</p>' + note +
-        '<button class="big" data-act="cloudsave">Guardar ahora</button><button class="big alt" data-act="logout">Cerrar sesión</button><button class="big alt" data-act="menu">Volver</button>');
+        '<button class="big" data-act="cloudsave">Guardar ahora</button><button class="big alt" data-act="logout">Cerrar sesión</button><button class="big alt" data-act="menu">Volver</button>' +
+        '<h3>Borrar la cuenta</h3><p class="muted">Elimina del servidor tu apodo y la partida guardada. La partida de este dispositivo no se toca.</p>' +
+        '<input class="field" id="acPass" type="password" placeholder="Tu contraseña, para confirmar" autocomplete="current-password" maxlength="64">' +
+        '<button class="big danger" data-act="delaccount">Borrar mi cuenta</button>');
     } else {
       sheet('<h2>Guardar en la nube</h2><p class="muted">Crea una cuenta con un apodo y una contraseña para seguir tu partida en otro dispositivo. No pedimos correo: si olvidas la contraseña no se puede recuperar.</p>' + note +
         '<input class="field" id="acUser" placeholder="Apodo" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20">' +
@@ -632,6 +636,8 @@
     C.cust = null; C.phase = 'idle'; bubble('', ''); btns([]); hud(); nextOrDay();
   };
   ACT.cloudsave = () => { busy(); G.cloud.push().then((r) => accountSheet(r.ok ? 'Partida guardada en la nube.' : G.cloud.ERR[r.error] || G.cloud.ERR.server, !r.ok)); };
+  ACT.delaccount = () => { const c = creds(); busy(); G.cloud.remove(c.p).then((r) => accountSheet(r.ok ? 'Cuenta borrada del servidor.' : G.cloud.ERR[r.error] || G.cloud.ERR.server, !r.ok)); };
+  ACT.adprivacy = () => { G.ads.privacy(); };
   ACT.logout = () => { G.cloud.logout(); accountSheet('Sesión cerrada. La partida sigue en este dispositivo.'); };
   ACT.sound = () => { st().sound = !st().sound; G.saveState(); menuSheet(); };
   ACT.reset = () => sheet('<h2>¿Borrar la partida?</h2><p>Perderás el dinero, las herramientas, la fama y las reseñas.</p><button class="big danger" data-act="reset2">Sí, empezar de cero</button><button class="big alt" data-act="menu">Cancelar</button>');
@@ -978,6 +984,6 @@
 /* PWA: caché sin conexión cuando se sirve por HTTPS (en un visor incrustado se ignora) */
 (function () {
   try {
-    if ('serviceWorker' in navigator && location.protocol === 'https:' && window.top === window) navigator.serviceWorker.register('sw.js').catch(function () { });
+    if ('serviceWorker' in navigator && location.protocol === 'https:' && window.top === window && !G.ads.isNative()) navigator.serviceWorker.register('sw.js').catch(function () { });
   } catch (e) { /* ignorar */ }
 })();

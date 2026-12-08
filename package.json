@@ -1,0 +1,23 @@
+{
+  "name": "fix-it-now",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Fix It Now — juego de taller de reparaciones (web + iOS/Android con Capacitor)",
+  "scripts": {
+    "build": "node tools/build.js",
+    "serve": "node tools/serve.js",
+    "test": "node tools/build.js && PAGE=dist/index.html node tools/playtest.js",
+    "sync": "node tools/build.js --native && cap sync",
+    "ios": "node tools/build.js --native && cap sync ios && cap open ios",
+    "android": "node tools/build.js --native && cap sync android && cap open android"
+  },
+  "dependencies": {
+    "@capacitor-community/admob": "^8.5.1",
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/ios": "^8.6.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.3"
+  }
+}

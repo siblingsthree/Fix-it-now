@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Fix It Now</string>
+    <string name="title_activity_main">Fix It Now</string>
+    <string name="package_name">net.siblingsthree.fixitnow</string>
+    <string name="custom_url_scheme">net.siblingsthree.fixitnow</string>
+    <!-- Identificador de pruebas de Google: cámbialo por el de tu aplicación en AdMob antes de publicar -->
+    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
+</resources>

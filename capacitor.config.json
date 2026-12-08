@@ -1,0 +1,8 @@
+{
+  "appId": "net.siblingsthree.fixitnow",
+  "appName": "Fix It Now",
+  "webDir": "dist",
+  "backgroundColor": "#14161a",
+  "ios": { "contentInset": "never", "backgroundColor": "#14161a" },
+  "android": { "backgroundColor": "#14161a" }
+}

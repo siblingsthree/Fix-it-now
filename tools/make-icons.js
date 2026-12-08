@@ -6,7 +6,7 @@ const root = path.resolve(__dirname, '..');
   const browser = await chromium.launch();
   const page = await browser.newPage();
   await page.goto('file://' + path.join(root, 'index.html'));
-  for (const size of [180, 192, 512]) {
+  for (const size of [180, 192, 512, 1024]) {
     const url = await page.evaluate((n) => {
       const A = window.G.art, cv = document.createElement('canvas'); cv.width = cv.height = n;
       const c = cv.getContext('2d'); c.scale(n / 512, n / 512);

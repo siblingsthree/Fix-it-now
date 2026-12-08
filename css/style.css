@@ -213,7 +213,7 @@ button.pill { font-family: inherit; cursor: pointer; -webkit-appearance: none; a
 .perk { width: 44px; height: 44px; flex: none; border-radius: 11px; display: grid; place-items: center; background: #2a3d57; color: #9cc8ff; font-size: 18px; }
 .sbtn.vid { background: #2a5d9a; color: #fff; }
 .field { display: block; width: 100%; min-height: 50px; margin-top: 10px; padding: 0 14px; border-radius: 12px; border: 1px solid #ffffff2a; background: #14171b; color: #f2efe9; font-size: 16px; -webkit-user-select: text; user-select: text; }
-#adSim { position: fixed; inset: 0; z-index: 99; display: grid; place-items: center; background: #000d; padding: 24px; }
+#adSim, #adWait { position: fixed; inset: 0; z-index: 99; display: grid; place-items: center; background: #000d; padding: 24px; }
 .adbox { width: min(340px, 100%); padding: 22px 18px; border-radius: 18px; background: #1d2026; color: #f2efe9; text-align: center; border: 1px solid #ffffff22; }
 .adbox small { letter-spacing: .12em; color: #9cc8ff; font-weight: 800; } .adbox b { display: block; font-size: 22px; margin: 26px 0 8px; } .adbox p { margin: 0 0 18px; color: #aab2c0; }
 #sheet p.pos { color: #9be28f; } #sheet p.neg { color: #ff9c8f; }
