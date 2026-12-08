@@ -47,25 +47,68 @@
 
   const H = {};
 
-  /* ---------- bombilla LED: tumbada, de perfil ---------- */
+  /* ---------- bombilla LED: tumbada, un solo volumen de revolución ----------
+     Se dibuja en el sistema del eje (x a lo largo de la bombilla, y el radio) y luego se inclina
+     para que descanse sobre el globo y el casquillo. Todas las secciones (junta, anillo, rosca)
+     son arcos con la misma curvatura: eso es lo que une las piezas en un único objeto. */
   H.bulb = function (c) {
+    const R = 62, SEAM = 24, NECK = 120, CAP0 = 130, CAP1 = 188;
+    const rad = (x) => {                                   // radio de la silueta en cada punto del eje
+      if (x <= 0) return Math.sqrt(Math.max(0, R * R - x * x));
+      if (x <= SEAM) return R - 2.5 * (x / SEAM) * (x / SEAM);
+      if (x <= NECK) { const t = (x - SEAM) / (NECK - SEAM); return 59.5 - 26.5 * (0.35 * t + 0.65 * t * t); }
+      return 33;
+    };
+    const ring = (x, r, k) => { c.beginPath(); c.ellipse(x, 0, r * (k || 0.13), r, 0, -Math.PI / 2, Math.PI / 2); };   // sección vista de lado
+    const outline = (x0, x1) => {
+      c.beginPath(); c.moveTo(x0, -rad(x0));
+      for (let x = x0; x <= x1; x += 2) c.lineTo(x, -rad(x));
+      c.lineTo(x1, -rad(x1)); c.ellipse(x1, 0, rad(x1) * 0.13, rad(x1), 0, -Math.PI / 2, Math.PI / 2);
+      for (let x = x1; x >= x0; x -= 2) c.lineTo(x, rad(x));
+      c.lineTo(x0, rad(x0)); c.closePath();
+    };
     c.save(); c.scale(1.25, 1.25);
-    c.save(); A.shadow(c, 14, 4, 'rgba(0,0,0,.55)'); c.fillStyle = 'rgba(0,0,0,.42)'; c.beginPath(); c.ellipse(28, 2, 128, 11, 0, 0, TAU); c.fill(); c.restore();
+    // sombra en la mesa: una sola mancha, más densa donde apoya
+    c.save(); A.shadow(c, 16, 3, 'rgba(0,0,0,.5)'); c.fillStyle = 'rgba(0,0,0,.4)'; c.beginPath(); c.ellipse(30, 3, 132, 11, 0, 0, TAU); c.fill(); c.restore();
+    c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(-66, 2, 40, 6, 0, 0, TAU); c.fill(); c.beginPath(); c.ellipse(112, 3, 30, 4.5, 0, 0, TAU); c.fill();
     c.translate(-70, -62); c.rotate(0.186);
-    // casquillo E27
-    c.fillStyle = '#17181a'; c.beginPath(); c.moveTo(183, -22); c.lineTo(194, -12); c.lineTo(194, 12); c.lineTo(183, 22); c.closePath(); c.fill();
-    c.fillStyle = A.lg(c, 0, -10, 0, 10, [[0, '#f3d98a'], [1, '#9a7426']]); A.rr(c, 192, -10, 9, 20, 3); c.fill();
-    c.fillStyle = A.lg(c, 0, -29, 0, 29, [[0, '#f6f6f6'], [0.28, '#c3c7cd'], [0.62, '#8b9098'], [1, '#4f535a']]); A.rr(c, 123, -29, 62, 58, 5); c.fill();
-    c.strokeStyle = 'rgba(0,0,0,.34)'; c.lineWidth = 2.4; for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(132 + i * 11, -29); c.lineTo(138 + i * 11, 29); c.stroke(); }
-    c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1.2; for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(135 + i * 11, -29); c.lineTo(141 + i * 11, 29); c.stroke(); }
-    // cuerpo disipador
-    c.fillStyle = A.lg(c, 0, -56, 0, 56, [[0, '#ffffff'], [0.4, '#e9e9e5'], [0.78, '#bdbdb8'], [1, '#8f8f8a']]);
-    c.beginPath(); c.moveTo(36, -56); c.quadraticCurveTo(96, -46, 126, -31); c.lineTo(126, 31); c.quadraticCurveTo(96, 46, 36, 56); c.closePath(); c.fill();
-    c.strokeStyle = 'rgba(0,0,0,.09)'; c.lineWidth = 1.6; for (let i = -4; i <= 4; i++) { c.beginPath(); c.moveTo(42, i * 12); c.quadraticCurveTo(96, i * 9, 124, i * 6.4); c.stroke(); }
-    A.text(c, 'LED 12W', 84, -6, 8, 'rgba(60,60,60,.7)', 'center', '700');
-    // globo difusor
-    c.fillStyle = A.rg(c, 0, 0, 6, 66, [[0, '#ffffff'], [0.55, '#f4f3ee'], [0.86, '#d7d4ca'], [1, '#b4b1a6']], -20, -24); A.circle(c, 0, 0, 62); c.fill();
-    c.fillStyle = 'rgba(255,255,255,.75)'; c.beginPath(); c.ellipse(-24, -30, 15, 8, -0.7, 0, TAU); c.fill();
+
+    // --- casquillo E27 (detrás del cuerpo) ---
+    c.fillStyle = A.lg(c, 0, -14, 0, 14, [[0, '#4a4c50'], [0.5, '#1d1e20'], [1, '#0a0a0b']]);
+    c.beginPath(); c.moveTo(CAP1, -27); c.quadraticCurveTo(CAP1 + 12, -20, CAP1 + 13, -11); c.lineTo(CAP1 + 13, 11); c.quadraticCurveTo(CAP1 + 12, 20, CAP1, 27); c.closePath(); c.fill();
+    c.fillStyle = A.lg(c, 0, -10, 0, 10, [[0, '#fbe7a6'], [0.45, '#d9b352'], [1, '#7d5c1b']]); A.rr(c, CAP1 + 11, -10, 10, 20, 4); c.fill();
+    const metal = [[0, '#fbfbfc'], [0.18, '#dfe2e6'], [0.42, '#aeb3ba'], [0.7, '#7b8088'], [1, '#43464c']];
+    const capPath = () => { c.beginPath(); c.moveTo(CAP0 - 4, -29); c.lineTo(CAP1, -29); c.ellipse(CAP1, 0, 4, 29, 0, -Math.PI / 2, Math.PI / 2); c.lineTo(CAP0 - 4, 29); c.closePath(); };
+    c.fillStyle = A.lg(c, 0, -29, 0, 29, metal); capPath(); c.fill();
+    c.save(); capPath(); c.clip();
+    for (let x = CAP0 + 4; x < CAP1 + 4; x += 10.5) {     // rosca: surcos curvos con su brillo
+      c.strokeStyle = 'rgba(0,0,0,.38)'; c.lineWidth = 3; ring(x, 29.5, 0.2); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 1.3; ring(x + 3.2, 29.5, 0.2); c.stroke();
+    }
+    c.restore();
+
+    // --- cuerpo y difusor: la misma silueta, sin escalón entre ellos ---
+    const shadeAll = () => {                               // luz común: arriba clara, abajo en sombra
+      c.fillStyle = A.lg(c, 0, -R, 0, R, [[0, 'rgba(255,255,255,.55)'], [0.3, 'rgba(255,255,255,0)'], [0.62, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,.30)']]); c.fillRect(-R - 4, -R - 4, NECK + R + 20, 2 * R + 8);
+    };
+    c.save(); outline(-R, NECK); c.clip();
+    c.fillStyle = '#e4e3de'; c.fillRect(SEAM, -R, NECK - SEAM + 12, 2 * R);                               // cuerpo disipador (blanco mate)
+    c.strokeStyle = 'rgba(0,0,0,.10)'; c.lineWidth = 1.5;                                                  // aletas a lo largo del cuerpo
+    for (let i = -5; i <= 5; i++) { const f = i / 5.6; c.beginPath(); for (let x = SEAM + 8; x <= NECK - 4; x += 4) { const y = rad(x) * f; if (x === SEAM + 8) c.moveTo(x, y); else c.lineTo(x, y); } c.stroke(); }
+    c.fillStyle = A.lg(c, SEAM, 0, SEAM + 16, 0, [[0, 'rgba(0,0,0,.22)'], [1, 'rgba(0,0,0,0)']]); c.fillRect(SEAM, -R, 16, 2 * R);   // el difusor da sombra sobre el cuerpo
+    c.fillStyle = '#f7f6f1'; c.beginPath(); c.rect(-R - 4, -R - 4, R + 4 + SEAM, 2 * R + 8); c.ellipse(SEAM, 0, 7.6, 59.5, 0, -Math.PI / 2, Math.PI / 2); c.fill();   // difusor opal
+    shadeAll();
+    c.fillStyle = A.rg(c, -8, -4, 4, 70, [[0, 'rgba(255,255,255,.55)'], [0.6, 'rgba(255,255,255,0)']], -26, -30); c.fillRect(-R, -R, R + SEAM, 2 * R);   // brillo del globo
+    c.fillStyle = A.lg(c, -R, 0, -R * 0.35, 0, [[0, 'rgba(60,55,40,.22)'], [1, 'rgba(60,55,40,0)']]); c.fillRect(-R, -R, R * 0.65, 2 * R);                    // el globo se cierra hacia la punta
+    c.restore();
+    c.strokeStyle = 'rgba(120,118,108,.55)'; c.lineWidth = 1.6; ring(SEAM, 59.5); c.stroke();                // junta difusor / cuerpo
+    c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1; ring(SEAM - 2, 59.8); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.85)'; c.beginPath(); c.ellipse(-26, -33, 15, 7, -0.62, 0, TAU); c.fill();
+    A.text(c, 'LED 12W', 78, -4, 8, 'rgba(70,70,70,.75)', 'center', '700');
+    // anillo de unión entre el cuerpo y el casquillo
+    c.fillStyle = A.lg(c, 0, -34, 0, 34, [[0, '#f2f2ef'], [0.5, '#c9c9c4'], [1, '#7f7f7a']]);
+    c.beginPath(); c.moveTo(NECK - 2, -34); c.lineTo(CAP0 - 2, -32); c.ellipse(CAP0 - 2, 0, 4.2, 32, 0, -Math.PI / 2, Math.PI / 2); c.lineTo(NECK - 2, 34); c.ellipse(NECK - 2, 0, 4.4, 34, 0, Math.PI / 2, -Math.PI / 2, true); c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(0,0,0,.28)'; c.lineWidth = 1.2; ring(CAP0 - 2, 32); c.stroke();
     c.restore();
   };
 

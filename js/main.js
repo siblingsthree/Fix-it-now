@@ -583,6 +583,16 @@
     s.money = G.cents(s.money - t.price); s.tools = G.tools.map((x) => x.id).filter((x) => s.tools.includes(x) || x === id);
     G.saveState(); G.sfx('buy'); hud(); const b = sheetBack; storeSheet(); sheetBack = b;
   };
+  // Medidas reales de la pantalla: sirven para diagnosticar recortes en un móvil concreto sin adivinar.
+  function screenInfo() {
+    const pr = document.createElement('div');
+    pr.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
+    document.body.appendChild(pr); const cs = getComputedStyle(pr), top = parseFloat(cs.paddingTop) || 0, bot = parseFloat(cs.paddingBottom) || 0; pr.remove();
+    const mode = G.ads.isNative() ? 'app' : (navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) ? 'icono' : 'navegador';
+    const app = $('#app').getBoundingClientRect(), vv = window.visualViewport;
+    return 'Pantalla ' + screen.width + '×' + screen.height + ' · ventana ' + window.innerWidth + '×' + window.innerHeight + (vv ? ' (' + Math.round(vv.height) + ')' : '') +
+      ' · juego ' + Math.round(app.height) + ' · márgenes ' + Math.round(top) + '/' + Math.round(bot) + ' · ' + mode;
+  }
   function menuSheet() {
     const s = st();
     sheet('<h2>Fix It Now</h2><p class="muted">Reparaciones completadas: ' + s.done + ' · Perfectas: ' + s.perfect + ' · Herramientas: ' + s.tools.length + '/' + G.tools.length + '</p>' +
@@ -590,7 +600,8 @@
       '<button class="big alt" data-act="account">' + (G.cloud.user ? 'Cuenta: ' + esc(G.cloud.user) : 'Guardar en la nube (iniciar sesión)') + '</button>' +
       (G.ads.isNative() ? '<button class="big alt" data-act="adprivacy">Privacidad de los anuncios</button>' : '') +
       '<button class="big alt" data-act="howto">Cómo se juega</button>' +
-      '<button class="big danger" data-act="reset">Borrar partida</button><button class="big" data-act="close">Volver</button>');
+      '<button class="big danger" data-act="reset">Borrar partida</button><button class="big" data-act="close">Volver</button>' +
+      '<p class="muted" style="font-size:11px;text-align:center;margin-top:10px">' + screenInfo() + '</p>');
     $('#sheet').dataset.dismiss = '1';
   }
   ACT.menu = () => menuSheet();
