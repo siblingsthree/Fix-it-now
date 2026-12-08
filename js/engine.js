@@ -3,6 +3,8 @@
   'use strict';
   const G = window.G;
   const GOOD = (s) => s === 'ok' || s === 'burnt';
+  // una soldadura fría conduce… de momento: el aparato pasa la prueba, pero puede volver
+  const HOLDS = (s) => GOOD(s) || s === 'cold';
   const DRIVER = { ph: 'ph', ph0: 'precision', torx: 'precision', tri: 'precision' };
   const HEADNAME = { ph: 'Phillips', ph0: 'Phillips de precisión', torx: 'Torx', tri: 'tri‑punta' };
   const toolName = (id) => (G.toolById(id) || { name: id }).name;
@@ -33,6 +35,17 @@
     }
     screwsOut() { return this.dev.parts.filter((p) => p.kind === 'screw' && !this.st[p.id].on).length; }
     touch() { this.testedOk = false; }
+    coldJoints() { let n = 0; for (const id in this.st) { const pd = this.st[id].pads; if (pd && this.st[id].on) n += pd.filter((x) => x === 'cold').length; } return n; }
+    // riesgo de que el aparato vuelva en garantía con una avería mayor
+    risks() {
+      const screws = this.screwsOut(), cold = this.coldJoints(), damage = Object.keys(this.forced).length;
+      let q = 1;
+      if (screws) q *= 1 - Math.min(0.85, 0.5 + 0.12 * (screws - 1));
+      for (let i = 0; i < cold; i++) q *= 0.45;
+      for (let i = 0; i < damage; i++) q *= 0.85;
+      const cause = cold ? 'cold' : screws ? 'screws' : damage ? 'damage' : null;
+      return { screws, cold, damage, cause, p: Math.min(0.92, 1 - q) };
+    }
     mistake(key, text) { if (this.forced[key]) return; this.forced[key] = 1; this.mistakes.push(text); }
 
     works() {
@@ -41,7 +54,7 @@
         if (p.kind === 'screw' || p.kind === 'cover') continue;
         if (p.kind === 'plug') { if (!s.plugged) return { ok: false, why: 'unplugged', part: p.id }; continue; }
         if (!s.on) return { ok: false, why: 'missing', part: p.id };
-        if (s.pads && !s.pads.every(GOOD)) return { ok: false, why: 'joint', part: p.id };
+        if (s.pads && !s.pads.every(HOLDS)) return { ok: false, why: 'joint', part: p.id };
         if (s.faulty) return { ok: false, why: 'fault', part: p.id };
       }
       return { ok: true };
@@ -52,7 +65,7 @@
       const p = this.P[id], s = this.st[id];
       if (!p.meter) return null;
       if (!s.on) return { label: p.meter.label, value: '— — —', bad: false, none: true };
-      const bad = s.faulty || (s.pads && !s.pads.every(GOOD));
+      const bad = s.faulty || (s.pads && !s.pads.every(HOLDS));
       return { label: p.meter.label, value: bad ? p.meter.bad : p.meter.ok, bad };
     }
 
@@ -92,7 +105,7 @@
             dur: G.SOLDER.dur, mode: 'gauge', sfx: air ? 'air' : 'sizzle', heat: true,
             commit(frac) {
               J.touch();
-              if (frac < G.SOLDER.lo) { s.pads[i] = 'cold'; return { ok: false, sfx: 'err', msg: 'Soldadura fría: le faltó calor. Repásala.' }; }
+              if (frac < G.SOLDER.lo) { s.pads[i] = 'cold'; return { ok: false, sfx: 'err', msg: 'Soldadura fría: le faltó calor. Hace contacto, pero no durará: repásala.' }; }
               if (frac <= G.SOLDER.hi) { s.pads[i] = 'ok'; return { ok: true, sfx: 'blip', msg: 'Soldadura perfecta.' }; }
               s.pads[i] = 'burnt'; J.mistake('burn:' + id + i, 'Pad quemado en ' + p.name);
               return { ok: false, sfx: 'crack', msg: '¡Demasiado calor! Has quemado el pad.' };
@@ -137,6 +150,7 @@
     test() {
       this.tests++;
       const r = this.works(); this.testedOk = r.ok;
+      if (r.ok && this.coldJoints()) return { ok: true, warn: true, sfx: 'ok', msg: 'Funciona… por ahora: hay ' + this.coldJoints() + ' soldadura(s) fría(s). Repásalas o volverá.' };
       if (r.ok) return { ok: true, sfx: 'ok', msg: '¡Funciona! Ciérralo y entrégalo.' };
       const msg = r.why === 'missing' ? 'Sin respuesta: falta ' + this.P[r.part].name + '.'
         : r.why === 'unplugged' ? 'Sin respuesta. ¿Está todo conectado?'
@@ -154,7 +168,7 @@
       if (!works) stars = 1;
       const pay = !works ? 0 : stars <= 2 ? Math.round(this.quote * 0.6) : this.quote;
       const tip = works && stars === 5 && !this.hints ? Math.max(1, Math.round(this.quote * 0.15)) : 0;
-      return { works, stars, missingScrews: miss, mistakes, hinted: this.hints > 0, pay, tip, spent: this.spent, net: G.cents(pay + tip - this.spent), rep: !works ? -2 : stars - 3 };
+      return { works, stars, missingScrews: miss, mistakes, hinted: this.hints > 0, risk: this.risks(), pay, tip, spent: this.spent, net: G.cents(pay + tip - this.spent), rep: !works ? -2 : stars - 3 };
     }
 
     /* Siguiente paso recomendado (pistas y pruebas automáticas) */

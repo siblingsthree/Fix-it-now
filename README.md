@@ -30,6 +30,16 @@ ni paso de compilación. Todo el arte (placas, pistas, conectores, clientes, tie
 - **Gastos del local:** 5 € por día y nivel de reputación, desde el segundo día.
 - **Pistas:** usar la pista fuera del tutorial anula la propina. Pedir un recambio que no hacía falta resta una estrella.
 
+## Chapuzas, garantías y reseñas
+
+- **Se puede entregar mal.** Faltan tornillos, queda una soldadura fría (funciona… de momento) o has forzado una pieza:
+  el juego avisa antes de entregar, pero deja continuar.
+- **El cliente puede volver.** Con una probabilidad que depende de la chapuza, regresa enfadado días después con una
+  avería mayor del mismo aparato. O la reparas gratis en garantía o le devuelves el dinero.
+- **Reseñas.** Cada cliente puede dejar de 1 a 5 ★ según el resultado y el precio. La media de las diez últimas decide
+  cuántos clientes entran al día (de 2 a 6) y cuánto aceptan pagar. Se consultan tocando la ★ del marcador.
+- **Clientes con carácter.** Majos, con prisa, tacaños, entendidos o despistados: cambian lo que dicen y lo que pagan.
+
 ## Contenido del MVP
 
 | Aparato | Averías |
@@ -41,6 +51,9 @@ ni paso de compilación. Todo el arte (placas, pistas, conectores, clientes, tie
 | Mando de consola | batería, puerto USB‑C, *drift* de joystick |
 | Consola portátil | batería hinchada, ventilador, puerto USB‑C |
 | Smartphone | batería, placa de carga, módulo de cámara |
+| Ratón de ordenador | cable pelado, doble clic (microinterruptor), rueda (codificador) |
+| Altavoz Bluetooth | cono rajado, batería agotada, puerto USB‑C |
+| Consola de sobremesa | ventilador, fuente de alimentación, puerto HDMI |
 
 Herramientas: manos, Phillips, palanca, kit de precisión, pinzas, multímetro, lupa, soldador,
 aire caliente y microscopio. Los aparatos y marcas son ficticios (sin diseños ni nombres con copyright).
@@ -71,6 +84,8 @@ solución con las herramientas que el juego declara necesarias.
 |---|---|
 | `js/core.js` | utilidades, guardado (localStorage), sonido sintetizado (WebAudio) |
 | `js/art.js` | primitivas de dibujo: PCB con pistas, chips, tornillos, soldaduras, personas, tienda |
+| `js/devices2.js` | más aparatos y averías (ratón, altavoz, consola de sobremesa) |
+| `js/talk.js` | diálogos, personalidades de cliente y textos de reseñas |
 | `js/devices.js` | aparatos (piezas, dependencias, dibujo), averías y herramientas — **datos** |
 | `js/engine.js` | `Job`: reglas de desmontaje, diagnóstico, soldadura, prueba, puntuación y solucionador |
 | `js/main.js` | escenas (mostrador / taller), entrada táctil, HUD y menús |

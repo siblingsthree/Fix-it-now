@@ -771,7 +771,7 @@
   ];
   // La fama del taller decide qué te traen: nadie deja un portátil en un local desconocido.
   G.TIERS = [0, 4, 10, 18, 28];
-  G.TIER_NAMES = ['', 'bombillas, mandos y pilas', 'ampliaciones de portátil', 'consolas, móviles y baterías', 'soldadura de conectores y componentes', 'microsoldadura en placa base'];
+  G.TIER_NAMES = ['', 'bombillas, mandos y pilas', 'portátiles y altavoces', 'consolas, móviles y baterías', 'soldadura de conectores y componentes', 'microsoldadura en placa base'];
   G.tierOf = (rep) => G.TIERS.filter((v) => rep >= v).length;
   G.RENT = 5; // gastos del local por día y nivel
   G.faultById = (id) => G.faults.find((f) => f.id === id);
@@ -789,4 +789,5 @@
     { id: 'microscope', name: 'Microscopio', price: 320, desc: 'Ve microfisuras invisibles a simple vista.' }
   ];
   G.toolById = (id) => G.tools.find((t) => t.id === id);
+  G._dev = { def, S, plug };
 })();

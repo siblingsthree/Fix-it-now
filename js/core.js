@@ -27,7 +27,7 @@
   const KEY = 'fixitnow.save.v1';
   G.defaultState = () => ({
     money: 0, tools: ['hand', 'ph'], rep: 0, day: 1, served: 0, dayServed: 0, dayEarned: 0,
-    done: 0, perfect: 0, lastFault: '', tutorial: true, sound: true, won: false, seed: (Date.now() & 0xffff)
+    done: 0, perfect: 0, reviews: [], pending: [], dayCap: 4, lastFault: '', tutorial: true, sound: true, won: false, seed: (Date.now() & 0xffff)
   });
   G.loadState = function () {
     let s = G.defaultState();
