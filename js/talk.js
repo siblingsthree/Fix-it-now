@@ -44,6 +44,32 @@
   T.backFixed = ['Bueno. Esta vez parece que sí. Gracias por dar la cara.', 'Vale, ahora funciona. Pero me has hecho venir dos veces.', 'Al menos lo has arreglado sin cobrarme. Algo es algo.'];
   T.backRefund = ['Es lo mínimo. No pienso volver.', 'Pues el dinero y adiós muy buenas.', 'Gracias por nada. Que conste que lo voy a contar.'];
 
+  /* ---------- cobro: despistes, listillos y fiados ---------- */
+  T.shortP = { tacano: 0.4, despistado: 0.25, prisa: 0.12, majo: 0.07, tecnico: 0.08 };   // prob. de pagar de menos
+  T.fiadoP = { tacano: 0.14, despistado: 0.18, prisa: 0.1, majo: 0.08, tecnico: 0.06 };   // prob. de pedir fiado
+  T.honestP = { tacano: 0.4, despistado: 0.7, prisa: 0.6, majo: 0.88, tecnico: 0.75 };    // prob. de que el fiado pague
+  T.shortCaught = ['Ay, perdona, me habré liado con los billetes. Toma.', 'Uy, es verdad. Qué cabeza la mía. Aquí está el resto.', 'Vaya, no cuela… digo, perdona, toma lo que falta.', '¿Ah, sí? Juraría que estaba todo. Toma, toma.'];
+  T.shortFalse = ['¿Me estás llamando ladrón? Cuéntalo otra vez: está justo.', 'Está todo, lo he contado dos veces. Qué desconfianza.', 'Oye, que yo no engaño a nadie. Ahí está hasta el último euro.'];
+  T.fiadoAsk = ['Uy… me he dejado la cartera en casa. ¿Me lo apuntas y te lo pago la semana que viene?', 'Ahora mismo ando justo. ¿Me fías hasta que cobre? Soy de fiar, pregunta en el barrio.', 'No llevo suelto y el cajero está roto. ¿Te lo pago el próximo día que pase?', '¿Te importa apuntármelo? El viernes cobro y me paso sin falta.'];
+  T.fiadoThanks = ['¡Gracias! Ya no queda gente así. Te lo pago en cuanto pueda.', 'Eres un sol. Me paso esta semana, palabra.', 'Te debo una. Bueno, te debo eso y una.'];
+  T.fiadoNo = ['Vaya… Pues nada, a ver qué llevo encima. Qué poca confianza.', 'Hombre, tampoco es para ponerse así. Toma.', 'Bueno, bueno. Rasco de aquí y de allá… ahí tienes.'];
+  T.debtBack = ['¡Hola otra vez! Lo de la otra vez lo tengo presente, ¿eh? Pero mira qué me ha pasado ahora.', 'Buenas… Sí, ya sé que te debo lo del otro día. Es que tengo otra urgencia.', 'Antes de que digas nada: no me he olvidado de lo que te debo. Pero se me ha roto otra cosa.'];
+  T.debtPaysNow = ['Tienes toda la razón. Toma, y perdona el retraso.', 'Claro, claro, que para eso he venido. Aquí lo tienes.', 'Faltaría más. Cuentas claras. Toma.'];
+  T.debtDodge = ['Uf, es que hoy tampoco llevo… ¿Me arreglas esto y te lo pago todo junto?', 'Justo hoy he salido sin nada. Arréglamelo y te lo doy todo de golpe, que así es más fácil.', 'Es que estoy esperando un ingreso. Hazme esto y lo liquidamos todo a la vez.'];
+  T.debtLeaves = ['Pues vaya. Ya me buscaré otro taller con más mano izquierda.', 'Qué manera de tratar a un cliente. Ahí te quedas.', 'Tranquilo, que no pienso volver.'];
+  T.debtPays = ['Aquí tienes: esto y lo que te debía. Gracias por fiarte de mí.', 'Todo junto, como prometí. Y un extra por la paciencia.', 'Cuentas saldadas. No todo el mundo se fía así; no lo olvidaré.'];
+  T.debtRuns = ['Mira, te dejo {p} € y lo demás… ya si eso. ¡Tengo prisa!', 'Hoy solo llevo {p} €. El resto te lo traigo. Seguro. Hasta luego.', 'Toma {p} € a cuenta. Lo otro lo hablamos, ¿vale? ¡Adiós!'];
+
+  // rasgos que exige la frase: quien habla de su nieto no puede tener veinte años
+  T.traits = (fault, line) => {
+    const t = {};
+    if (/nieto|marido|añitos|un cajón/i.test(line)) t.old = true;
+    else if (/fin de grado|Mi personaje|partidas|Mi hermano|mi hermana|cuarenta muertes/i.test(line)) t.old = false;
+    else if (fault.dev === 'remote') t.old = Math.random() < 0.7;
+    if (/Mi marido/.test(line)) t.fem = true;
+    return t;
+  };
+
   /* ---------- reseñas ---------- */
   T.review = {
     5: ['Rápido, limpio y a buen precio. Así da gusto.', 'Me lo dejó como nuevo. Volveré seguro.', 'Un profesional de los que ya no quedan.', 'Lo iba a tirar y ahora funciona perfecto. Recomendadísimo.', 'Trato de diez y arreglo impecable.', 'Me explicó la avería sin tomarme por tonto. Cinco estrellas.'],
@@ -53,6 +79,9 @@
     1: ['Me lo devolvió igual de roto. Tiempo perdido.', 'No vayáis. A mí me lo dejó peor.', 'Una estafa. Ni funcionó ni dio explicaciones.', 'Sigue sin funcionar y encima con malas caras.'],
     back1: ['Me "arregló" el aparato y a la semana estaba PEOR. Tuve que reclamar el dinero.', 'Le faltaban tornillos por dentro. A la semana, cortocircuito. Huid.', 'Chapuza con garantía de volver. Me devolvió el dinero, eso sí.'],
     back3: ['Tuve que volver porque falló al poco, pero lo arregló gratis y pidió disculpas.', 'El primer arreglo duró poco. El segundo, en garantía, bien. Regular.', 'Dos viajes para una reparación. Al menos respondió.'],
+    fiado: ['Me dejó pagar otro día sin conocerme. Gente así ya no queda.', 'Iba sin cartera y me fió sin pegas. Clienta para siempre.'],
+    accused: ['Me acusó de pagarle de menos delante de todo el mundo. Estaba justo.', 'Buen arreglo, pero me trató de ladrón al cobrar. Qué necesidad.'],
+    debtout: ['Por una tontería que le debía no quiso ni atenderme.', 'Muy poca mano izquierda con los clientes de siempre.'],
     cheap: ['¡Y encima baratísimo! No sé cómo le salen las cuentas.', 'Precio de amigo sin conocerme de nada. Un diez.'],
     pricey: ['Buen arreglo, pero se sube a la parra con los precios.', 'Funciona, sí. Pero menudo sablazo.']
   };

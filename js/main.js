@@ -37,7 +37,7 @@
     }
     if (env.powered && dev.powered) dev.powered(c, env);
   }
-  const closedEnv = { fine: 0, powered: false, on: () => true };
+  const closedEnv = { fine: 0, powered: false, closed: true, on: () => true };
   /* Capas en caché: el aparato solo se redibuja cuando cambia su estado. Safari en iOS es lento
      con sombras de canvas, así que cada fotograma se limita a copiar la capa y pintar animaciones. */
   const M = 34;
@@ -94,17 +94,21 @@
   const SHIRTS = ['#2d5d8a', '#8a2d3a', '#2f6b4a', '#4a4a55', '#c9a03a', '#7a4a8a', '#d9d4c8', '#1f2a3a', '#b85c2a', '#3a8a8a'];
   const EYES = ['#5a3a1c', '#3b2a18', '#4a6a8a', '#4a7a4a', '#6b5a3a'];
   let custSeq = 0;
-  function makeCustomer() {
-    const r = Math.random, fem = r() < 0.5, old = r() < 0.25;
+  const OLD_F = ['Carmen', 'Pilar', 'Amparo', 'Rosa', 'Lola', 'Encarna', 'Paquita', 'Mercedes', 'Remedios'];
+  const OLD_M = ['Antonio', 'Manolo', 'Paco', 'Vicent', 'Andrés', 'Eusebio', 'Julián', 'Pepe', 'Ramón'];
+  const OLD_SHIRTS = ['#7a6a55', '#5a6b5a', '#6b5a6e', '#8a7a5a', '#4f5d6e', '#8c5a4a', '#9a8f7a'];
+  function makeCustomer(tr) {
+    tr = tr || {};
+    const r = Math.random, fem = tr.fem != null ? tr.fem : r() < 0.5, old = tr.old != null ? tr.old : r() < 0.22;
     const look = {
-      fem, old, skin: G.pick(SKINS), hairC: old ? G.pick(['#8a8a8a', '#c9c9c9', '#a9a39a']) : G.pick(HAIRC),
-      hair: fem ? G.pick(['long', 'bob', 'bun', 'curly', 'long']) : G.pick(['short', 'short', 'curly', 'bald', 'short']),
-      beard: !fem && r() < 0.4 ? G.pick(['full', 'stubble']) : null, glasses: r() < 0.3,
-      top: G.pick(['tee', 'shirt', 'hoodie']), shirt: G.pick(SHIRTS), eye: G.pick(EYES)
+      fem, old, skin: G.pick(SKINS), hairC: old ? G.pick(['#dcdcd8', '#c6c6c2', '#b2aea6', '#e8e6e0']) : G.pick(HAIRC),
+      hair: old ? (fem ? G.pick(['bun', 'bob', 'curly', 'bob']) : G.pick(['bald', 'bald', 'short', 'short'])) : fem ? G.pick(['long', 'bob', 'bun', 'curly', 'long']) : G.pick(['short', 'short', 'curly', 'bald', 'short']),
+      beard: !fem && r() < (old ? 0.3 : 0.4) ? G.pick(old ? ['full', 'full', 'stubble'] : ['full', 'stubble']) : null, glasses: r() < (old ? 0.65 : 0.28),
+      top: old ? G.pick(['shirt', 'shirt', 'tee']) : G.pick(['tee', 'shirt', 'hoodie']), shirt: G.pick(old ? OLD_SHIRTS : SHIRTS), eye: G.pick(EYES)
     };
     A.dropCache('person:');
     const pers = G.pick(Object.keys(G.talk.pers));
-    return { id: ++custSeq, name: G.pick(fem ? NAMES_F : NAMES_M), look, pers, gen: r() * 0.3 - 0.15 + G.talk.pers[pers].gen };
+    return { id: ++custSeq, name: G.pick(old ? (fem ? OLD_F : OLD_M) : fem ? NAMES_F : NAMES_M), look, pers, gen: r() * 0.3 - 0.15 + G.talk.pers[pers].gen };
   }
   function pickFault() {
     const s = st();
@@ -152,6 +156,35 @@
         { label: 'Devolverle ' + G.eur(p.paid), act: 'refund', alt: true }]);
     }, 900);
   }
+  const custData = () => ({ name: C.cust.name, look: C.cust.look, pers: C.cust.pers, gen: C.cust.gen });
+  function startDebt(p) {
+    A.dropCache('person:');
+    C.cust = Object.assign({}, p.cust, { id: ++custSeq }); C.debt = p; C.ret = null; C.level = ''; C.fault = pickFault(); C.line = G.pick(C.fault.lines);
+    C.phase = 'enter'; C.t0 = now(); C.mood = 'neutral'; C.result = null;
+    bubble('', ''); btns([]); G.sfx('bell'); hud(); G.saveState();
+    setTimeout(() => {
+      if (C.phase !== 'enter') return;
+      C.phase = 'talk';
+      bubble(C.cust.name + ' · te debe ' + G.eur(p.owed), G.pick(TK.debtBack) + ' ' + C.line);
+      btns([{ label: 'Primero págame los ' + G.eur(p.owed), act: 'debtask' }, { label: 'Examinar y presupuestar', act: 'examine', alt: true }]);
+    }, 900);
+  }
+  ACT.debtask = () => {
+    const p = C.debt, s = st(); if (!p) return;
+    if (p.honest) {
+      s.money = G.cents(s.money + p.owed); s.dayEarned = G.cents(s.dayEarned + p.owed); C.debt = null; G.saveState(); hud(); G.sfx('coin');
+      bubble(C.cust.name, G.pick(TK.debtPaysNow)); btns([{ label: 'Examinar y presupuestar', act: 'examine' }]);
+    } else {
+      bubble(C.cust.name + ' · te debe ' + G.eur(p.owed), G.pick(TK.debtDodge));
+      btns([{ label: 'Vale, todo junto al final', act: 'examine' }, { label: 'Sin pagar no hay arreglo', act: 'debtout', alt: true }]);
+    }
+  };
+  ACT.debtout = () => {
+    if (!C.debt) return;
+    C.debt = null; C.mood = 'angry'; bubble(C.cust.name, G.pick(TK.debtLeaves)); btns([]);
+    if (Math.random() < 0.5) addReview(2, G.pick(TK.review.debtout));
+    G.saveState(); hud(); setTimeout(() => endVisit(), 1700);
+  };
   ACT.warranty = () => enterBench(new G.Job(C.fault, { quote: 0 }));
   ACT.refund = () => {
     const s = st(), p = C.ret; if (!p) return;
@@ -161,15 +194,16 @@
   };
   function startCustomer() {
     const s0 = st(), pi = (s0.pending || []).findIndex((p) => s0.served >= p.due);
-    if (pi >= 0) return startReturn(s0.pending.splice(pi, 1)[0]);
-    C.ret = null; C.level = '';
-    C.cust = makeCustomer(); C.fault = pickFault(); C.phase = 'enter'; C.t0 = now(); C.mood = 'neutral'; C.result = null;
+    if (pi >= 0) { const p = s0.pending.splice(pi, 1)[0]; return p.type === 'debt' ? startDebt(p) : startReturn(p); }
+    C.ret = null; C.debt = null; C.level = '';
+    C.fault = pickFault(); C.line = G.pick(C.fault.lines); C.cust = makeCustomer(TK.traits(C.fault, C.line));
+    C.phase = 'enter'; C.t0 = now(); C.mood = 'neutral'; C.result = null;
     bubble('', ''); btns([]); G.sfx('bell'); hud();
     setTimeout(() => {
       if (C.phase !== 'enter') return;
       C.phase = 'talk';
       const tag = Math.random() < 0.6 ? G.pick(TK.pers[C.cust.pers].tag) : '';
-      bubble(C.cust.name, G.pick(TK.hello) + G.pick(C.fault.lines) + (tag ? ' ' + tag : ''));
+      bubble(C.cust.name, G.pick(TK.hello) + C.line + (tag ? ' ' + tag : ''));
       btns([{ label: 'Examinar y presupuestar', act: 'examine' }]);
     }, 900);
   }
@@ -247,7 +281,9 @@
     setTimeout(() => endVisit(), 1500);
   };
   function endVisit() {
-    const s = st(); s.served++; s.dayServed++; G.saveState();
+    const s = st(); s.served++; s.dayServed++;
+    if (C.debt) { C.debt.due = s.served + 3; s.pending = (s.pending || []).concat([C.debt]); C.debt = null; } // sigue debiendo: ya volverá
+    G.saveState();
     leave(nextOrDay);
   }
   ACT.bench = () => enterBench(new G.Job(C.fault, { quote: C.quote }));
@@ -255,33 +291,99 @@
   function afterJob(job, abandoned) {
     const s = st(), r = abandoned ? { works: false, stars: 0, mistakes: [], missingScrews: 0, pay: 0, tip: 0, spent: job.spent, net: -job.spent, rep: -1, abandoned: true } : job.result();
     if (r.works && C.level === 'low') r.rep += 1;
-    const tier0 = G.tierOf(s.rep), ret = C.ret;
-    if (ret) { // reparación en garantía: no se cobra; si falla, se devuelve el dinero
-      C.ret = null; r.warranty = true; r.pay = 0; r.tip = 0; r.net = G.cents(-r.spent);
-      if (r.works) { r.rep = 0; r.review = addReview(3, G.pick(TK.review.back3)); }
-      else { r.refund = ret.paid; r.net = G.cents(r.net - ret.paid); r.rep = -3; r.review = addReview(1, G.pick(TK.review.back1)); }
-    } else if (!s.tutorial || s.done > 0) {
+    const ret = C.ret, first = s.tutorial && s.done === 0;
+    if (ret) { C.ret = null; r.warranty = true; r.pay = 0; r.tip = 0; if (r.works) r.rep = 0; else { r.refund = ret.paid; r.rep = -3; } } // garantía: no se cobra; si falla, se reembolsa
+    scene = 'counter'; $('#benchUI').classList.add('hidden'); $('#counterUI').classList.remove('hidden'); $('#hud').classList.remove('hidden');
+    C.phase = 'deliver'; C.result = r; C.mood = r.works ? (r.stars >= 4 ? 'happy' : 'neutral') : 'angry'; btns([]);
+    C.pay = { job, r, abandoned, first, revAdj: 0 };
+    const doneLine = () => (r.warranty ? G.pick(r.works ? TK.backFixed : TK.backRefund)
+      : G.pick(abandoned ? TK.done.abandoned : !r.works ? TK.done.broken : r.tip ? TK.done.perfect : r.stars >= 3 ? TK.done.good : TK.done.sloppy));
+    const debt = C.debt, pers = C.cust.pers;
+    if (!r.works || r.warranty || first || r.pay <= 0) { // nada que cobrar (o primer encargo guiado)
+      bubble(C.cust.name, doneLine()); G.sfx(r.works ? 'coin' : 'fail'); setTimeout(finishJob, 900); return;
+    }
+    if (debt) { // le fiaste y le has reparado otra cosa: ahora se ve de qué pasta está hecho
+      C.debt = null;
+      if (debt.honest) { r.debtPaid = debt.owed; r.tip = Math.max(r.tip, Math.max(1, Math.round(r.pay * 0.15))); C.pay.revAdj = 1; C.mood = 'happy'; bubble(C.cust.name, G.pick(TK.debtPays)); cashStep(false); }
+      else { r.debtLost = debt.owed; r.unpaid = r.pay - Math.round(r.pay * 0.5); r.pay -= r.unpaid; r.tip = 0; C.mood = 'neutral'; bubble(C.cust.name, TK.say(TK.debtRuns, { p: r.pay })); G.sfx('fail'); setTimeout(finishJob, 2200); }
+      return;
+    }
+    if (r.pay >= 10 && s.done >= 3 && Math.random() < (TK.fiadoP[pers] || 0.1)) {
+      C.phase = 'fiado'; C.mood = 'neutral'; r.tip = 0; bubble(C.cust.name, G.pick(TK.fiadoAsk));
+      btns([{ label: 'Vale, te lo apunto', act: 'fiado', arg: 'yes' }, { label: 'Sin pago no sale de aquí', act: 'fiado', arg: 'no', alt: true }]);
+      return;
+    }
+    const short = s.done >= 2 && Math.random() < (TK.shortP[pers] || 0.1);
+    if (short) r.tip = 0; // quien paga de menos no deja propina
+    bubble(C.cust.name, doneLine()); cashStep(short);
+  }
+  // billetes y monedas que suman n (a veces con cambio pequeño, para que haya que contar)
+  function cashHTML(n) {
+    const out = []; let rest = Math.round(n);
+    [50, 20, 10, 5, 2, 1].forEach((d) => { while (rest >= d) { rest -= d; out.push(d); } });
+    for (let i = 0; i < out.length; i++) { // cambia algún billete por otros más pequeños
+      if (out.length < 7 && Math.random() < 0.35) { const d = out[i], sp = d === 50 ? [20, 20, 10] : d === 20 ? [10, 5, 5] : d === 10 ? [5, 5] : d === 5 ? [2, 2, 1] : null; if (sp) { out.splice(i, 1); sp.forEach((x) => out.push(x)); } }
+    }
+    out.sort(() => Math.random() - 0.5);
+    return out.map((d) => (d >= 5 ? '<span class="note n' + d + '">' + d + ' €</span>' : '<span class="coin">' + d + ' €</span>')).join('');
+  }
+  function cashStep(short) {
+    const P = C.pay, r = P.r;
+    if (short) { r.tip = 0; P.short = Math.max(1, Math.round(r.pay * (0.08 + Math.random() * 0.17))); }
+    const given = r.pay + r.tip + (r.debtPaid || 0) - (P.short || 0);
+    C.phase = 'cash';
+    setTimeout(() => {
+      if (C.phase !== 'cash') return;
+      G.sfx('coin');
+      sheet('<h2>Cobro</h2><p>A cobrar: <b>' + G.eur(r.pay) + '</b>' + (r.debtPaid ? ' + <b>' + G.eur(r.debtPaid) + '</b> que te debía' : '') + '.</p>' +
+        '<p class="muted">Esto es lo que deja en el mostrador. Cuéntalo antes de cobrar:</p><div class="cash">' + cashHTML(given) + '</div>' +
+        '<button class="big" data-act="cash" data-arg="ok">Está bien: cobrar</button><button class="big alt" data-act="cash" data-arg="claim">Aquí falta dinero</button>');
+    }, 1200);
+  }
+  ACT.cash = (a) => {
+    const P = C.pay; if (!P || C.phase !== 'cash') return;
+    const r = P.r; let wait = 350;
+    sheetBack = null; closeSheet(); C.phase = 'deliver';
+    if (P.short && a === 'ok') { r.shorted = P.short; r.pay -= P.short; }                     // te la ha colado
+    else if (P.short) { r.caught = P.short; bubble(C.cust.name, G.pick(TK.shortCaught)); wait = 1700; }
+    else if (a === 'claim') { r.falseClaim = true; P.revAdj -= 1; C.mood = 'angry'; bubble(C.cust.name, G.pick(TK.shortFalse)); G.sfx('err'); wait = 1900; }
+    setTimeout(finishJob, wait);
+  };
+  ACT.fiado = (a) => {
+    const P = C.pay, s = st(); if (!P || C.phase !== 'fiado') return;
+    const r = P.r; btns([]); C.phase = 'deliver';
+    if (a === 'yes') {
+      r.fiado = r.pay; r.pay = 0; P.revAdj += 1; C.mood = 'happy';
+      s.pending = (s.pending || []).concat([{ type: 'debt', cust: custData(), owed: r.fiado, honest: Math.random() < (TK.honestP[C.cust.pers] || 0.65), due: s.served + 2 + Math.floor(Math.random() * 3) }]);
+      bubble(C.cust.name, G.pick(TK.fiadoThanks)); setTimeout(finishJob, 1700);
+    } else { P.revAdj -= 1; C.mood = 'angry'; bubble(C.cust.name, G.pick(TK.fiadoNo)); cashStep(false); }
+  };
+  function finishJob() {
+    const P = C.pay; if (!P) return; C.pay = null;
+    const s = st(), r = P.r, job = P.job, abandoned = P.abandoned, tier0 = G.tierOf(s.rep);
+    r.net = G.cents(r.pay + r.tip - r.spent - (r.refund || 0));
+    if (r.warranty) r.review = addReview(r.works ? 3 : 1, G.pick(r.works ? TK.review.back3 : TK.review.back1));
+    else if (!P.first) {
       let rs = abandoned ? 2 : !r.works ? 1 : r.stars >= 5 ? 5 : Math.max(2, r.stars), txt = null;
       if (r.works && C.level === 'low') { rs = Math.min(5, rs + 1); if (rs === 5 && Math.random() < 0.5) txt = G.pick(TK.review.cheap); }
       if (r.works && C.level === 'high') { rs = Math.max(1, rs - 1); if (rs >= 3 && Math.random() < 0.5) txt = G.pick(TK.review.pricey); }
-      if (rs <= 2 || Math.random() < 0.75) r.review = addReview(rs, txt || (abandoned ? TK.review[2][2] : G.pick(TK.review[rs])));
+      rs = G.clamp(rs + P.revAdj, 1, 5);
+      if (r.fiado && rs >= 4) txt = G.pick(TK.review.fiado);
+      if (r.falseClaim) txt = G.pick(TK.review.accused);
+      if (rs <= 2 || r.falseClaim || r.fiado || Math.random() < 0.75) r.review = addReview(rs, txt || (abandoned ? TK.review[2][2] : G.pick(TK.review[rs])));
       const k = r.risk;
       if (r.works && k && k.cause && Math.random() < k.p) {
-        s.pending = (s.pending || []).concat([{ cust: { name: C.cust.name, look: C.cust.look, pers: C.cust.pers, gen: C.cust.gen }, dev: job.fault.dev, fault: job.fault.id, cause: k.cause, due: s.served + 2 + Math.floor(Math.random() * 3), paid: G.cents(r.pay + r.tip) }]);
+        s.pending = (s.pending || []).concat([{ cust: custData(), dev: job.fault.dev, fault: job.fault.id, cause: k.cause, due: s.served + 2 + Math.floor(Math.random() * 3), paid: G.cents(r.pay + r.tip) }]);
       }
     }
-    s.money = G.cents(Math.max(0, s.money + r.net)); s.rep = Math.max(0, s.rep + r.rep); s.dayEarned = G.cents(s.dayEarned + r.net); s.lastFault = job.fault.id;
+    const cashIn = G.cents(r.net + (r.debtPaid || 0));
+    s.money = G.cents(Math.max(0, s.money + cashIn)); s.rep = Math.max(0, s.rep + r.rep); s.dayEarned = G.cents(s.dayEarned + cashIn); s.lastFault = job.fault.id;
     if (r.works) { s.done++; if (r.stars === 5) s.perfect++; }
     if (G.tierOf(s.rep) > tier0) r.tierUp = G.tierOf(s.rep);
     const firstWin = r.works && job.fault.tier >= 5 && !s.won; if (firstWin) s.won = true;
     if (!abandoned) s.tutorial = false;
-    G.saveState();
-    scene = 'counter'; $('#benchUI').classList.add('hidden'); $('#counterUI').classList.remove('hidden'); $('#hud').classList.remove('hidden');
-    C.phase = 'deliver'; C.result = r; C.mood = r.works ? (r.stars >= 4 ? 'happy' : 'neutral') : 'angry';
-    bubble(C.cust.name, r.warranty ? G.pick(r.works ? TK.backFixed : TK.backRefund)
-      : G.pick(abandoned ? TK.done.abandoned : !r.works ? TK.done.broken : r.tip ? TK.done.perfect : r.stars >= 3 ? TK.done.good : TK.done.sloppy));
-    btns([]); hud(); G.sfx(r.works ? 'coin' : 'fail');
-    setTimeout(() => resultSheet(r, firstWin), 900);
+    G.saveState(); hud();
+    resultSheet(r, firstWin);
   }
   function resultSheet(r, firstWin) {
     const stars = '★'.repeat(r.stars) + '<i>' + '★'.repeat(5 - r.stars) + '</i>';
@@ -291,6 +393,12 @@
         (r.missingScrews ? '<p class="neg">• Te han sobrado ' + r.missingScrews + ' tornillo' + (r.missingScrews > 1 ? 's' : '') + '</p>' : '');
     } else if (r.works) h += '<p class="pos" style="text-align:center">Trabajo impecable.</p>';
     h += '<h3>Caja</h3><div class="sum"><span>' + (r.warranty ? 'En garantía: no se cobra' : 'Presupuesto cobrado') + '</span><span>' + G.eur(r.pay) + '</span></div>' +
+      (r.fiado ? '<div class="sum"><span>Fiado: te lo debe</span><span class="muted">' + G.eur(r.fiado) + '</span></div>' : '') +
+      (r.debtPaid ? '<div class="sum"><span>Te paga lo que debía</span><span class="pos">+' + G.eur(r.debtPaid) + '</span></div>' : '') +
+      (r.shorted ? '<div class="sum"><span>Te pagó de menos y no lo viste</span><span class="neg">−' + G.eur(r.shorted) + '</span></div>' : '') +
+      (r.caught ? '<div class="sum"><span>Faltaba dinero: bien visto</span><span class="pos">+' + G.eur(r.caught) + '</span></div>' : '') +
+      (r.debtLost ? '<div class="sum"><span>Fiado que ya no cobrarás</span><span class="neg">−' + G.eur(G.cents(r.debtLost + (r.unpaid || 0))) + '</span></div>' : '') +
+      (r.falseClaim ? '<p class="neg">El dinero estaba justo: se ha ofendido.</p>' : '') +
       (r.refund ? '<div class="sum"><span>Dinero devuelto al cliente</span><span class="neg">−' + G.eur(r.refund) + '</span></div>' : '') +
       (r.tip ? '<div class="sum"><span>Propina</span><span class="pos">+' + G.eur(r.tip) + '</span></div>' : r.works && r.stars === 5 && r.hinted ? '<div class="sum"><span>Propina</span><span class="muted">no: usaste la pista</span></div>' : '') +
       '<div class="sum"><span>Recambios</span><span class="' + (r.spent ? 'neg">−' : 'muted">') + G.eur(r.spent) + '</span></div>' +
@@ -380,6 +488,7 @@
     '<li><b>Taller:</b> elige una herramienta abajo y toca la pieza. Los tornillos y las soldaduras se hacen manteniendo pulsado.</li>' +
     '<li><b>Diagnóstico:</b> mira, mide con el multímetro y usa la lupa. Pide solo el recambio que haga falta: lo pagas tú.</li>' +
     '<li><b>Entrega:</b> prueba, cierra con todos sus tornillos y entrega. Sin errores ni pistas, hay propina.</li>' +
+    '<li><b>Cobro:</b> cuenta los billetes antes de cobrar; hay quien paga de menos y quien pide que le fíes.</li>' +
     '<li><b>Negocio:</b> la fama atrae aparatos más caros y las reseñas ★, más clientes al día. Si entregas una chapuza, volverá en garantía.</li></ul>';
   ACT.howto = () => { sheet('<h2>Cómo se juega</h2>' + HOWTO + '<button class="big" data-act="close">Entendido</button>'); $('#sheet').dataset.dismiss = '1'; };
   function introSheet() {
@@ -648,6 +757,13 @@
 
   /* ================= bucle ================= */
   function resize() {
+    // app instalada en iOS: la ventana se queda corta por la barra de estado y deja una franja abajo
+    const rootSt = document.documentElement.style;
+    if (window.navigator.standalone === true && window.screen) {
+      const long = Math.max(window.screen.width, window.screen.height), short = Math.min(window.screen.width, window.screen.height);
+      const full = window.innerHeight >= window.innerWidth ? long : short;
+      if (full > window.innerHeight + 1) rootSt.setProperty('--apph', full + 'px'); else rootSt.removeProperty('--apph');
+    }
     const r = app.getBoundingClientRect();
     W = Math.max(200, r.width); H = Math.max(300, r.height); dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);

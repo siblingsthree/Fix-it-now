@@ -53,31 +53,31 @@
     c.save(); c.translate(x, y - h); c.scale(1, K); top(c); c.restore();
   }
   def({
-    id: 'bulb', name: 'Bombilla LED', w: 600, h: 780,
-    base(c) {
-      // sombra sobre el tapete
-      c.fillStyle = A.rg(c, 300, 742, 10, 170, [[0, 'rgba(0,0,0,.5)'], [1, 'rgba(0,0,0,0)']]); c.beginPath(); c.ellipse(300, 742, 170, 34, 0, 0, TAU); c.fill();
+    id: 'bulb', name: 'Bombilla LED', w: 600, h: 720,
+    base(c, env) {
+      // sombra sobre el tapete (solo de pie, en el banco)
+      if (!env || !env.closed) { c.fillStyle = A.rg(c, 300, 690, 10, 190, [[0, 'rgba(0,0,0,.5)'], [1, 'rgba(0,0,0,0)']]); c.beginPath(); c.ellipse(300, 690, 190, 34, 0, 0, TAU); c.fill(); }
       // casquillo E27
-      c.fillStyle = A.lg(c, 228, 0, 372, 0, [[0, '#63676e'], [0.22, '#d3d6db'], [0.42, '#f6f7f9'], [0.7, '#b3b7be'], [1, '#575b62']]);
-      c.beginPath(); c.moveTo(226, 580); c.lineTo(232, 704); c.ellipse(300, 704, 68, 30, 0, Math.PI, 0, true); c.lineTo(374, 580); c.closePath(); c.fill();
+      c.fillStyle = A.lg(c, 208, 0, 392, 0, [[0, '#63676e'], [0.22, '#d3d6db'], [0.42, '#f6f7f9'], [0.7, '#b3b7be'], [1, '#575b62']]);
+      c.beginPath(); c.moveTo(206, 530); c.lineTo(214, 644); c.ellipse(300, 644, 86, 32, 0, Math.PI, 0, true); c.lineTo(394, 530); c.closePath(); c.fill();
       for (let i = 0; i < 5; i++) {
-        const y = 606 + i * 21;
-        c.strokeStyle = 'rgba(0,0,0,.3)'; c.lineWidth = 6; c.beginPath(); c.ellipse(300, y, 71, 30, 0, 0.08, Math.PI - 0.08); c.stroke();
-        c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 2; c.beginPath(); c.ellipse(300, y + 6, 70, 30, 0, 0.3, Math.PI - 0.9); c.stroke();
+        const y = 562 + i * 19;
+        c.strokeStyle = 'rgba(0,0,0,.3)'; c.lineWidth = 6; c.beginPath(); c.ellipse(300, y, 89, 32, 0, 0.08, Math.PI - 0.08); c.stroke();
+        c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 2; c.beginPath(); c.ellipse(300, y + 6, 88, 32, 0, 0.3, Math.PI - 0.9); c.stroke();
       }
-      c.fillStyle = '#26282c'; c.beginPath(); c.ellipse(300, 728, 42, 15, 0, 0, TAU); c.fill();
-      c.fillStyle = A.lg(c, 280, 0, 320, 0, [[0, '#8a6a22'], [0.5, '#f0d27a'], [1, '#7a5a16']]); c.beginPath(); c.ellipse(300, 736, 20, 8, 0, 0, TAU); c.fill();
-      // cuerpo cónico de plástico
-      const body = () => { c.beginPath(); c.moveTo(74, RIM); c.bezierCurveTo(76, 410, 204, 470, 222, 590); c.ellipse(300, 590, 78, 30, 0, Math.PI, 0, true); c.bezierCurveTo(396, 470, 524, 410, 526, RIM); c.ellipse(300, RIM, 226, 113, 0, 0, Math.PI, true); c.closePath(); };
+      c.fillStyle = '#26282c'; c.beginPath(); c.ellipse(300, 670, 54, 18, 0, 0, TAU); c.fill();
+      c.fillStyle = A.lg(c, 276, 0, 324, 0, [[0, '#8a6a22'], [0.5, '#f0d27a'], [1, '#7a5a16']]); c.beginPath(); c.ellipse(300, 680, 25, 9, 0, 0, TAU); c.fill();
+      // cuerpo de plástico: copa corta y convexa
+      const body = () => { c.beginPath(); c.moveTo(74, RIM); c.bezierCurveTo(78, 378, 152, 452, 202, 536); c.ellipse(300, 536, 98, 36, 0, Math.PI, 0, true); c.bezierCurveTo(448, 452, 522, 378, 526, RIM); c.ellipse(300, RIM, 226, 113, 0, 0, Math.PI, true); c.closePath(); };
       c.save(); A.shadow(c, 22, 8); body();
       c.fillStyle = A.lg(c, 74, 0, 526, 0, [[0, '#b9b9b3'], [0.22, '#f1f1ed'], [0.45, '#ffffff'], [0.75, '#deded8'], [1, '#a9a9a3']]); c.fill(); c.restore();
       c.save(); body(); c.clip();
-      c.fillStyle = A.lg(c, 0, 330, 0, 620, [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,.2)']]); c.fillRect(60, 330, 480, 300);
+      c.fillStyle = A.lg(c, 0, 330, 0, 580, [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,.2)']]); c.fillRect(60, 330, 480, 260);
       c.strokeStyle = 'rgba(0,0,0,.07)'; c.lineWidth = 3;
-      for (let i = -7; i <= 7; i++) { const t = i / 8; c.beginPath(); c.moveTo(300 + t * 222, RIM + 113 * Math.sqrt(1 - t * t) + 10); c.quadraticCurveTo(300 + t * 150, 470, 300 + t * 76, 590 + 28 * Math.sqrt(1 - t * t)); c.stroke(); }
+      for (let i = -7; i <= 7; i++) { const t = i / 8, q = Math.sqrt(1 - t * t); c.beginPath(); c.moveTo(300 + t * 222, RIM + 113 * q + 10); c.quadraticCurveTo(300 + t * 172, 446, 300 + t * 96, 536 + 34 * q); c.stroke(); }
       c.restore();
-      A.text(c, 'LED 12W · E27 · 4000K', 300, 452, 13, 'rgba(90,90,86,.75)', 'center', '600');
-      A.text(c, '220‑240V~ 50Hz  1055 lm', 300, 472, 9, 'rgba(110,110,105,.7)', 'center', '500');
+      A.text(c, 'LED 12W · E27 · 4000K', 300, 436, 13, 'rgba(90,90,86,.75)', 'center', '600');
+      A.text(c, '220‑240V~ 50Hz  1055 lm', 300, 455, 9, 'rgba(110,110,105,.7)', 'center', '500');
       // labio y boca
       c.fillStyle = A.lg(c, 0, RIM - 113, 0, RIM + 113, [[0, '#d9d9d3'], [1, '#fbfbf8']]); c.beginPath(); c.ellipse(300, RIM, 226, 113, 0, 0, TAU); c.fill();
       c.strokeStyle = 'rgba(0,0,0,.2)'; c.lineWidth = 1.5; c.stroke();
@@ -144,15 +144,16 @@
       S('sA', 130, DISC_Y, 13, 'ph', 'disc', ['diffuser'], 25), S('sB', 470, DISC_Y, 13, 'ph', 'disc', ['diffuser'], 25),
       plug({ id: 'plug', name: 'Conector del disco', x: 270, y: 300, w: 60, h: 24, of: 'disc', host: 'disc', cable: 'driver', needs: ['driver'], under: ['diffuser'], from: [300, 284], rest: [300, 280], bend: [0, 2], z: 26 }),
       {
-        id: 'diffuser', name: 'Difusor', kind: 'cover', shape: { cx: 300, cy: 214, rx: 228, ry: 172 }, z: 50, tool: ['hand'],
+        id: 'diffuser', name: 'Difusor', kind: 'cover', shape: { cx: 300, cy: 204, rx: 246, ry: 182 }, z: 50, tool: ['hand'],
         draw(c) {
-          const dome = () => { c.beginPath(); c.moveTo(74, RIM); c.arc(300, RIM, 226, Math.PI, 0); c.ellipse(300, RIM, 226, 113, 0, 0, Math.PI); c.closePath(); };
+          // globo algo más ancho que la boca, como en una bombilla estándar
+          const dome = () => { c.beginPath(); c.moveTo(74, RIM); c.bezierCurveTo(34, 176, 112, 22, 300, 22); c.bezierCurveTo(488, 22, 566, 176, 526, RIM); c.ellipse(300, RIM, 226, 113, 0, 0, Math.PI); c.closePath(); };
           c.save(); A.shadow(c, 18, 8); dome();
           c.fillStyle = A.rg(c, 300, 230, 20, 300, [[0, '#ffffff'], [0.55, '#f3f3ee'], [1, '#c9c9c3']], 230, 150); c.fill(); c.restore();
           c.save(); dome(); c.clip();
           c.fillStyle = A.lg(c, 0, 300, 0, 390, [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,.12)']]); c.fillRect(60, 300, 480, 100);
           c.restore();
-          c.fillStyle = 'rgba(255,255,255,.8)'; c.beginPath(); c.ellipse(212, 150, 58, 30, -0.7, 0, TAU); c.fill();
+          c.fillStyle = 'rgba(255,255,255,.8)'; c.beginPath(); c.ellipse(204, 136, 58, 30, -0.7, 0, TAU); c.fill();
           dome(); c.strokeStyle = 'rgba(0,0,0,.16)'; c.lineWidth = 2; c.stroke();
         }
       }

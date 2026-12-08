@@ -516,6 +516,7 @@
     // cuello
     c.fillStyle = A.lg(c, 0, -200, 0, -110, [[0, sd], [0.5, skin], [1, A.shade(skin, -0.1)]]);
     c.beginPath(); c.moveTo(-40, -200); c.lineTo(-46, -138); c.quadraticCurveTo(0, -100, 46, -138); c.lineTo(40, -200); c.closePath(); c.fill();
+    if (L.old) { c.strokeStyle = 'rgba(70,35,20,.3)'; c.lineWidth = 2; c.beginPath(); c.moveTo(-30, -172); c.quadraticCurveTo(0, -162, 30, -172); c.moveTo(-34, -152); c.quadraticCurveTo(0, -140, 34, -152); c.moveTo(-12, -196); c.lineTo(-16, -140); c.moveTo(12, -196); c.lineTo(16, -140); c.stroke(); }
     // cuello de la prenda
     if (L.top === 'shirt') {
       c.fillStyle = A.shade(shirt, 0.2);
@@ -551,9 +552,24 @@
     c.fillStyle = A.rg(c, -44, -232, 2, 26, [[0, 'rgba(210,90,80,.2)'], [1, 'rgba(210,90,80,0)']]); A.circle(c, -44, -232, 26); c.fill();
     c.fillStyle = A.rg(c, 44, -232, 2, 26, [[0, 'rgba(210,90,80,.2)'], [1, 'rgba(210,90,80,0)']]); A.circle(c, 44, -232, 26); c.fill();
     if (L.old) {
-      c.strokeStyle = 'rgba(70,35,20,.28)'; c.lineWidth = 1.6;
-      c.beginPath(); c.moveTo(-20, -246); c.quadraticCurveTo(-34, -226, -30, -204); c.moveTo(20, -246); c.quadraticCurveTo(34, -226, 30, -204);
-      c.moveTo(-36, -330); c.quadraticCurveTo(0, -336, 36, -330); c.moveTo(-30, -318); c.quadraticCurveTo(0, -323, 30, -318); c.stroke();
+      // mejillas caídas, papada y ojeras
+      c.fillStyle = 'rgba(60,30,20,.14)';
+      [-1, 1].forEach((k) => { c.beginPath(); c.ellipse(k * 60, -196, 22, 34, k * 0.25, 0, TAU); c.fill(); c.beginPath(); c.ellipse(k * 32, -258, 20, 9, 0, 0, TAU); c.fill(); });
+      c.fillStyle = 'rgba(60,30,20,.12)'; c.beginPath(); c.ellipse(0, -158, 46, 12, 0, 0, TAU); c.fill();
+      c.strokeStyle = 'rgba(70,35,20,.42)'; c.lineWidth = 2.2; c.beginPath();
+      c.moveTo(-17, -250); c.quadraticCurveTo(-40, -228, -35, -194); c.moveTo(17, -250); c.quadraticCurveTo(40, -228, 35, -194);   // surcos nasolabiales
+      c.moveTo(-29, -197); c.quadraticCurveTo(-34, -184, -29, -170); c.moveTo(29, -197); c.quadraticCurveTo(34, -184, 29, -170);     // comisuras
+      c.moveTo(-46, -336); c.quadraticCurveTo(0, -345, 46, -336); c.moveTo(-42, -323); c.quadraticCurveTo(0, -331, 42, -323); c.moveTo(-34, -311); c.quadraticCurveTo(0, -317, 34, -311); // frente
+      c.moveTo(-5, -302); c.lineTo(-4, -289); c.moveTo(5, -302); c.lineTo(4, -289);                                                   // entrecejo
+      c.stroke();
+      c.lineWidth = 1.5; c.strokeStyle = 'rgba(70,35,20,.36)'; c.beginPath();
+      [-1, 1].forEach((k) => {
+        c.moveTo(k * 51, -281); c.lineTo(k * 65, -288); c.moveTo(k * 52, -275); c.lineTo(k * 67, -275); c.moveTo(k * 51, -269); c.lineTo(k * 64, -262); // patas de gallo
+        c.moveTo(k * 17, -263); c.quadraticCurveTo(k * 32, -251, k * 48, -263); c.moveTo(k * 20, -256); c.quadraticCurveTo(k * 33, -246, k * 45, -256);  // bolsas
+        c.moveTo(k * 46, -214); c.quadraticCurveTo(k * 54, -204, k * 50, -190);
+      });
+      c.stroke();
+      c.fillStyle = 'rgba(110,60,30,.24)'; [[-58, -304, 5], [54, -322, 4], [66, -238, 4.5], [-46, -338, 3], [-66, -226, 3.5]].forEach((m) => { A.circle(c, m[0], m[1], m[2]); c.fill(); });
     }
     c.restore();
     // ojos
@@ -565,13 +581,15 @@
       c.fillStyle = A.rg(c, ex, ey, 1, 8, [[0, A.shade(L.eye, 0.25)], [1, A.shade(L.eye, -0.35)]]); A.circle(c, ex, ey, 7.8); c.fill();
       c.fillStyle = '#0c0a0a'; A.circle(c, ex, ey, 3.3); c.fill();
       c.fillStyle = 'rgba(255,255,255,.9)'; A.circle(c, ex - 2.6, ey - 2.8, 1.7); c.fill();
-      c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(ex - 16, ey - 9, 32, 4); c.restore();
+      c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(ex - 16, ey - 9, 32, 4);
+      if (L.old) { c.fillStyle = A.shade(skin, -0.12); c.beginPath(); c.ellipse(ex - s * 3, ey - 9, 19, 6.5, s * 0.12, 0, TAU); c.fill(); } // párpado caído
+      c.restore();
       c.strokeStyle = 'rgba(40,22,16,.85)'; c.lineWidth = 2.4;
       c.beginPath(); c.moveTo(ex - 16, ey + 1); c.quadraticCurveTo(ex, ey - 12, ex + 16, ey + 1); c.stroke();
       c.strokeStyle = 'rgba(90,50,35,.35)'; c.lineWidth = 1.2;
       c.beginPath(); c.moveTo(ex - 14, ey + 4); c.quadraticCurveTo(ex, ey + 10, ex + 14, ey + 4); c.stroke();
       // ceja
-      c.strokeStyle = hd; c.lineWidth = L.fem ? 4 : 6;
+      c.strokeStyle = L.old ? A.shade(hair, -0.12) : hd; c.lineWidth = L.fem ? 4 : L.old ? 7.5 : 6;
       c.beginPath(); c.moveTo(ex - s * 17, ey - 19 + browIn); c.quadraticCurveTo(ex + s * 2, ey - 27, ex + s * 19, ey - 20 - browIn * 0.3); c.stroke();
     });
     // nariz

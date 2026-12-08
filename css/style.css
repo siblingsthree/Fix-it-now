@@ -1,11 +1,11 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; width: 100%; background: #0c0d0f; overflow: hidden; overscroll-behavior: none; position: fixed; top: 0; left: 0; }
+html, body { margin: 0; height: 100%; height: var(--apph, 100%); width: 100%; background: #0c0d0f; overflow: hidden; overscroll-behavior: none; position: fixed; top: 0; left: 0; }
 body {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   color: #f2efe9; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
 #app {
-  position: relative; width: 100%; max-width: 540px; height: 100vh; height: 100dvh; margin: 0 auto; overflow: hidden;
+  position: relative; width: 100%; max-width: 540px; height: 100vh; height: 100dvh; height: var(--apph, 100dvh); margin: 0 auto; overflow: hidden;
   background: #14161a; touch-action: manipulation;
   --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
 }
@@ -187,3 +187,9 @@ button.pill { font-family: inherit; cursor: pointer; -webkit-appearance: none; a
 .rating span { color: #aab2c0; }
 .row.rv { align-items: flex-start; }
 .cbtn:disabled { opacity: .55; }
+
+/* cobro */
+.cash { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 14px 8px; margin: 6px 0 12px; background: #23302a; border-radius: 14px; border: 1px solid #ffffff14; }
+.note { min-width: 84px; padding: 13px 10px; border-radius: 6px; font-weight: 800; font-size: 18px; text-align: center; color: #1c2420; border: 2px solid #0003; box-shadow: 0 2px 5px #0007; font-variant-numeric: tabular-nums; }
+.note.n5 { background: #b9c7b4; } .note.n10 { background: #e3a59a; } .note.n20 { background: #9fbde0; } .note.n50 { background: #e8b46c; }
+.coin { width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px; color: #3a2c08; background: radial-gradient(circle at 35% 30%, #f6e3a1, #c49a2e); border: 2px solid #8a6a1c; box-shadow: 0 2px 4px #0007; }

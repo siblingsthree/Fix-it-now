@@ -91,7 +91,12 @@ const server = http.createServer((req, res) => {
       const after = await page.evaluate(() => JSON.stringify(window.G.ui.B.job.solve()));
       if (after === JSON.stringify(st)) { console.log('FALLO UI: sin avance en', label, text); fail++; await shot(label + '-atasco'); return; }
     }
-    await page.waitForTimeout(1200);
+    // paso de cobro: contar el dinero (o negar el fiado) hasta llegar a la hoja de resultado
+    const vis = (sel) => page.locator(sel).first().isVisible().catch(() => false);
+    for (let i = 0; i < 60 && !(await vis('[data-act="nextcust"]')); i++) {
+      for (const sel of ['[data-act="cash"][data-arg="ok"]', '[data-act="fiado"][data-arg="no"]']) if (await vis(sel)) await page.click(sel, { timeout: 2000 }).catch(() => {});
+      await page.waitForTimeout(200);
+    }
     const res = await page.evaluate(() => window.G.ui.C.result);
     if (!res || !res.works || res.stars !== 5) { fail++; console.log('FALLO UI resultado', label, JSON.stringify(res)); }
     else console.log('UI ok: ' + label + ' en ' + n + ' pasos, beneficio ' + res.net + ' €');

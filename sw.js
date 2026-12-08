@@ -1,5 +1,5 @@
 /* Fix It Now — caché sin conexión (PWA) */
-const CACHE = 'fixitnow-v3';
+const CACHE = 'fixitnow-v4';
 const ASSETS = ['./', 'index.html', 'css/style.css', 'js/core.js', 'js/art.js', 'js/devices.js', 'js/devices2.js', 'js/talk.js', 'js/engine.js', 'js/main.js',
   'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
