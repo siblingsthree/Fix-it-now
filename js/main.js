@@ -450,7 +450,7 @@
     if (h.h.mode === 'gauge') applyResult(h.h.commit(frac));
   }
   function endPointer(e) { if (e.pointerId !== B.pid) return; B.pid = null; B.lens = null; releaseHold(); }
-  cv.addEventListener('pointerup', endPointer); cv.addEventListener('pointercancel', endPointer);
+  cv.addEventListener('pointerup', endPointer); cv.addEventListener('pointercancel', endPointer); cv.addEventListener('lostpointercapture', endPointer);
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('touchmove', (e) => { if (e.target === cv) e.preventDefault(); }, { passive: false });
   document.addEventListener('gesturestart', (e) => e.preventDefault());

@@ -2,7 +2,7 @@
 html, body { margin: 0; height: 100%; background: #0c0d0f; overflow: hidden; overscroll-behavior: none; }
 body {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  color: #f2efe9; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none;
+  color: #f2efe9; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
 #app {
   position: relative; width: 100%; max-width: 540px; height: 100vh; height: 100dvh; margin: 0 auto; overflow: hidden;
