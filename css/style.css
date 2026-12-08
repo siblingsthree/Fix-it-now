@@ -115,6 +115,9 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
   flex: 0 0 auto; width: 66px; height: 74px; border-radius: 14px; background: #23262c; border: 2px solid #ffffff1c; padding: 4px 2px 3px;
   display: flex; flex-direction: column; align-items: center; justify-content: space-between;
 }
+.tool { position: relative; }
+.tool i.left { position: absolute; top: 2px; right: 3px; min-width: 18px; height: 17px; padding: 0 4px; border-radius: 9px; background: #14161be6; border: 1px solid #ffffff33; color: #d9d5cc; font-style: normal; font-size: 10px; font-weight: 800; line-height: 15px; pointer-events: none; }
+.tool i.left.low { background: #e0483c; border-color: transparent; color: #fff; }
 .tool img { width: 42px; height: 42px; pointer-events: none; }
 .tool span { font-size: 10px; font-weight: 700; line-height: 1.05; text-align: center; opacity: .9; }
 .tool.sel { background: #5a3a12; border-color: #f0a23b; box-shadow: 0 0 0 2px #f0a23b55, 0 4px 12px #0008; }
@@ -225,7 +228,8 @@ button.pill { font-family: inherit; cursor: pointer; -webkit-appearance: none; a
 .tab.on { background: #c7791f; border-color: #ffd28a66; color: #fff; }
 .tab i { position: absolute; top: -6px; right: -3px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #e0483c; color: #fff; font-style: normal; font-size: 11px; line-height: 18px; }
 .row.lock { opacity: .5; }
-.row .txt b .pos { display: inline; color: #9be28f; font-size: 13px; }
+.row .txt b .pos, .row .txt b .neg { display: inline; font-size: 13px; }
+.row .txt b .pos { color: #9be28f; } .row .txt b .neg { color: #ff9c8f; }
 .row .txt .bar { height: 7px; border-radius: 4px; background: #2a2d34; margin: 6px 0 3px; overflow: hidden; }
 .row .txt .bar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #f0a23b, #9be28f); }
 .sbtn.own[data-act] { background: #4a2a2a; color: #ffb4a8; }

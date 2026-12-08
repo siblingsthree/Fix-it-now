@@ -60,8 +60,14 @@ ni paso de compilación. Todo el arte (placas, pistas, conectores, clientes, tie
 - **Productos** (Tienda › Productos): compras al por mayor y vendes en el mostrador aire comprimido, pilas, cables,
   cargadores, ratones, teclados, fundas, auriculares, baterías externas, mandos, SSD y, con vitrina, consolas,
   móviles y portátiles nuevos. Entran **compradores** que no gastan turno de reparación y, tras un buen arreglo,
-  puedes ofrecer al cliente algo que le pegue a su aparato. El aire comprimido también se gasta en el taller:
+  puedes ofrecer al cliente algo que le pegue a su aparato. Si te piden algo que no tienes, puedes ir a por
+  ello a la Tienda con el comprador esperando. El aire comprimido también se gasta en el taller:
   limpia el polvo en un instante.
+- **Fungibles** (Tienda › Taller): lo que usas tú se gasta. Alcohol isopropílico (brocha, 8 limpiezas), estaño
+  (soldador, 20 soldaduras), pasta de soldar (aire caliente, 10) y líquido de ultrasonidos (cubeta, 5 baños). Cada
+  herramienta se estrena con un envase lleno y la barra del taller muestra lo que queda. Sin fungible la acción
+  no empieza; se puede pedir desde Recambios a mitad de un encargo, pero como pedido urgente: un 50 % más caro y
+  descontado de ese encargo.
 - **Local** (Tienda › Local): del puesto de barrio al centro técnico. Cada mudanza cuesta un traspaso y multiplica
   el alquiler (×2, ×3,2, ×5), pero trae más clientes y compradores al día y más estantería.
 - **Servicios** con cuota que se suma al alquiler: recogida a domicilio (+1 cliente al día), servicio exprés (más

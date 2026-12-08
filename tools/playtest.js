@@ -140,7 +140,7 @@ const server = http.createServer((req, res) => {
   const ids = await page.evaluate(() => { const s = window.G.state; s.tools = window.G.tools.map((t) => t.id); s.tutorial = false; s.perks = ['mat']; s.ups = ['edriver']; return window.G.faults.map((f) => f.id); });
   for (const id of ids.filter(mine)) {
     await page.evaluate((fid) => {
-      const G = window.G; document.querySelector('#modal').classList.add('hidden');
+      const G = window.G; document.querySelector('#modal').classList.add('hidden'); G.state.cons = {};
       G.ui.C.cust = G.ui.C.cust || { name: 'Test', look: {}, gen: 0 }; G.ui.C.fault = G.faultById(fid); G.ui.C.level = 'fair';
       G.ui.enterBench(new G.Job(G.faultById(fid)));
     }, id);
@@ -150,7 +150,7 @@ const server = http.createServer((req, res) => {
     await page.evaluate(() => { const G = window.G, job = G.ui.B.job; let n = 0; while (n++ < 60 && !job.visible(job.target)) G.runStep(job, job.solve()); });
     await page.waitForTimeout(350);
     await shot('dev-' + id + '-b');
-    await page.evaluate((fid) => { const G = window.G; G.ui.enterBench(new G.Job(G.faultById(fid))); }, id);
+    await page.evaluate((fid) => { const G = window.G; G.state.cons = {}; G.ui.enterBench(new G.Job(G.faultById(fid))); }, id);
     await playJob(id, false);
     await page.evaluate(() => document.querySelector('#modal').classList.add('hidden'));
   }
@@ -164,7 +164,7 @@ const server = http.createServer((req, res) => {
   for (let i = 0; i < duo.length; i++) {
     if (!mine(0, i)) continue;
     await page.evaluate((d) => {
-      const G = window.G; document.querySelector('#modal').classList.add('hidden');
+      const G = window.G; document.querySelector('#modal').classList.add('hidden'); G.state.cons = {};
       G.ui.C.cust = G.ui.C.cust || { name: 'Test', look: {}, gen: 0 }; G.ui.C.fault = G.faultById(d[0]); G.ui.C.level = 'fair';
       G.ui.enterBench(new G.Job(G.faultById(d[0]), { extra: G.faultById(d[1]) }));
     }, duo[i]);
@@ -179,7 +179,23 @@ const server = http.createServer((req, res) => {
   // ---------- 5. la tienda: productos, compradores, local, servicios y objetivos ----------
   if (si === 0) {
   const expect = (ok, what) => { if (!ok) { fail++; console.log('FALLO tienda:', what); } };
-  const S = () => page.evaluate(() => { const s = window.G.state; return { money: s.money, goods: s.goods || {}, sold: s.sold || 0, local: s.local || 0, svc: s.svc || [], ups: s.ups || [], claimed: (s.claimed || []).length, rent: window.G.rentFor(s).total, cap: window.G.dayCapFor(s) }; });
+  const S = () => page.evaluate(() => { const s = window.G.state; return { money: s.money, goods: s.goods || {}, sold: s.sold || 0, local: s.local || 0, svc: s.svc || [], ups: s.ups || [], claimed: (s.claimed || []).length, rent: window.G.rentFor(s).total, cap: window.G.dayCapFor(s), cons: s.cons || {} }; });
+  // fungibles: sin alcohol la brocha no limpia; el pedido urgente lo repone, cuesta más y se descuenta del encargo
+  await page.evaluate(() => {
+    const G = window.G; document.querySelector('#modal').classList.add('hidden'); G.state.cons = { iso: 0 };
+    const job = new G.Job(G.faultById('con-dust')); let n = 0; while (n++ < 80 && !job.visible(job.target)) G.runStep(job, job.solve());
+    G.ui.C.cust = G.ui.C.cust || { name: 'Test', look: {}, gen: 0 }; G.ui.C.fault = job.fault; G.ui.C.level = 'fair'; G.ui.enterBench(job);
+  });
+  await page.waitForTimeout(250);
+  const J = () => page.evaluate(() => { const j = window.G.ui.B.job; return { dirty: !!j.st[j.target].dirty, spent: j.spent, iso: window.G.consLeft('iso') }; });
+  const scrub = async () => { const { st, pt } = await stepInfo(); await page.click('.tool[data-arg="' + st.tool + '"]'); await page.mouse.move(pt.x, pt.y); await page.mouse.down(); await page.waitForTimeout(1750); await page.mouse.up(); await page.waitForTimeout(120); };
+  await scrub(); let c1 = await J(); expect(c1.dirty && c1.iso === 0, 'sin alcohol, la brocha no debe limpiar ' + JSON.stringify(c1));
+  await shot('fungible-agotado');
+  await page.click('#btnParts'); await page.waitForTimeout(150); await shot('fungible-recambios');
+  await page.click('[data-act="rushcons"][data-arg="iso"]'); await page.waitForTimeout(150);
+  let c2 = await J(); expect(c2.iso === 8 && c2.spent === 6, 'pedido urgente de alcohol: 8 usos y 6 € al encargo ' + JSON.stringify(c2));
+  await scrub(); let c3 = await J(); expect(!c3.dirty && c3.iso === 7, 'con alcohol limpia y gasta un uso ' + JSON.stringify(c3));
+  await playJob('fungibles', false);
   await page.evaluate(() => { const G = window.G, s = G.state; document.querySelector('#modal').classList.add('hidden'); s.money = 5000; s.rep = 40; s.done = Math.max(s.done || 0, 12); s.goods = {}; G.ui.storeSheet('goods'); });
   let a0 = await S();
   await page.click('[data-act="buygood"][data-arg="air"]'); await page.click('[data-act="buygood"][data-arg="cable"]');
@@ -193,17 +209,25 @@ const server = http.createServer((req, res) => {
   await page.click('.tab[data-arg="tools"]'); await page.waitForTimeout(120);
   await page.click('[data-act="buyup"][data-arg="coffee"]'); await page.waitForTimeout(120);
   let a4 = await S(); expect(a4.ups.includes('coffee'), 'comprar mejora de taller');
+  await page.evaluate(() => { window.G.state.cons = { tin: 3 }; window.G.ui.storeSheet('tools'); }); await page.waitForTimeout(120);
+  await page.click('[data-act="buycons"][data-arg="tin"]'); await page.waitForTimeout(120);
+  let a4b = await S(); expect(a4b.cons.tin === 23 && a4b.money === a4.money - 5, 'reponer estaño en la tienda ' + JSON.stringify(a4b.cons)); await shot('tienda-fungibles');
+  a4 = a4b;
   await page.click('.tab[data-arg="goals"]'); await page.waitForTimeout(120); await shot('tienda-objetivos');
   if (await page.$('[data-act="claim"]')) { await page.click('[data-act="claim"]'); await page.waitForTimeout(120); const a5 = await S(); expect(a5.claimed === a4.claimed + 1 && a5.money > a4.money, 'cobrar un objetivo'); }
   else expect(false, 'no hay ningún objetivo cobrable tras las reparaciones de la prueba');
-  // un comprador pide algo que hay en la estantería y se lo lleva
-  const before = await S();
-  await page.evaluate(() => { const G = window.G; document.querySelector('#modal').classList.add('hidden'); G.ui.C.cust = null; G.ui.C.phase = 'idle'; const r = Math.random; Math.random = () => 0.3; G.ui.startBuyer(); Math.random = r; });
-  await page.waitForTimeout(1300); await shot('comprador');
-  if (await page.$('[data-act="sell"]')) { await page.click('[data-act="sell"]'); await page.waitForTimeout(300); const af = await S(); expect(af.sold === before.sold + 1 && af.money > before.money, 'vender a un comprador'); }
-  else expect(false, 'el comprador pidió algo que no hay en la estantería');
-  await page.waitForTimeout(2600);
-  console.log('tienda: productos, mudanza, servicio, mejora, objetivo y comprador comprobados');
+  // un comprador pide algo que NO hay: sales a por ello con él esperando y, al volver, se lo vendes
+  await page.evaluate(() => { const G = window.G; document.querySelector('#modal').classList.add('hidden'); G.state.goods = {}; G.ui.C.cust = null; G.ui.C.phase = 'idle'; G.ui.startBuyer(); });
+  await page.waitForTimeout(1300); await shot('comprador-sin-genero');
+  const want = await page.evaluate(() => window.G.ui.C.buy.id), before = await S();
+  expect(!(await page.$('[data-act="sell"]')) && !!(await page.$('[data-act="buyergo"]')), 'sin género: debe ofrecer ir a por él, no venderlo');
+  await page.click('[data-act="buyergo"]'); await page.waitForTimeout(150);
+  await page.click('[data-act="buygood"][data-arg="' + want + '"]'); await page.waitForTimeout(120);
+  await page.click('#sheet [data-act="close"]'); await page.waitForTimeout(150); await shot('comprador');
+  if (await page.$('[data-act="sell"]')) { await page.click('[data-act="sell"]'); await page.waitForTimeout(300); const af = await S(); expect(af.sold === before.sold + 1 && !af.goods[want], 'vender lo recién comprado ' + want); }
+  else expect(false, 'tras comprar ' + want + ' con el cliente esperando, el botón de vender no aparece');
+  await page.waitForTimeout(3400);
+  console.log('tienda: fungibles, productos, mudanza, servicio, mejora, objetivo y comprador comprobados');
   }
 
   const ferr = await page.evaluate(() => { const e = window.G.ui.frameError(); return e ? String(e.stack || e) : null; });

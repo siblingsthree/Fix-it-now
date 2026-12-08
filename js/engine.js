@@ -138,8 +138,9 @@
         if (!s.dirty) return { ok: false, msg: p.name + ': está limpio. La suciedad se ve a simple vista.' };
         if (s.dirty === 'wet' && tool !== 'ultra') return { ok: false, msg: 'Es corrosión por líquido: así no sale. Necesita la cubeta de ultrasonidos.' };
         if (s.dirty !== 'wet' && tool === 'ultra') return { ok: false, msg: 'Esto es polvo: con la brocha o aire comprimido basta.' };
-        return { hold: { dur: tool === 'air' ? 450 : tool === 'ultra' ? 2200 : 1500, mode: 'auto', sfx: tool === 'ultra' ? 'sizzle' : 'air', dust: tool === 'ultra' ? 'bubbles' : 'dust',
-          commit() { s.dirty = false; J.touch(); return { ok: true, sfx: 'blip', consumed: tool === 'air' ? 'air' : null, msg: p.name + ': como nuevo. Pruébalo.' }; } } };
+        const uses = tool === 'air' ? 'air' : tool === 'ultra' ? 'bath' : 'iso'; // fungible que gasta (lo descuenta la interfaz)
+        return { hold: { dur: tool === 'air' ? 450 : tool === 'ultra' ? 2200 : 1500, mode: 'auto', sfx: tool === 'ultra' ? 'sizzle' : 'air', dust: tool === 'ultra' ? 'bubbles' : 'dust', uses,
+          commit() { s.dirty = false; J.touch(); return { ok: true, sfx: 'blip', consumed: uses, msg: p.name + ': como nuevo. Pruébalo.' }; } } };
       }
       // soldador / aire caliente sobre pads
       if (tool === 'iron' || tool === 'hotair') {
@@ -153,13 +154,13 @@
         if (!s.on) return { ok: false, msg: 'No hay componente que soldar. Coloca la pieza primero.' };
         return {
           hold: {
-            dur: G.SOLDER.dur, mode: 'gauge', sfx: air ? 'air' : 'sizzle', heat: true,
+            dur: G.SOLDER.dur, mode: 'gauge', sfx: air ? 'air' : 'sizzle', heat: true, uses: air ? 'paste' : 'tin',
             commit(frac) {
-              J.touch();
-              if (frac < G.SOLDER.lo) { s.pads[i] = 'cold'; return { ok: false, sfx: 'err', msg: 'Soldadura fría: le faltó calor. Hace contacto, pero no durará: repásala.' }; }
-              if (frac <= G.SOLDER.hi) { s.pads[i] = 'ok'; return { ok: true, sfx: 'blip', msg: 'Soldadura perfecta.' }; }
+              J.touch(); const consumed = air ? 'paste' : 'tin'; // salga bien o mal, el estaño se gasta
+              if (frac < G.SOLDER.lo) { s.pads[i] = 'cold'; return { ok: false, sfx: 'err', consumed, msg: 'Soldadura fría: le faltó calor. Hace contacto, pero no durará: repásala.' }; }
+              if (frac <= G.SOLDER.hi) { s.pads[i] = 'ok'; return { ok: true, sfx: 'blip', consumed, msg: 'Soldadura perfecta.' }; }
               s.pads[i] = 'burnt'; J.mistake('burn:' + id + i, 'Pad quemado en ' + p.name);
-              return { ok: false, sfx: 'crack', msg: '¡Demasiado calor! Has quemado el pad.' };
+              return { ok: false, sfx: 'crack', consumed, msg: '¡Demasiado calor! Has quemado el pad.' };
             }
           }
         };

@@ -66,6 +66,23 @@
     { id: 'neon', name: 'Rótulo de neón', price: 160, ico: '✨', desc: 'Se te ve desde la otra acera: un comprador más cada día.' }
   ];
   G.upById = (id) => G.ups.find((u) => u.id === id);
+
+  /* ---------- fungibles: lo que se gasta al trabajar y hay que reponer ----------
+     tool: herramienta que lo usa · uses: usos por envase · price: precio en la Tienda.
+     Pedido desde el banco, a mitad de un encargo, cuesta RUSH_CONS veces más. */
+  G.cons = [
+    { id: 'iso', tool: 'brush', name: 'Alcohol isopropílico', unit: 'limpiezas', uses: 8, price: 4, ico: '🧴', desc: 'La brocha lo gasta en cada limpieza.' },
+    { id: 'tin', tool: 'iron', name: 'Estaño', unit: 'soldaduras', uses: 20, price: 5, ico: '🧵', desc: 'Cada punto que sueldas gasta hilo, salga bien o mal.' },
+    { id: 'paste', tool: 'hotair', name: 'Pasta de soldar', unit: 'soldaduras', uses: 10, price: 7, ico: '💉', desc: 'El aire caliente la necesita para soldar componentes SMD.' },
+    { id: 'bath', tool: 'ultra', name: 'Líquido de ultrasonidos', unit: 'baños', uses: 5, price: 6, ico: '🫧', desc: 'El líquido de la cubeta se ensucia con cada placa.' }
+  ];
+  G.CONS_MAX = 3;    // envases que caben en el cajón
+  G.RUSH_CONS = 1.5; // recargo del pedido urgente desde el banco
+  G.consById = (id) => G.cons.find((c) => c.id === id);
+  G.consOfTool = (tool) => G.cons.find((c) => c.tool === tool);
+  G.consLeft = (id, s) => { const v = (S(s).cons || {})[id]; return v == null ? G.consById(id).uses : v; }; // sin estrenar: envase lleno
+  G.consFull = (id, s) => G.consLeft(id, s) + G.consById(id).uses > G.consById(id).uses * G.CONS_MAX;
+  G.consAdd = (id, s) => { s = S(s); s.cons = s.cons || {}; s.cons[id] = G.consLeft(id, s) + G.consById(id).uses; };
   G.shelfCap = (s) => G.localOf(s).shelf + ((S(s).ups || []).includes('rack') ? 4 : 0);
   G.buyersCap = (s) => G.localOf(s).buyers + ((S(s).ups || []).includes('neon') ? 1 : 0);
 

@@ -91,7 +91,8 @@
     $('#day').textContent = 'Día ' + s.day;
     const canBuy = G.tools.some((t) => !s.tools.includes(t.id) && t.price <= s.money) || G.goalsReady(s).length > 0;
     $('#btnStore').classList.toggle('ping', canBuy && scene === 'counter');
-    if (hud.last != null && Math.abs(s.money - hud.last) >= 0.01 && scene === 'counter') floater(s.money - hud.last);
+    // con una hoja abierta (tienda, resultado) el importe ya se lee en ella: el flotante taparía su título
+    if (hud.last != null && Math.abs(s.money - hud.last) >= 0.01 && scene === 'counter' && $('#modal').classList.contains('hidden')) floater(s.money - hud.last);
     hud.last = s.money;
   }
   // el dinero que entra o sale flota un momento junto a la caja
@@ -312,9 +313,16 @@
       if (C.phase !== 'enter') return;
       C.phase = 'shop';
       bubble(C.cust.name + ' · viene a comprar', TK.say(TK.buyAsk, { n: g.ask }));
-      btns(stockOf(g.id) ? [{ label: 'Vender ' + g.name + ' · ' + G.eur(g.price), act: 'sell' }] : [{ label: 'No me queda (se vende en Tienda › Productos)', act: 'nosell' }]);
+      buyerBtns();
     }, 900);
   }
+  // Los botones dependen de la estantería EN ESTE MOMENTO: si sales a por el producto con el cliente esperando, al volver ya se lo puedes vender
+  function buyerBtns() {
+    const g = C.buy; if (!g || C.phase !== 'shop') return;
+    btns(stockOf(g.id) ? [{ label: 'Vender ' + g.name + ' · ' + G.eur(g.price), act: 'sell' }]
+      : [{ label: 'Ir a por él a la Tienda', act: 'buyergo' }, { label: 'No me queda', act: 'nosell', alt: true }]);
+  }
+  ACT.buyergo = () => { svcAsk = ''; storeSheet('goods'); };
   ACT.sell = () => {
     const g = C.buy; if (!g || C.phase !== 'shop' || !stockOf(g.id)) return;
     takeGood(g); C.phase = 'sold'; C.mood = 'happy'; C.sold = { t0: now() };
@@ -671,6 +679,7 @@
         (!own && unlocks.length ? ' Para: ' + esc(unlocks.join(', ')) + '.' : '') + '</span></div>' +
         (own ? '<button class="sbtn own" disabled>Tuya</button>' : buyBtn('buytool', t.id, t.price, s.money)) + '</div>';
     });
+    h += consRows(false);
     h += '<h3>Equipamiento del taller</h3><p class="muted">No abre encargos nuevos, pero te hace el día más fácil.</p>';
     G.ups.forEach((u) => {
       h += '<div class="row"><div class="perk">' + u.ico + '</div><div class="txt"><b>' + esc(u.name) + '</b><span>' + esc(u.desc) + '</span></div>' +
@@ -739,8 +748,30 @@
   ACT.buyup = (id) => { const s = st(), u = G.upById(id); if (!u || G.hasUp(id) || s.money < u.price) return; s.money = G.cents(s.money - u.price); s.ups = (s.ups || []).concat([id]); G.saveState(); G.sfx('buy'); hud(); again(); };
   ACT.buygood = (id) => {
     const s = st(), g = G.goodById(id); if (!g || s.money < g.cost || G.goodsCount(s) >= G.shelfCap(s)) return;
-    s.money = G.cents(s.money - g.cost); s.goods = s.goods || {}; s.goods[id] = (s.goods[id] || 0) + 1; G.saveState(); G.sfx('buy'); hud(); again();
+    s.money = G.cents(s.money - g.cost); s.goods = s.goods || {}; s.goods[id] = (s.goods[id] || 0) + 1; G.saveState(); G.sfx('buy'); hud(); again(); buyerBtns();
   };
+  // fungibles: en la Tienda se pagan de la caja; desde el banco es un pedido urgente, más caro, que se descuenta del encargo
+  ACT.buycons = (id) => {
+    const s = st(), c = G.consById(id); if (!c || !s.tools.includes(c.tool) || s.money < c.price || G.consFull(id, s)) return;
+    s.money = G.cents(s.money - c.price); G.consAdd(id, s); G.saveState(); G.sfx('buy'); hud(); again();
+  };
+  const rushPrice = (c) => G.cents(c.price * G.RUSH_CONS);
+  ACT.rushcons = (id) => {
+    const s = st(), c = G.consById(id), job = B.job; if (!c || !job || G.consFull(id, s)) return;
+    job.spent = G.cents(job.spent + rushPrice(c)); G.consAdd(id, s); G.saveState(); closeSheet(); renderToolbar(); refreshGuide();
+    G.sfx('buy'); toast('Pedido urgente: ' + c.name + ' (' + G.eur(rushPrice(c)) + '). En la Tienda cuesta ' + G.eur(c.price) + '.');
+  };
+  function consRows(rush) {
+    const s = st(), own = G.cons.filter((c) => s.tools.includes(c.tool)); if (!own.length) return '';
+    let h = '<h3>Fungibles</h3><p class="muted">' + (rush ? 'Pedido urgente: llega al momento, cuesta un ' + Math.round((G.RUSH_CONS - 1) * 100) + ' % más que en la Tienda y se descuenta de este encargo.'
+      : 'Lo que se gasta al trabajar. Repón aquí: si te quedas sin ello a mitad de un encargo, el pedido urgente sale un ' + Math.round((G.RUSH_CONS - 1) * 100) + ' % más caro.') + '</p>';
+    own.forEach((c) => {
+      const left = G.consLeft(c.id, s), full = G.consFull(c.id, s), price = rush ? rushPrice(c) : c.price;
+      h += '<div class="row"><div class="perk">' + c.ico + '</div><div class="txt"><b>' + esc(c.name) + ' <span class="' + (left <= 2 ? 'neg' : 'pos') + '">· ' + left + '</span></b><span>' + esc(c.desc) + ' Envase: ' + c.uses + ' ' + c.unit + '.</span></div>' +
+        (full ? '<button class="sbtn own" disabled>Lleno</button>' : '<button class="sbtn" data-act="' + (rush ? 'rushcons' : 'buycons') + '" data-arg="' + c.id + '"' + (!rush && price > s.money ? ' disabled' : '') + '>' + G.eur(price) + '</button>') + '</div>';
+    });
+    return h;
+  }
   ACT.movelocal = () => {
     const s = st(), N = G.locals[(s.local || 0) + 1]; if (!N || s.rep < N.fame || s.money < N.price) return;
     s.money = G.cents(s.money - N.price); s.local = (s.local || 0) + 1; s.dayCap = Math.max(s.dayCap || 4, G.dayCapFor(s)); G.saveState(); G.sfx('ok'); hud(); G.cloud.touch(); again();
@@ -849,6 +880,7 @@
     '<li><b>Entrega:</b> prueba, cierra con todos sus tornillos y entrega. Sin errores ni pistas, hay propina.</li>' +
     '<li><b>Cobro:</b> cuenta los billetes antes de cobrar; hay quien paga de menos y quien pide que le fíes.</li>' +
     '<li><b>Sorpresas:</b> a veces hay una segunda avería que nadie mencionó. Si la encuentras, avisa al cliente y cobra más… o cállatela y arriésgate.</li>' +
+    '<li><b>Fungibles:</b> el alcohol, el estaño, la pasta de soldar y el líquido de la cubeta se gastan. Repón en la Tienda: pedirlos a mitad de un encargo sale un 50 % más caro.</li>' +
     '<li><b>Tienda:</b> compra productos y véndelos a quien entra a comprar; múdate a un local mejor (más alquiler, más gente) y contrata servicios.</li>' +
     '<li><b>Negocio:</b> la fama atrae aparatos más caros y las reseñas ★, más clientes al día. Si entregas una chapuza, volverá en garantía.</li></ul>';
   ACT.howto = () => { sheet('<h2>Cómo se juega</h2>' + HOWTO + '<button class="big" data-act="close">Entendido</button>'); $('#sheet').dataset.dismiss = '1'; };
@@ -919,8 +951,9 @@
   function renderToolbar() {
     const own = st().tools, air = stockOf('air');
     if (B.tool === 'air' && !air) B.tool = 'hand';
+    const left = (t) => { const c = G.consOfTool(t.id); if (!c) return ''; const n = G.consLeft(c.id); return '<i class="left' + (n <= 2 ? ' low' : '') + '">' + n + '</i>'; };
     $('#toolbar').innerHTML = G.tools.filter((t) => own.includes(t.id)).map((t) =>
-      '<button class="tool' + (t.id === B.tool ? ' sel' : '') + '" data-act="tool" data-arg="' + t.id + '"><img alt="" src="' + A.toolIconURL(t.id) + '"><span>' + SHORT[t.id] + '</span></button>').join('') +
+      '<button class="tool' + (t.id === B.tool ? ' sel' : '') + '" data-act="tool" data-arg="' + t.id + '"><img alt="" src="' + A.toolIconURL(t.id) + '"><span>' + SHORT[t.id] + '</span>' + left(t) + '</button>').join('') +
       (air ? '<button class="tool' + (B.tool === 'air' ? ' sel' : '') + '" data-act="tool" data-arg="air"><img alt="" src="' + A.toolIconURL('air') + '"><span>Aire ×' + air + '</span></button>' : '');
     const lcd = $('#lcd'), probe = B.tool === 'multimeter' || B.tool === 'thermal'; lcd.classList.toggle('hidden', !probe);
     if (probe) { lcd.classList.remove('bad'); $('#lcdLabel').textContent = B.tool === 'thermal' ? 'CÁMARA TÉRMICA' : 'MULTÍMETRO'; $('#lcdValue').textContent = B.tool === 'thermal' ? 'lo rojo es lo que falla' : 'toca un componente'; }
@@ -968,11 +1001,25 @@
     if (!r) return;
     if (r.sfx) G.sfx(r.sfx);
     if (r.meter) { const lcd = $('#lcd'); lcd.classList.toggle('bad', !!r.meter.bad); $('#lcdLabel').textContent = r.meter.label; $('#lcdValue').textContent = r.meter.value; }
-    if (r.msg) toast(r.msg, r.ok ? '' : 'bad');
-    if (r.consumed === 'air') { const s = st(); s.goods.air--; if (!s.goods.air) delete s.goods.air; G.saveState(); renderToolbar(); }
+    const note = r.consumed ? useUp(r.consumed) : '';
+    if (r.msg) toast(r.msg + note, r.ok ? '' : 'bad');
     if (r.installed) B.ghosts.push({ type: 'in', id: r.installed, t0: now(), dur: 260 });
     if (r.screw) { if (!B.job.st[r.screw].on) B.ghosts.push(Object.assign({ type: 'screw', id: r.screw, t0: now(), dur: 420, rot: 9 }, trayPoint())); else B.ghosts.push({ type: 'ring', id: r.screw, t0: now(), dur: 260 }); }
     renderTray(); refreshGuide(); checkExtra();
+  }
+  // gasta una unidad de un fungible (o un bote de aire de la estantería) y avisa cuando queda poco
+  function useUp(id) {
+    const s = st(); let note = '';
+    if (id === 'air') { if (s.goods && s.goods.air) { s.goods.air--; if (!s.goods.air) delete s.goods.air; } }
+    else {
+      const c = G.consById(id), n = Math.max(0, G.consLeft(id, s) - 1); s.cons = s.cons || {}; s.cons[id] = n;
+      note = n === 0 ? ' Has gastado lo último de «' + c.name + '».' : n === 2 ? ' Queda poco de «' + c.name + '»: 2 ' + c.unit + '.' : '';
+    }
+    G.saveState(); renderToolbar(); return note;
+  }
+  function outOf(id) {
+    const c = G.consById(id); G.sfx('err'); toast('Te has quedado sin «' + c.name + '». Pídelo en Recambios.', 'bad');
+    $('#btnParts').classList.add('ping');
   }
   // dónde cae lo que se retira: el botón de la bandeja, en coordenadas del aparato
   function trayPoint() {
@@ -991,8 +1038,8 @@
       h += '<div class="row"><div class="txt"><b>' + esc(p.name) + '</b><span>' + (p.pads ? (p.heat === 'hotair' ? 'Soldado (SMD): aire caliente' : 'Soldado: requiere soldador') : 'Sustitución directa') + '</span></div>' +
         '<button class="sbtn' + (stock[job.dev.id + ':' + p.id] ? ' own' : '') + '" data-act="buypart" data-arg="' + p.id + '">' + (stock[job.dev.id + ':' + p.id] ? 'Almacén ×' + stock[job.dev.id + ':' + p.id] : G.eur(p.price)) + '</button></div>';
     });
-    h += '<button class="big alt" data-act="close">Cerrar</button>';
-    sheet(h); $('#sheet').dataset.dismiss = '1';
+    h += consRows(true) + '<button class="big alt" data-act="close">Cerrar</button>';
+    sheet(h); $('#sheet').dataset.dismiss = '1'; $('#btnParts').classList.remove('ping');
   };
   ACT.buypart = (id) => {
     const s = st(), k = B.job.dev.id + ':' + id, has = s.stock && s.stock[k] > 0;
@@ -1034,8 +1081,9 @@
 
   function showHint(ms) {
     const job = B.job, step = job.solve();
-    B.hint = { step, until: ms ? now() + ms : Infinity };
-    const g = $('#guide'); g.textContent = job.stepText(step); g.classList.remove('hidden');
+    const c = step.a === 'clean' || step.a === 'solder' ? G.consOfTool(step.tool) : null, dry = c && G.consLeft(c.id) <= 0; // sin fungible, primero hay que reponer
+    B.hint = { step: dry ? { a: 'buy' } : step, until: ms ? now() + ms : Infinity };
+    const g = $('#guide'); g.textContent = dry ? 'Te has quedado sin «' + c.name + '»: pídelo en Recambios.' : job.stepText(step); g.classList.remove('hidden');
     markGuide();
   }
   function refreshGuide() {
@@ -1097,6 +1145,7 @@
     if (tool === 'lupa' || tool === 'microscope') { B.lens = { x: p.x, y: p.y }; return; }
     const hit = hitTest(lx, ly, tool); if (!hit) return;
     const r = B.job.act(tool, hit.id, hit.pad);
+    if (r.hold && r.hold.uses && r.hold.uses !== 'air' && G.consLeft(r.hold.uses) <= 0) return outOf(r.hold.uses);
     if (r.hold) { B.hold = { h: r.hold, t0: now(), x: p.x, y: p.y, id: hit.id, pad: hit.pad }; G.sfx(r.hold.sfx); return; }
     if (r.removed) B.ghosts.push(Object.assign({ type: 'out', id: r.removed, t0: now(), dur: 460, faulty: B.job.tray[B.job.tray.length - 1].faulty, rot: (Math.random() - 0.5) * 0.7 }, trayPoint()));
     applyResult(r);
