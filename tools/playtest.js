@@ -1,6 +1,7 @@
 // Prueba automática: node tools/playtest.js [carpeta-capturas]
 // 1) resuelve todas las averías con el solucionador (sin atascos, sin errores)
 // 2) juega el encargo tutorial con toques reales y hace capturas de cada aparato
+// 3) repara cada avería con toques reales; 4) encargos con segunda avería oculta; 5) tienda, local y compradores
 const { chromium, devices } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const root = path.resolve(__dirname, '..'), out = process.argv[2] || path.join(root, '.shots');
@@ -22,6 +23,8 @@ const server = http.createServer((req, res) => {
   await page.goto(url); await page.waitForTimeout(400);
   let fail = 0;
   const shot = (n) => page.screenshot({ path: path.join(out, n + '.png') });
+  // SHARD=i/n reparte las secciones lentas (3 y 4) entre n procesos en paralelo
+  const [si, sn] = (process.env.SHARD || '0/1').split('/').map(Number), mine = (x, i) => i % sn === si;
 
   // ---------- 1. lógica ----------
   const logic = await page.evaluate(() => {
@@ -49,6 +52,31 @@ const server = http.createServer((req, res) => {
   for (const r of logic) { if (!r.ok) { fail++; console.log('FALLO lógica', JSON.stringify(r)); } }
   console.log('lógica: ' + logic.filter((r) => r.ok).length + '/' + logic.length + ' averías resueltas; pasos máx ' + Math.max(...logic.map((r) => r.steps)));
 
+  // ---------- 1b. segunda avería oculta: cada pareja posible con cada decisión ----------
+  const pairs = await page.evaluate(() => {
+    const G = window.G, all = G.tools.map((t) => t.id), out = { n: 0, bad: [] };
+    const run = (job, how) => {
+      let n = 0;
+      while (n++ < 500) {
+        const st = job.solve(all);
+        if (st.a === 'decide' && how !== 'accepted') { job.decide(how); continue; }
+        const r = G.runStep(job, st);
+        if (r.done) return null;
+        if (!r.ok) return 'falló ' + st.a + ':' + (st.part || '') + ' → ' + (r.msg || '');
+      }
+      return 'bucle';
+    };
+    for (const f of G.faults) for (const ex of G.extraFor(f, all, 9)) for (const how of ['accepted', 'gift', 'declined', 'ignored']) {
+      out.n++;
+      const job = new G.Job(f, { extra: ex }), q0 = job.quote, bad = run(job, how), r = job.result();
+      const ok = !bad && r.works && r.stars === 5 && job.assembled() && r.missingScrews === 0 && r.second.state === how && (how !== 'accepted' || job.quote === q0 + ex.price);
+      if (!ok) out.bad.push([f.id, ex.id, how, bad, r.stars, r.works].join(' · '));
+    }
+    return out;
+  });
+  pairs.bad.forEach((x) => { fail++; console.log('FALLO segunda avería', x); });
+  console.log('segunda avería: ' + (pairs.n - pairs.bad.length) + '/' + pairs.n + ' combinaciones resueltas');
+
   // ---------- 2. flujo real con toques ----------
   await shot('01-intro');
   await page.click('[data-act="start"]'); await page.waitForTimeout(1300); await shot('02-cliente');
@@ -70,15 +98,18 @@ const server = http.createServer((req, res) => {
     }
     return { st, pt, text: job.stepText(st) };
   });
-  async function playJob(label, shots) {
+  async function playJob(label, shots, how) {
     let n = 0;
     await page.evaluate(() => { window.G.ui.C.result = null; });
     while (n++ < 400) {
+      // la hoja de la segunda avería salta en cuanto se ve la pieza, aunque la reparación principal siga a medias
+      if (await page.locator('[data-act="extra"]').first().isVisible().catch(() => false)) { await page.click('[data-act="extra"][data-arg="' + (how || 'gift') + '"]'); await page.waitForTimeout(120); continue; }
       const { st, pt, text } = await stepInfo();
       if (st.tool) { const sel = '.tool[data-arg="' + st.tool + '"]'; if (!(await page.$(sel))) { console.log('FALLO UI: falta herramienta', st.tool); fail++; return; } await page.click(sel); }
       if (st.a === 'buy') { await page.click('#btnParts'); await page.waitForTimeout(150); await page.click('[data-act="buypart"][data-arg="' + st.part + '"]'); }
       else if (st.a === 'install') await page.click('.chip[data-arg="' + st.item + '"]');
       else if (st.a === 'test') await page.click('#btnTest');
+      else if (st.a === 'decide') { await page.click('[data-act="extra"][data-arg="' + (how || 'gift') + '"]'); await page.waitForTimeout(120); }
       else if (st.a === 'deliver') { if (shots) await shot(label + '-listo'); await page.click('#btnDeliver'); break; }
       else {
         if (!pt.free) { console.log('FALLO UI: objetivo tapado', label, JSON.stringify(st)); fail++; return; }
@@ -105,8 +136,9 @@ const server = http.createServer((req, res) => {
   await playJob('05-tutorial', true);
 
   // ---------- 3. cada avería con toques reales, con todas las herramientas ----------
-  const ids = await page.evaluate(() => { window.G.state.tools = window.G.tools.map((t) => t.id); window.G.state.tutorial = false; return window.G.faults.map((f) => f.id); });
-  for (const id of ids) {
+  // con alfombrilla y atornillador eléctrico los tornillos van más rápido: la prueba dura la mitad
+  const ids = await page.evaluate(() => { const s = window.G.state; s.tools = window.G.tools.map((t) => t.id); s.tutorial = false; s.perks = ['mat']; s.ups = ['edriver']; return window.G.faults.map((f) => f.id); });
+  for (const id of ids.filter(mine)) {
     await page.evaluate((fid) => {
       const G = window.G; document.querySelector('#modal').classList.add('hidden');
       G.ui.C.cust = G.ui.C.cust || { name: 'Test', look: {}, gen: 0 }; G.ui.C.fault = G.faultById(fid); G.ui.C.level = 'fair';
@@ -122,6 +154,58 @@ const server = http.createServer((req, res) => {
     await playJob(id, false);
     await page.evaluate(() => document.querySelector('#modal').classList.add('hidden'));
   }
+  // ---------- 4. encargos con segunda avería, con toques reales ----------
+  const duo = await page.evaluate(() => {
+    const G = window.G, all = G.tools.map((t) => t.id), seen = {}, out = [];
+    for (const f of G.faults) { if (seen[f.dev]) continue; const ex = G.extraFor(f, all, 9)[0]; if (ex) { seen[f.dev] = 1; out.push([f.id, ex.id]); } }
+    return out;
+  });
+  const HOW = ['call', 'gift', 'ignored'];
+  for (let i = 0; i < duo.length; i++) {
+    if (!mine(0, i)) continue;
+    await page.evaluate((d) => {
+      const G = window.G; document.querySelector('#modal').classList.add('hidden');
+      G.ui.C.cust = G.ui.C.cust || { name: 'Test', look: {}, gen: 0 }; G.ui.C.fault = G.faultById(d[0]); G.ui.C.level = 'fair';
+      G.ui.enterBench(new G.Job(G.faultById(d[0]), { extra: G.faultById(d[1]) }));
+    }, duo[i]);
+    await page.waitForTimeout(250);
+    await playJob(duo[i].join('+') + ' (' + HOW[i % 3] + ')', false, HOW[i % 3]);
+    const sec = await page.evaluate(() => { const r = window.G.ui.C.result; return r && r.second ? r.second.state : null; });
+    const want = { call: ['accepted', 'declined'], gift: ['gift'], ignored: ['ignored'] }[HOW[i % 3]];
+    if (!want.includes(sec)) { fail++; console.log('FALLO segunda avería UI', duo[i].join('+'), 'estado', sec); }
+    await page.evaluate(() => document.querySelector('#modal').classList.add('hidden'));
+  }
+
+  // ---------- 5. la tienda: productos, compradores, local, servicios y objetivos ----------
+  if (si === 0) {
+  const expect = (ok, what) => { if (!ok) { fail++; console.log('FALLO tienda:', what); } };
+  const S = () => page.evaluate(() => { const s = window.G.state; return { money: s.money, goods: s.goods || {}, sold: s.sold || 0, local: s.local || 0, svc: s.svc || [], ups: s.ups || [], claimed: (s.claimed || []).length, rent: window.G.rentFor(s).total, cap: window.G.dayCapFor(s) }; });
+  await page.evaluate(() => { const G = window.G, s = G.state; document.querySelector('#modal').classList.add('hidden'); s.money = 5000; s.rep = 40; s.done = Math.max(s.done || 0, 12); s.goods = {}; G.ui.storeSheet('goods'); });
+  let a0 = await S();
+  await page.click('[data-act="buygood"][data-arg="air"]'); await page.click('[data-act="buygood"][data-arg="cable"]');
+  let a1 = await S(); expect(a1.goods.air === 1 && a1.goods.cable === 1 && a1.money < a0.money, 'comprar productos');
+  await shot('tienda-productos');
+  await page.click('.tab[data-arg="local"]'); await page.waitForTimeout(120); await shot('tienda-local');
+  await page.click('[data-act="movelocal"]'); await page.waitForTimeout(150);
+  let a2 = await S(); expect(a2.local === 1 && a2.rent > a1.rent && a2.cap > a1.cap, 'mudarse: más alquiler y más clientes ' + JSON.stringify([a1, a2]));
+  await page.click('[data-act="svc"][data-arg="pickup"]'); await page.waitForTimeout(120);
+  let a3 = await S(); expect(a3.svc.includes('pickup') && a3.rent > a2.rent && a3.cap > a2.cap, 'contratar recogida a domicilio');
+  await page.click('.tab[data-arg="tools"]'); await page.waitForTimeout(120);
+  await page.click('[data-act="buyup"][data-arg="coffee"]'); await page.waitForTimeout(120);
+  let a4 = await S(); expect(a4.ups.includes('coffee'), 'comprar mejora de taller');
+  await page.click('.tab[data-arg="goals"]'); await page.waitForTimeout(120); await shot('tienda-objetivos');
+  if (await page.$('[data-act="claim"]')) { await page.click('[data-act="claim"]'); await page.waitForTimeout(120); const a5 = await S(); expect(a5.claimed === a4.claimed + 1 && a5.money > a4.money, 'cobrar un objetivo'); }
+  else expect(false, 'no hay ningún objetivo cobrable tras las reparaciones de la prueba');
+  // un comprador pide algo que hay en la estantería y se lo lleva
+  const before = await S();
+  await page.evaluate(() => { const G = window.G; document.querySelector('#modal').classList.add('hidden'); G.ui.C.cust = null; G.ui.C.phase = 'idle'; const r = Math.random; Math.random = () => 0.3; G.ui.startBuyer(); Math.random = r; });
+  await page.waitForTimeout(1300); await shot('comprador');
+  if (await page.$('[data-act="sell"]')) { await page.click('[data-act="sell"]'); await page.waitForTimeout(300); const af = await S(); expect(af.sold === before.sold + 1 && af.money > before.money, 'vender a un comprador'); }
+  else expect(false, 'el comprador pidió algo que no hay en la estantería');
+  await page.waitForTimeout(2600);
+  console.log('tienda: productos, mudanza, servicio, mejora, objetivo y comprador comprobados');
+  }
+
   const ferr = await page.evaluate(() => { const e = window.G.ui.frameError(); return e ? String(e.stack || e) : null; });
   if (ferr) { fail++; console.log('ERROR de dibujo:', ferr); }
   if (errors.length) { fail += errors.length; console.log(errors.join('\n')); }

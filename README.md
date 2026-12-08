@@ -27,8 +27,9 @@ ni paso de compilación. Todo el arte (placas, pistas, conectores, clientes, tie
 - **Presupuestos proporcionales al aparato:** 6 € por una bombilla, 45–70 € por un portátil, 75–90 € por microsoldadura.
 - **Herramientas de gama profesional:** de 8 € (palancas) a 320 € (microscopio estéreo).
 - **Reputación ★:** decide qué te traen (★ 4 portátiles, ★ 10 consolas y móviles, ★ 18 soldadura, ★ 28 microsoldadura).
-- **Alquiler cada 3 días:** 5 € por día y nivel de reputación, cobrado de golpe. Si no llegas, quedas en números
-  rojos, pierdes fama y no puedes comprar herramientas hasta remontar.
+- **Alquiler cada 3 días:** 5 € por día y nivel de reputación, multiplicado por el local que tengas y sumando las
+  cuotas de los servicios contratados. Si no llegas, quedas en números rojos, pierdes fama y no puedes comprar
+  herramientas hasta remontar.
 - **Almacén de recambios:** la pieza que pides y no montas se guarda y sale gratis en otro encargo del mismo aparato.
   Cambiar una pieza que estaba bien resta una estrella.
 - **Pistas:** usar la pista fuera del tutorial anula la propina.
@@ -43,6 +44,40 @@ ni paso de compilación. Todo el arte (placas, pistas, conectores, clientes, tie
 - **Cobro:** hay que contar los billetes; algunos pagan de menos y otros piden fiado y vuelven (o no) con otro arreglo.
 - **Clientes habituales:** quien se va con 5 ★ puede volver; regatea menos y no hace trampas al pagar.
 - **Limpieza:** con la brocha y el isopropílico se arreglan sin recambio ventiladores con polvo y placas pegajosas.
+
+## Varias averías en el mismo aparato
+
+- **Segunda avería oculta.** A partir del cuarto encargo, casi uno de cada tres aparatos trae algo más que lo que
+  cuenta el cliente: polvo, una pieza visiblemente quemada o un componente que solo canta al medirlo.
+- **Se descubre trabajando:** al dejar la pieza a la vista, al medirla con el multímetro o con la cámara térmica.
+  Si abres antes de presupuestar, entra directamente en el presupuesto.
+- **Tú decides qué hacer:** avisar al cliente (suele aceptar el extra, pero puede negarse), arreglarla gratis
+  (más fama y mejor reseña) o callar (seis de cada diez veces vuelve enfadado con esa avería).
+- La prueba distingue los dos casos: «lo presupuestado ya está bien, pero hay otra avería».
+
+## Productos, local y objetivos
+
+- **Productos** (Tienda › Productos): compras al por mayor y vendes en el mostrador aire comprimido, pilas, cables,
+  cargadores, ratones, teclados, fundas, auriculares, baterías externas, mandos, SSD y, con vitrina, consolas,
+  móviles y portátiles nuevos. Entran **compradores** que no gastan turno de reparación y, tras un buen arreglo,
+  puedes ofrecer al cliente algo que le pegue a su aparato. El aire comprimido también se gasta en el taller:
+  limpia el polvo en un instante.
+- **Local** (Tienda › Local): del puesto de barrio al centro técnico. Cada mudanza cuesta un traspaso y multiplica
+  el alquiler (×2, ×3,2, ×5), pero trae más clientes y compradores al día y más estantería.
+- **Servicios** con cuota que se suma al alquiler: recogida a domicilio (+1 cliente al día), servicio exprés (más
+  urgencias y mejor pagadas), datáfono (la mitad paga con tarjeta: sin contar billetes ni cobrar de menos),
+  garantía de 6 meses (aceptan precios más altos, pero las chapuzas vuelven más) y aprendiz (ingreso diario).
+- **Mejoras del taller** (Tienda › Taller): atornillador eléctrico, expositor de mostrador, cafetera para clientes,
+  caja registradora y rótulo de neón.
+- **Objetivos** (Tienda › Objetivos): 24 metas encadenadas (reparaciones, perfectas, ventas, averías ocultas,
+  urgencias, habituales, tipos de avería, aparatos, herramientas, valoración, local) con premio en dinero.
+
+## Animaciones
+
+Al probar, los ventiladores y las hélices arrancan (o dan tirones si están averiados y levantan polvo si están
+sucios), el altavoz late y la pantalla del banco parpadea en verde o rojo. Las piezas vuelan a la bandeja al
+retirarlas y caen en su sitio al montarlas; los tornillos saltan al quitarlos; limpiar levanta polvo o burbujas; el
+dinero que entra o sale flota junto a la caja y el aparato se posa en el mostrador.
 
 ## Anuncios y partida en la nube
 
@@ -77,21 +112,28 @@ ni paso de compilación. Todo el arte (placas, pistas, conectores, clientes, tie
 | Ratón de ordenador | cable pelado, sensor sucio, doble clic (microinterruptor), rueda (codificador) |
 | Altavoz Bluetooth | cono rajado, batería agotada, puerto USB‑C |
 | Consola de sobremesa | ventilador, polvo, fuente de alimentación, puerto HDMI |
+| Router WiFi | polvo, antena suelta, condensador hinchado, conector de alimentación |
+| Reloj inteligente | batería, motor de vibración, agua dentro |
+| Dron | motor quemado (cualquiera de los cuatro), batería, arena en los motores |
+
+Además, móvil y portátil pueden llegar **mojados** (café, agua): solo se recuperan en la cubeta de ultrasonidos.
 
 Herramientas: manos, Phillips, palanca, kit de precisión, pinzas, brocha e isopropílico, multímetro, lupa, soldador,
-aire caliente y microscopio. Los aparatos y marcas son ficticios (sin diseños ni nombres con copyright).
+aire caliente, cubeta de ultrasonidos, cámara térmica (señala en rojo lo que falla y está a la vista) y microscopio.
+Los aparatos y marcas son ficticios (sin diseños ni nombres con copyright).
 
 ## Ejecutar y probar
 
 ```bash
 node tools/serve.js 8080        # http://localhost:8080
-node tools/playtest.js          # bot: resuelve las 23 averías (29 variantes) con toques reales
+node tools/playtest.js          # bot: 49 averías (59 variantes), 512 parejas con segunda avería y la tienda
 node tools/build.js             # dist/index.html autocontenido (un solo fichero)
 node tools/make-icons.js        # regenera los iconos de la app
 ```
 
 `tools/playtest.js` necesita Playwright + Chromium. Comprueba que ninguna avería se queda sin
-solución con las herramientas que el juego declara necesarias.
+solución con las herramientas que el juego declara necesarias. La pasada completa tarda; se puede repartir
+en procesos paralelos con `SHARD=0/3`, `SHARD=1/3` y `SHARD=2/3`.
 
 ## Jugar en iPhone / iPad
 
@@ -143,6 +185,8 @@ Iconos y pantallas de arranque salen de `node tools/make-icons.js` (icono maestr
 | `js/art.js` | primitivas de dibujo: PCB con pistas, chips, tornillos, soldaduras, personas, tienda |
 | `js/hero.js` | vistas 3D (axonométricas) de cada aparato sobre el mostrador |
 | `js/devices2.js` | más aparatos y averías (ratón, altavoz, consola de sobremesa) |
+| `js/devices3.js` | router, reloj y dron; averías por líquido; cubeta de ultrasonidos y cámara térmica |
+| `js/shop.js` | productos en venta, locales, servicios, mejoras del taller y objetivos — **datos** |
 | `js/talk.js` | diálogos, personalidades de cliente y textos de reseñas |
 | `js/devices.js` | aparatos (piezas, dependencias, dibujo), averías y herramientas — **datos** |
 | `js/engine.js` | `Job`: reglas de desmontaje, diagnóstico, soldadura, prueba, puntuación y solucionador |
@@ -157,6 +201,6 @@ las pistas del juego y valida automáticamente que el encargo tiene solución.
 
 1. Arte: retratos y tienda con ilustración realista (los clientes actuales son semirrealistas).
 2. Gestos: hacer palanca deslizando, zoom con pellizco, arrastrar piezas a la bandeja.
-3. Más aparatos (auriculares, tablet, consola de sobremesa, monitor) y averías combinadas.
-4. Economía: alquiler, pedidos con plazo de entrega, clientes habituales, mejoras del local.
+3. Más aparatos (auriculares, tablet, monitor, patinete) y encargos de empresa por lotes.
+4. Economía: equilibrar con datos de jugadores reales los precios de locales, servicios y productos.
 5. Empaquetado nativo iOS (Capacitor), háptica y Game Center.

@@ -39,6 +39,7 @@
   T.back = {
     screws: ['Se oía algo suelto dentro y a los dos días hizo "chas". Ahora: «{sym}». ¿Dónde están los tornillos que faltaban?', 'Lo abrió mi cuñado y dice que faltan tornillos. Algo se movió, hizo cortocircuito y ahora: «{sym}».', '¡Sonaba como una maraca! Y ayer dejó de ir: «{sym}». Esto no venía así.'],
     cold: ['Funcionó tres días. Luego a ratos. Y ahora: «{sym}». En otro taller me dicen que la soldadura estaba "fría".', 'Iba y venía según le diese el aire, hasta que hizo un chispazo. Ahora: «{sym}».', 'Una semana me ha durado tu arreglo. Una. Y encima ahora: «{sym}».'],
+    extra: ['Me lo diste por bueno y a los tres días: «{sym}». En otro sitio me dicen que eso ya estaba así cuando lo abriste. ¿No lo viste?', 'Arreglaste una cosa y te callaste otra. Ahora: «{sym}». Eso se avisa.', 'Dos días. Dos. Y ahora «{sym}». Me dicen que se veía a simple vista al abrirlo.'],
     damage: ['Desde que me lo devolviste hacía cosas raras, y ahora: «{sym}». Aquí dentro hay algo chamuscado.', 'Me lo diste "arreglado" y con una pieza marcada. Ha acabado de romperse: «{sym}».', 'Ya me pareció que algo crujía. Pues se ha roto del todo: «{sym}».']
   };
   T.backFixed = ['Bueno. Esta vez parece que sí. Gracias por dar la cara.', 'Vale, ahora funciona. Pero me has hecho venir dos veces.', 'Al menos lo has arreglado sin cobrarme. Algo es algo.'];
@@ -72,15 +73,28 @@
 
   /* ---------- averías que se confunden entre sí ---------- */
   const GROUPS = { bulb: ['bulb-led', 'bulb-driver'], remote: ['remote-cells', 'remote-spring', 'remote-ir'], laptop: ['laptop-bat', 'laptop-jack'],
+    watch: ['watch-battery', 'watch-wet'], rtr: ['router-cap', 'router-jack'], drone: ['drone-motor', 'drone-sand'],
     pad: ['pad-battery', 'pad-usb'], hh: ['hh-battery', 'hh-usb'], phone: ['phone-battery', 'phone-sub'], spk: ['spk-battery', 'spk-usb'],
     mobo: ['mobo-cap', 'mobo-fet'], lheat: ['laptop-fan', 'laptop-dust'], hheat: ['hh-fan', 'hh-dust'], cheat: ['con-fan', 'con-dust'], pad2: ['pad-drift', 'pad-sticky'] };
   Object.keys(GROUPS).forEach((g) => GROUPS[g].forEach((id) => { const f = G.faultById(id); if (f) f.grp = g; }));
   const CAUSE = { 'bulb-led': 'LED fundido', 'bulb-driver': 'Driver averiado', 'remote-cells': 'Pilas agotadas', 'remote-spring': 'Contactos sulfatados', 'remote-ir': 'LED infrarrojo',
     'laptop-jack': 'Conector de carga (resoldar)', 'mobo-cap': 'Condensador hinchado', 'mobo-fet': 'MOSFET en corto', 'laptop-fan': 'Ventilador roto (cambiar)', 'laptop-dust': 'Polvo acumulado (limpiar)', 'hh-fan': 'Ventilador roto (cambiar)', 'hh-dust': 'Polvo acumulado (limpiar)',
-    'con-fan': 'Ventilador roto (cambiar)', 'con-dust': 'Polvo acumulado (limpiar)', 'pad-drift': 'Joystick gastado (cambiar)', 'pad-sticky': 'Suciedad pegajosa (limpiar)', 'mouse-dirty': 'Sensor sucio (limpiar)' };
+    'con-fan': 'Ventilador roto (cambiar)', 'con-dust': 'Polvo acumulado (limpiar)', 'pad-drift': 'Joystick gastado (cambiar)', 'pad-sticky': 'Suciedad pegajosa (limpiar)', 'mouse-dirty': 'Sensor sucio (limpiar)',
+    'router-dust': 'Polvo acumulado (limpiar)', 'router-ant': 'Antena interna partida', 'router-cap': 'Condensador seco', 'router-jack': 'Conector de alimentación', 'watch-wet': 'Corrosión por agua (ultrasonidos)',
+    'watch-motor': 'Motor de vibración', 'drone-motor': 'Motor quemado', 'drone-battery': 'Batería de vuelo hinchada', 'drone-sand': 'Arena en la controladora (limpiar)', 'phone-wet': 'Corrosión por líquido (ultrasonidos)', 'laptop-wet': 'Corrosión por café (ultrasonidos)' };
   G.causeName = (f) => CAUSE[f.id] || G.devices[f.dev].byId[[].concat(f.part)[0]].name;
   G.partCost = (f) => (f.fix === 'reflow' || f.fix === 'clean' ? 0 : G.devices[f.dev].byId[[].concat(f.part)[0]].price);
   T.diagWait = ['Vale, ábrelo. Pero no me lo destroces, ¿eh?', 'Mira lo que quieras, yo espero aquí.', '¿Y eso se cobra? Bueno, mira a ver.', 'Ábrelo, ábrelo. A ver qué sorpresa hay.'];
+
+  /* ---------- segunda avería, compradores y venta cruzada ---------- */
+  T.extraYes = ['Ya que está abierto, arréglalo todo.', 'Uf… Vale, hazlo. Mejor ahora que dentro de un mes.', 'Gracias por avisar. Adelante con las dos cosas.', 'Si hay que hacerlo, se hace. Dale.'];
+  T.extraNo = ['No, no. Solo lo que hablamos.', 'Eso ya lo miraré otro día. Arregla lo primero.', '¿Más dinero? Ni hablar: lo acordado y ya.', 'Déjalo como está, con lo otro me vale.'];
+  T.buyAsk = ['Hola, ¿tenéis {n}?', 'Buenas. Busco {n}, ¿te queda?', 'Me han dicho que aquí vendéis {n}.', 'Una pregunta rápida: ¿tienes {n}?', 'Vengo solo a por {n}, si tienes.'];
+  T.buyThanks = ['¡Justo lo que buscaba! Gracias.', 'Perfecto, me lo llevo.', 'Qué bien, me ahorras ir al centro comercial.', 'Genial. Toma, cóbrate.'];
+  T.buyNone = ['Vaya. Otra vez será.', 'Qué pena. Miraré en otro sitio.', 'Pues nada… A ver si lo traes.', 'Lástima. Pensaba que lo tendrías.'];
+  T.upYes = ['Pues mira, sí. Me lo llevo también.', 'Venga, ya que estoy aquí.', 'Buena idea, me hacía falta.', 'Ponlo en la cuenta.'];
+  T.upNo = ['No, gracias. Con el arreglo me vale.', 'Hoy no, que voy justo.', 'Otro día, gracias.', 'Ya tengo, gracias.'];
+  T.cardPay = ['Te pago con tarjeta.', '¿Tienes datáfono? Perfecto.', 'Con tarjeta, que no llevo suelto.'];
 
   T.urgent = ['Y lo necesito para YA: pago lo que haga falta.', 'Me corre muchísima prisa, espero aquí mismo. Te pago un extra.', 'Tengo el coche en doble fila: si me lo haces ahora, te doy un plus.', 'Lo necesito en diez minutos. No es broma. Pago más.'];
   T.urgentNoDiag = ['No tengo tiempo para que lo abras «a ver»: dime un precio.', 'Nada de mirar con calma: precio y a trabajar.'];
@@ -100,7 +114,9 @@
     accused: ['Me acusó de pagarle de menos delante de todo el mundo. Estaba justo.', 'Buen arreglo, pero me trató de ladrón al cobrar. Qué necesidad.'],
     debtout: ['Por una tontería que le debía no quiso ni atenderme.', 'Muy poca mano izquierda con los clientes de siempre.'],
     cheap: ['¡Y encima baratísimo! No sé cómo le salen las cuentas.', 'Precio de amigo sin conocerme de nada. Un diez.'],
-    pricey: ['Buen arreglo, pero se sube a la parra con los precios.', 'Funciona, sí. Pero menudo sablazo.']
+    pricey: ['Buen arreglo, pero se sube a la parra con los precios.', 'Funciona, sí. Pero menudo sablazo.'],
+    shop: ['Tenían justo lo que buscaba y sin tener que ir al centro.', 'Además de arreglar, venden cosas útiles. Muy apañado.', 'Entré a por un cable y salí encantado con el trato.'],
+    honest: ['Encontró otro fallo, me avisó y no me cobró de más. Honradez de la buena.', 'Me arregló una segunda cosa sin cobrarla. Así se gana a un cliente.']
   };
   T.review.regular = ['Vuelvo siempre. Por algo será.', 'Mi taller de confianza desde hace tiempo.', 'Ya ni pregunto precio en otro sitio.'];
   G.rating = (s) => { const r = (s.reviews || []).slice(-10); return r.length ? r.reduce((a, x) => a + x.s, 0) / r.length : null; };

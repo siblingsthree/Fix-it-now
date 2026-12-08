@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const G = window.G, A = G.art, TAU = Math.PI * 2;
-  const rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const rgb = (h) => h[0] === '#' ? [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)] : h.match(/\d+/g).slice(0, 3).map(Number); // admite #rrggbb y rgb(r,g,b)
   const mix = (a, b, t) => { const x = rgb(a), y = rgb(b); return 'rgb(' + x.map((v, i) => Math.round(v + (y[i] - v) * t)).join(',') + ')'; };
 
   function view(c, th, k) {
@@ -325,6 +325,94 @@
   };
 
   // dibuja el aparato con el origen en el centro de su base, sobre el mostrador
+  /* ---------- router WiFi ---------- */
+  H.router = function (c) {
+    const V = view(c, 0.5, 0.5), body = rrp(c, -130, -76, 260, 152, 20), hgt = 34;
+    V.shadow(body, 18);
+    V.solid(0, hgt, body, '#8f949c', '#e2e4e8', () => { c.fillStyle = A.lg(c, -130, -76, 130, 76, [[0, '#f7f8fa'], [1, '#dcdfe4']]); c.fill(); c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.5; c.stroke(); });
+    V.top(hgt, () => {
+      c.fillStyle = 'rgba(0,0,0,.2)'; for (let r = 0; r < 5; r++) for (let q = 0; q < 13; q++) { A.rr(c, -102 + q * 16, -44 + r * 11, 11, 4, 2); c.fill(); }
+      A.text(c, 'ONDA', 0, 44, 20, 'rgba(0,0,0,.2)', 'center', '800');
+    });
+    V.front(76, () => {
+      c.fillStyle = '#2a2c31'; A.rr(c, -52, -25, 104, 15, 7.5); c.fill();
+      for (let i = 0; i < 5; i++) { c.fillStyle = i === 3 ? '#ffbe46' : '#5aff8c'; A.circle(c, -32 + i * 16, -17.5, 3); c.fill(); }
+    });
+    V.right(130, () => { c.fillStyle = 'rgba(0,0,0,.14)'; c.fillRect(-60, -hgt, 120, hgt); });
+    [-98, 98].forEach((x) => {
+      V.solid(hgt, hgt + 8, circ(c, x, -60, 10), '#33363c', '#5b6068');
+      V.solid(hgt + 8, 176, circ(c, x, -60, 6.5), '#101114', '#3c4047', fill(c, '#555a63'));
+    });
+  };
+
+  /* ---------- reloj inteligente ---------- */
+  H.watch = function (c) {
+    c.save(); c.scale(1.25, 1.25);
+    const V = view(c, 0.62, 0.52), strap = rrp(c, -30, -150, 60, 300, 14), body = rrp(c, -46, -52, 92, 104, 26);
+    V.shadow(strap, 10);
+    V.solid(0, 5, strap, '#131417', '#33363d', () => { c.fillStyle = A.lg(c, -30, 0, 30, 0, [[0, '#2b2e34'], [0.5, '#474b55'], [1, '#25282d']]); c.fill(); });
+    V.top(5, () => { c.fillStyle = 'rgba(0,0,0,.55)'; for (let k = 0; k < 5; k++) { A.rr(c, -5, 78 + k * 13, 10, 5, 2.5); c.fill(); } });
+    V.solid(0, 17, body, '#565b63', '#c9cdd3', () => { c.fillStyle = '#060708'; c.fill(); c.strokeStyle = '#e4e7eb'; c.lineWidth = 2; c.stroke(); });
+    V.top(17, () => {
+      A.rr(c, -40, -46, 80, 92, 21); c.fillStyle = A.lg(c, -40, -46, 40, 46, [[0, '#1b2230'], [1, '#07090c']]); c.fill();
+      A.rr(c, -40, -46, 80, 92, 21); glare(c, -40, -46, 80, 92);
+      A.text(c, '10:09', 0, -8, 23, '#e9f1ff', 'center', '700'); A.text(c, '♥ 72', 0, 18, 10, '#ff6b6b', 'center', '700');
+    });
+    V.right(46, () => { c.fillStyle = '#aeb3ba'; A.rr(c, -12, -13, 24, 8, 3); c.fill(); });
+    c.restore();
+  };
+
+  /* ---------- dron ---------- */
+  H.drone = function (c) {
+    const V = view(c, 0.6, 0.5), M = [[-108, -108, 0.4], [108, -108, 1.9], [-108, 108, 1.2], [108, 108, 2.6]].sort((a, b) => V.depth(a[0], a[1]) - V.depth(b[0], b[1]));
+    V.top(0, () => { c.save(); A.shadow(c, 16, 6, 'rgba(0,0,0,.55)'); c.fillStyle = 'rgba(0,0,0,.4)'; A.rr(c, -44, -54, 88, 108, 24); c.fill(); M.forEach((m) => { A.circle(c, m[0], m[1], 34); c.fill(); }); c.restore(); });
+    M.forEach((m) => V.solid(0, 22, circ(c, m[0], m[1], 5), '#0d0e10', '#2b2e34'));
+    M.forEach((m) => { V.line([[0, 0, 26], [m[0], m[1], 24]], '#191b1f', 15); V.line([[0, 0, 28], [m[0], m[1], 26]], '#34373e', 9); });
+    const motor = (m) => {
+      V.solid(22, 38, circ(c, m[0], m[1], 16), '#17181c', '#4a4e56', fill(c, '#5d626b'));
+      V.solid(38, 42, circ(c, m[0], m[1], 5.5), '#7a1512', '#e0483c', fill(c, '#f0584f'));
+      V.top(42, () => {
+        c.fillStyle = 'rgba(20,22,26,.16)'; A.circle(c, m[0], m[1], 56); c.fill();
+        c.save(); c.translate(m[0], m[1]); c.rotate(m[2]); c.fillStyle = 'rgba(16,17,20,.9)'; c.beginPath(); c.ellipse(0, 0, 56, 6.5, 0, 0, TAU); c.fill(); c.restore();
+      });
+    };
+    M.slice(0, 2).forEach(motor);
+    const body = rrp(c, -40, -52, 80, 104, 24);
+    V.solid(16, 46, body, '#8a8f97', '#e6e8ec', () => { c.fillStyle = A.lg(c, -40, -52, 40, 52, [[0, '#fafbfc'], [1, '#dfe2e6']]); c.fill(); c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 1.5; c.stroke(); });
+    V.top(46, () => { A.text(c, 'MILANO', 0, 0, 12, 'rgba(0,0,0,.28)', 'center', '800'); c.fillStyle = '#5aff8c'; A.circle(c, -18, -38, 2.6); c.fill(); A.circle(c, 18, -38, 2.6); c.fill(); });
+    V.front(52, () => { c.fillStyle = '#1a1c20'; A.rr(c, -20, -42, 40, 22, 8); c.fill(); c.fillStyle = A.rg(c, 0, -31, 1, 8, [[0, '#4a6fa5'], [1, '#0b1018']]); A.circle(c, 0, -31, 8); c.fill(); });
+    M.slice(2).forEach(motor);
+  };
+
+  /* ---------- producto en venta sobre el mostrador: bote o caja con su etiqueta ---------- */
+  A.good = function (c, g) {
+    c.save();
+    const V = view(c, 0.5, 0.5), col = g.col || '#888888';
+    if (g.kind === 'can') {
+      const body = circ(c, 0, 0, 30);
+      V.shadow(body, 14);
+      V.solid(0, 132, body, A.shade(col, -0.4), col);
+      V.solid(50, 98, body, '#cfd4db', '#ffffff');
+      V.solid(132, 140, circ(c, 0, 0, 22), '#9aa0a9', '#e6e9ee');
+      V.solid(140, 154, circ(c, 0, 0, 10), '#8a1f18', '#e0483c', fill(c, '#f0584f'));
+      // la etiqueta mira al cliente: se rotula en pantalla, centrada en el cilindro
+      A.text(c, 'AIRE', 0, -66, 15, A.shade(col, -0.3), 'center', '800'); A.text(c, 'comprimido', 0, -50, 7, '#333', 'center', '600');
+    } else {
+      const big = g.cost >= 100, w = big ? 170 : 112, d = big ? 40 : 58, h = big ? 150 : 96, body = rrp(c, -w / 2, -d / 2, w, d, 4);
+      V.shadow(body, 16);
+      V.solid(0, h, body, A.shade(col, -0.45), A.shade(col, -0.1), () => { c.fillStyle = A.shade(col, 0.2); c.fill(); });
+      V.front(d / 2, () => {
+        c.fillStyle = A.lg(c, -w / 2, 0, w / 2, 0, [[0, A.shade(col, 0.1)], [1, A.shade(col, -0.18)]]); c.fillRect(-w / 2, -h, w, h);
+        c.fillStyle = 'rgba(255,255,255,.93)'; A.rr(c, -w / 2 + 8, -h * 0.66, w - 16, h * 0.4, 4); c.fill();
+        const words = g.name.split(' '), lines = ['']; words.forEach((x) => { const i = lines.length - 1; if ((lines[i] + ' ' + x).trim().length > (big ? 20 : 13) && lines[i]) lines.push(x); else lines[i] = (lines[i] + ' ' + x).trim(); });
+        lines.slice(0, 2).forEach((ln, i, arr) => A.text(c, ln, 0, -h * 0.46 + (i - (arr.length - 1) / 2) * 13, 10.5, '#1d1f24', 'center', '800'));
+        c.fillStyle = 'rgba(255,255,255,.3)'; c.fillRect(-w / 2 + 8, -h * 0.16, w * 0.5, 4); c.fillRect(-w / 2 + 8, -h * 0.1, w * 0.3, 3);
+      });
+      V.right(w / 2, () => { c.fillStyle = 'rgba(0,0,0,.28)'; c.fillRect(-d / 2, -h, d, h); });
+    }
+    c.restore();
+  };
+
   A.hero = function (c, id) { const fn = H[id]; if (!fn) return false; c.save(); fn(c); c.restore(); return true; };
   A.heroBox = { w: 520, h: 400, ox: 260, oy: 290 }; // lienzo de caché y posición del origen
 })();

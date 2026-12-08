@@ -9,7 +9,7 @@
   const now = () => performance.now();
   const ease = (t) => 1 - Math.pow(1 - G.clamp(t, 0, 1), 3);
   const CLOSED = { on: true, plugged: true, faulty: false, pads: null };
-  const SHORT = { hand: 'Manos', ph: 'Phillips', spudger: 'Palanca', precision: 'Precisión', tweezers: 'Pinzas', brush: 'Brocha', multimeter: 'Multímetro', lupa: 'Lupa', iron: 'Soldador', hotair: 'Aire caliente', microscope: 'Microscopio' };
+  const SHORT = { hand: 'Manos', ph: 'Phillips', spudger: 'Palanca', precision: 'Precisión', tweezers: 'Pinzas', brush: 'Brocha', multimeter: 'Multímetro', lupa: 'Lupa', iron: 'Soldador', hotair: 'Aire caliente', ultra: 'Ultrasonidos', thermal: 'Térmica', microscope: 'Microscopio', air: 'Aire' };
   const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   const st = () => G.state;
 
@@ -31,7 +31,7 @@
         if (loose) { c.save(); c.translate(4, -4); c.rotate(0.02); }
         p.draw(c, s, env);
         if (s.faulty && p.defect && env.fine >= p.defectLevel) p.defect(c, s, env);
-        if (s.dirty && p.kind === 'board') A.grime(c, p.shape);
+        if (s.dirty === 'wet') A.wet(c, p.shape); else if (s.dirty && p.kind === 'board') A.grime(c, p.shape);
         if (loose) c.restore();
       } else if (p.footprint) p.footprint(c);
       if (p.pads && p.heat === 'iron') p.pads.forEach((pd, i) => A.pad(c, pd.x, pd.y, pd.r, s.on ? (s.pads ? s.pads[i] : 'ok') : 'open', env.fine));
@@ -49,8 +49,8 @@
   }
   /* Canto 3D del aparato en el taller: la silueta de la base extruida hacia abajo (proyección oblicua).
      La cara superior no se mueve, así que los toques siguen cayendo donde se ve la pieza. */
-  const DEPTH = { remote: 16, laptop: 12, pad: 24, handheld: 16, phone: 10, mouse: 24, speaker: 30, console: 30 };
-  const WALL = { remote: ['#08090a', '#2a2c31'], laptop: ['#101113', '#4a4e56'], pad: ['#08090b', '#2c3038'], handheld: ['#08090b', '#2b2e35'], phone: ['#0b1626', '#2f5388'], mouse: ['#08090a', '#34373d'], speaker: ['#090d18', '#2b3854'], console: ['#08090a', '#2c2e33'] };
+  const DEPTH = { router: 26, remote: 16, laptop: 12, pad: 24, handheld: 16, phone: 10, mouse: 24, speaker: 30, console: 30 };
+  const WALL = { router: ['#7d828a', '#d3d6db'], remote: ['#08090a', '#2a2c31'], laptop: ['#101113', '#4a4e56'], pad: ['#08090b', '#2c3038'], handheld: ['#08090b', '#2b2e35'], phone: ['#0b1626', '#2f5388'], mouse: ['#08090a', '#34373d'], speaker: ['#090d18', '#2b3854'], console: ['#08090a', '#2c2e33'] };
   const walls = new Map();
   function wall(dev, ppu, w, h) {
     const d = DEPTH[dev.id]; if (!d) return null;
@@ -77,7 +77,7 @@
     k.setTransform(1, 0, 0, 1, 0, 0); k.clearRect(0, 0, w, h);
     const wl = wall(dev, ppu, w, h); if (wl) k.drawImage(wl, 0, 0);
     k.setTransform(ppu, 0, 0, ppu, M * ppu, M * ppu);
-    drawDevice(k, dev, job, { fine, wall: !!wl, powered: fine ? false : job.testedOk, on: (id) => job.st[id].on });
+    drawDevice(k, dev, job, { fine, wall: !!wl, powered: fine ? false : job.testedOk && !B.test, on: (id) => job.st[id].on });
     L.sig = sig; L.ppu = ppu; L.job = job; L.fine = fine;
     return L.cv;
   }
@@ -89,8 +89,17 @@
     $('#money').textContent = G.eur(s.money); $('#money').style.color = s.money < 0 ? '#ff8f8f' : '';
     $('#rep').textContent = '★ ' + G.fmtRating(G.rating(s));
     $('#day').textContent = 'Día ' + s.day;
-    const canBuy = G.tools.some((t) => !s.tools.includes(t.id) && t.price <= s.money);
+    const canBuy = G.tools.some((t) => !s.tools.includes(t.id) && t.price <= s.money) || G.goalsReady(s).length > 0;
     $('#btnStore').classList.toggle('ping', canBuy && scene === 'counter');
+    if (hud.last != null && Math.abs(s.money - hud.last) >= 0.01 && scene === 'counter') floater(s.money - hud.last);
+    hud.last = s.money;
+  }
+  // el dinero que entra o sale flota un momento junto a la caja
+  function floater(d) {
+    const el = document.createElement('div'); el.className = 'float ' + (d > 0 ? 'pos' : 'neg'); el.textContent = (d > 0 ? '+' : '−') + G.eur(Math.abs(d));
+    const r = $('#money').getBoundingClientRect(), a = app.getBoundingClientRect(), n = document.querySelectorAll('.float').length; // varios seguidos se apilan
+    el.style.left = (r.left - a.left) + 'px'; el.style.top = (r.bottom - a.top + 4 + n * 30) + 'px';
+    app.appendChild(el); setTimeout(() => el.remove(), 1500);
   }
   let sheetBack = null;
   function sheet(html, back) {
@@ -168,7 +177,7 @@
   }
   function startReturn(p) {
     A.dropCache('person:');
-    C.cust = Object.assign({}, p.cust, { id: ++custSeq }); C.ret = p; C.urgent = false; C.fault = escalate(p); C.shown = C.fault; C.guess = null; C.job = null; C.diag = false; C.level = 'warranty'; C.quote = 0;
+    C.cust = Object.assign({}, p.cust, { id: ++custSeq }); C.ret = p; C.urgent = false; C.extra = null; C.buy = null; C.fault = (p.ret && G.faultById(p.ret)) || escalate(p); C.shown = C.fault; C.guess = null; C.job = null; C.diag = false; C.level = 'warranty'; C.quote = 0;
     C.phase = 'enter'; C.t0 = now(); C.mood = 'angry'; C.result = null;
     bubble('', ''); btns([]); G.sfx('bell'); hud(); G.saveState();
     setTimeout(() => {
@@ -183,7 +192,7 @@
   const custData = () => ({ name: C.cust.name, look: C.cust.look, pers: C.cust.pers, gen: C.cust.gen });
   function startDebt(p) {
     A.dropCache('person:');
-    C.cust = Object.assign({}, p.cust, { id: ++custSeq }); C.debt = p; C.ret = null; C.level = ''; C.urgent = false; C.fault = pickFault(); C.shown = C.fault; C.guess = null; C.job = null; C.diag = false; C.line = G.pick(C.fault.lines);
+    C.cust = Object.assign({}, p.cust, { id: ++custSeq }); C.debt = p; C.ret = null; C.level = ''; C.urgent = false; C.extra = null; C.buy = null; C.fault = pickFault(); C.shown = C.fault; C.guess = null; C.job = null; C.diag = false; C.line = G.pick(C.fault.lines);
     C.phase = 'enter'; C.t0 = now(); C.mood = 'neutral'; C.result = null;
     bubble('', ''); btns([]); G.sfx('bell'); hud(); G.saveState();
     setTimeout(() => {
@@ -219,7 +228,7 @@
   function startCustomer() {
     const s0 = st(), pi = (s0.pending || []).findIndex((p) => s0.served >= p.due);
     if (pi >= 0) { const p = s0.pending.splice(pi, 1)[0]; return p.type === 'debt' ? startDebt(p) : startReturn(p); }
-    C.ret = null; C.debt = null; C.level = '';
+    C.ret = null; C.debt = null; C.level = ''; C.buy = null; C.extra = null;
     C.fault = pickFault(); C.shown = C.fault; C.guess = null; C.job = null; C.diag = false;
     // a veces el cliente describe una avería y por dentro es otra del mismo grupo
     if (groupOk(C.fault) && Math.random() < 0.3) {
@@ -232,7 +241,9 @@
       if (fits.length) { C.line = G.pick(fits); A.dropCache('person:'); C.cust = { id: ++custSeq, name: rg.name, look: rg.look, pers: rg.pers, gen: rg.gen + 0.15, reg: true }; }
     }
     if (!C.cust) C.cust = makeCustomer(TK.traits(C.shown, C.line));
-    C.urgent = !s0.tutorial && s0.done >= 3 && !missingTools(C.fault).length && Math.random() < 0.15;
+    C.urgent = !s0.tutorial && s0.done >= 3 && !missingTools(C.fault).length && Math.random() < (G.hasSvc('express') ? 0.3 : 0.15);
+    // a veces el aparato esconde una segunda avería que nadie ha mencionado
+    if (!s0.tutorial && s0.done >= 4 && !C.urgent && !missingTools(C.fault).length && Math.random() < 0.3) { const ex = G.extraFor(C.fault, s0.tools, G.tierOf(s0.rep)); if (ex.length) C.extra = G.pick(ex); }
     C.phase = 'enter'; C.t0 = now(); C.mood = 'neutral'; C.result = null;
     bubble('', ''); btns([]); G.sfx('bell'); hud();
     setTimeout(() => {
@@ -250,18 +261,22 @@
   function nextOrDay() {
     const s = st();
     if (s.dayServed >= (s.dayCap || 4)) {
-      const T = G.tierOf(s.rep), avg = G.rating(s), cap = G.dayCapFor(s);
-      const rentDue = s.day % G.RENT_DAYS === 0, rentAmt = G.RENT * T * G.RENT_DAYS, left = G.RENT_DAYS - (s.day % G.RENT_DAYS);
+      const T = G.tierOf(s.rep), avg = G.rating(s), cap = G.dayCapFor(s), R = G.rentFor(s);
+      const rentDue = s.day % G.RENT_DAYS === 0, rentAmt = R.total, left = G.RENT_DAYS - (s.day % G.RENT_DAYS);
       if (s.rentDay !== s.day) {
         s.rentDay = s.day; s.dayRent = rentDue ? rentAmt : 0; s.rentLate = false;
+        s.dayHelper = G.hasSvc('helper') ? 18 + Math.floor(Math.random() * 13) : 0; s.money = G.cents(s.money + s.dayHelper);
         if (rentDue) { s.money = G.cents(s.money - rentAmt); if (s.money < 0) { s.rentLate = true; s.rep = Math.max(0, s.rep - 1); } }
         G.saveState(); hud();
       }
-      const rent = s.dayRent || 0, earned = G.cents(s.dayEarned - rent), next = G.TIERS[T];
-      sheet('<h2>Fin del día ' + s.day + '</h2><p>Has atendido a ' + s.dayServed + ' clientes.</p>' +
-        '<div class="sum"><span>Beneficio de los encargos</span><span class="' + (s.dayEarned >= 0 ? 'pos' : 'neg') + '">' + G.eur(s.dayEarned) + '</span></div>' +
-        (rentDue ? '<div class="sum"><span>Alquiler, luz y consumibles (' + G.RENT_DAYS + ' días)</span><span class="neg">−' + G.eur(rent) + '</span></div>'
-          : '<div class="sum"><span>Alquiler: ' + G.eur(rentAmt) + ' en ' + left + ' día' + (left > 1 ? 's' : '') + '</span><span class="muted">pendiente</span></div>') +
+      const rent = s.dayRent || 0, sales = s.daySales || 0, helper = s.dayHelper || 0, jobs = G.cents(s.dayEarned - sales), earned = G.cents(s.dayEarned + helper - rent), next = G.TIERS[T];
+      const rentName = 'Alquiler de «' + G.localOf(s).name + '»' + (R.fees ? ' y servicios' : '');
+      sheet('<h2>Fin del día ' + s.day + '</h2><p>Has atendido a ' + s.dayServed + ' clientes' + (s.dayBuyers ? ' y a ' + s.dayBuyers + ' comprador' + (s.dayBuyers > 1 ? 'es' : '') : '') + '.</p>' +
+        '<div class="sum"><span>Beneficio de los encargos</span><span class="' + (jobs >= 0 ? 'pos' : 'neg') + '">' + G.eur(jobs) + '</span></div>' +
+        (sales ? '<div class="sum"><span>Venta de productos</span><span class="pos">+' + G.eur(sales) + '</span></div>' : '') +
+        (helper ? '<div class="sum"><span>Encargos del aprendiz</span><span class="pos">+' + G.eur(helper) + '</span></div>' : '') +
+        (rentDue ? '<div class="sum"><span>' + rentName + ' (' + G.RENT_DAYS + ' días)</span><span class="neg">−' + G.eur(rent) + '</span></div>'
+          : '<div class="sum"><span>' + rentName + ': ' + G.eur(rentAmt) + ' en ' + left + ' día' + (left > 1 ? 's' : '') + '</span><span class="muted">pendiente</span></div>') +
         (s.rentLate ? '<p class="neg">No llegas al alquiler: quedas en números rojos y el casero lo va contando por el barrio (−1 fama). No podrás comprar herramientas hasta recuperarte.</p>' : '') +
         '<div class="sum total"><span>Caja del día</span><span class="' + (earned >= 0 ? 'pos' : 'neg') + '">' + G.eur(earned) + '</span></div>' +
         '<p class="muted">Valoración ' + (avg == null ? 'sin reseñas aún' : '★ ' + G.fmtRating(avg)) + ': mañana entrarán ' + cap + ' clientes.</p>' +
@@ -269,9 +284,50 @@
         '<button class="big" data-act="newday">Abrir mañana</button><button class="big alt" data-act="store">Ir a la tienda</button>');
       return;
     }
-    startCustomer();
+    if (buyerDue()) startBuyer(); else startCustomer();
   }
-  ACT.newday = () => { const s = st(); s.day++; s.dayServed = 0; s.dayEarned = 0; s.dayCap = G.dayCapFor(s); G.saveState(); G.cloud.touch(); closeSheet(); hud(); startCustomer(); };
+  ACT.newday = () => { const s = st(); s.day++; s.dayServed = 0; s.dayEarned = 0; s.daySales = 0; s.dayBuyers = 0; s.dayHelper = 0; s.dayCap = G.dayCapFor(s); G.saveState(); G.cloud.touch(); closeSheet(); hud(); startCustomer(); };
+
+  /* ---------- compradores: entran a por un producto y no gastan turno de reparación ---------- */
+  function buyerDue() {
+    const s = st();
+    if (C.lastBuyer) { C.lastBuyer = false; return false; }
+    if (s.tutorial || s.done < 2 || (s.dayBuyers || 0) >= G.buyersCap(s)) return false;
+    return Math.random() < (G.goodsCount(s) > 0 ? 0.42 : 0.16);
+  }
+  const stockOf = (id) => (st().goods || {})[id] || 0;
+  function takeGood(g) { // sale un producto de la estantería y entra su precio en caja
+    const s = st(); s.goods[g.id]--; if (!s.goods[g.id]) delete s.goods[g.id];
+    s.money = G.cents(s.money + g.price); s.dayEarned = G.cents(s.dayEarned + g.price); s.daySales = G.cents((s.daySales || 0) + g.price); s.sold = (s.sold || 0) + 1;
+  }
+  function startBuyer() {
+    const s = st(), T = G.tierOf(s.rep), lv = s.local || 0;
+    const open = G.goods.filter((g) => g.tier <= T && (g.local || 0) <= lv), have = open.filter((g) => stockOf(g.id) > 0);
+    const g = have.length && Math.random() < 0.68 ? G.pick(have) : G.pick(open);
+    s.dayBuyers = (s.dayBuyers || 0) + 1; C.lastBuyer = true;
+    C.ret = null; C.debt = null; C.level = ''; C.fault = null; C.shown = null; C.extra = null; C.job = null; C.urgent = false; C.buy = g; C.sold = null;
+    C.cust = makeCustomer(); C.phase = 'enter'; C.t0 = now(); C.mood = 'neutral'; C.result = null;
+    bubble('', ''); btns([]); G.sfx('bell'); hud(); G.saveState();
+    setTimeout(() => {
+      if (C.phase !== 'enter') return;
+      C.phase = 'shop';
+      bubble(C.cust.name + ' · viene a comprar', TK.say(TK.buyAsk, { n: g.ask }));
+      btns(stockOf(g.id) ? [{ label: 'Vender ' + g.name + ' · ' + G.eur(g.price), act: 'sell' }] : [{ label: 'No me queda (se vende en Tienda › Productos)', act: 'nosell' }]);
+    }, 900);
+  }
+  ACT.sell = () => {
+    const g = C.buy; if (!g || C.phase !== 'shop' || !stockOf(g.id)) return;
+    takeGood(g); C.phase = 'sold'; C.mood = 'happy'; C.sold = { t0: now() };
+    if (Math.random() < 0.18) addReview(Math.random() < 0.7 ? 5 : 4, G.pick(TK.review.shop));
+    bubble(C.cust.name, G.pick(TK.buyThanks)); btns([]); G.sfx('coin'); G.saveState(); hud();
+    setTimeout(endBuyer, 1500);
+  };
+  ACT.nosell = () => {
+    const s = st(), g = C.buy; if (!g || C.phase !== 'shop') return;
+    s.missed = s.missed || {}; s.missed[g.id] = (s.missed[g.id] || 0) + 1; C.phase = 'sold';
+    bubble(C.cust.name, G.pick(TK.buyNone)); btns([]); G.saveState(); setTimeout(endBuyer, 1300);
+  };
+  function endBuyer() { leave(() => { C.buy = null; C.sold = null; nextOrDay(); }); }
 
   function missingTools(f) { return f.tools.filter((t) => !st().tools.includes(t)); }
   // solo hay duda razonable si podrías reparar cualquiera de las averías parecidas
@@ -282,7 +338,10 @@
     return G.faults.filter((x) => x.grp === sh.grp);
   }
   const inDiag = () => !!C.diag && C.phase === 'quote';
-  const rush = () => (C.urgent ? 1.3 : 1);
+  const rush = () => (C.urgent ? G.rushMul() : 1);
+  // segunda avería descubierta al diagnosticar: entra en el presupuesto
+  const seen2 = () => (C.job && C.job.extra && C.job.extra.state === 'quoted' ? C.job.extra.fault : null);
+  const quoteBase = (f) => Math.round((f.price + (seen2() ? seen2().price : 0)) * rush());
   function quoteSheet() {
     const sh = C.shown || C.fault, dev = G.devices[sh.dev], cands = candidates();
     if (cands.length === 1) C.guess = cands[0].id;
@@ -301,12 +360,13 @@
       sheet(h + '<button class="big alt" data-act="decline">No puedo repararlo</button>'); return;
     }
     const miss = missingTools(g), dis = miss.length ? ' disabled' : '';
-    const base = Math.round(g.price * rush()), low = Math.round(base * 0.8), fair = base, high = Math.round(base * 1.35);
+    const base = quoteBase(g), low = Math.round(base * 0.8), fair = base, high = Math.round(base * 1.35), two = seen2();
     sheet(h + (cands.length > 1 ? '<p>Presupuestas: <b>' + esc(G.causeName(g)) + '</b></p>' : '') +
+      (two ? '<p class="pos">Y además lo que has visto al abrir: <b>' + esc(G.causeName(two)) + '</b> (' + two.price + ' €, ya sumado).</p>' : '') +
       '<h3>Herramientas necesarias</h3><div class="tags"><span class="tag">✓ Manos</span>' +
       g.tools.map((t) => '<span class="tag' + (miss.includes(t) ? ' no">✗ ' : '">✓ ') + esc(G.toolById(t).name) + '</span>').join('') + '</div>' +
       (miss.length ? '<p class="neg">Te falta: ' + miss.map((t) => esc(G.toolById(t).name) + ' (' + G.eur(G.toolById(t).price) + ')').join(', ') + '. Cómprala o rechaza el encargo.</p>' : '') +
-      '<h3>Presupuesto</h3>' + (C.urgent ? '<p class="pos">⏱ Urgente: paga un 30 % más si lo entregas a tiempo.</p>' : '') + '<p class="muted">Recambio estimado: ' + G.eur(G.partCost(g)) + ' (sale de tu bolsillo).</p>' +
+      '<h3>Presupuesto</h3>' + (C.urgent ? '<p class="pos">⏱ Urgente: paga un ' + Math.round((G.rushMul() - 1) * 100) + ' % más si lo entregas a tiempo.</p>' : '') + '<p class="muted">Recambio estimado: ' + G.eur(G.cents(G.partCost(g) + (two ? G.partCost(two) : 0))) + ' (sale de tu bolsillo).</p>' +
       '<div class="prices">' +
       '<button class="price" data-act="quote" data-arg="low"' + dis + '><b>' + low + ' €</b><span>Precio amigo</span></button>' +
       '<button class="price mid" data-act="quote" data-arg="fair"' + dis + '><b>' + fair + ' €</b><span>Justo</span></button>' +
@@ -318,7 +378,7 @@
   ACT.guess = (id) => { C.guess = id; quoteSheet(); };
   ACT.reguess = () => { C.guess = null; quoteSheet(); };
   ACT.diag = () => {
-    sheetBack = null; closeSheet(); C.diag = true; C.guess = null; C.job = new G.Job(C.fault, { quote: 0 }); C.job.symShown = (C.shown || C.fault).sym;
+    sheetBack = null; closeSheet(); C.diag = true; C.guess = null; C.job = new G.Job(C.fault, { quote: 0, extra: C.extra }); C.job.symShown = (C.shown || C.fault).sym;
     bubble(C.cust.name, G.pick(TK.diagWait)); enterBench(C.job);
     toast('Diagnóstico: abre, mira y mide. Cuando lo tengas claro, pulsa «Presupuestar».');
   };
@@ -329,19 +389,19 @@
   ACT.examine = () => { C.phase = 'quote'; quoteSheet(); };
   ACT.quote = (level) => {
     const f = G.faultById(C.guess) || C.fault, s = st();
-    const base = Math.round(f.price * rush()), price = level === 'low' ? Math.round(base * 0.8) : level === 'high' ? Math.round(base * 1.35) : base;
+    const base = quoteBase(f), price = level === 'low' ? Math.round(base * 0.8) : level === 'high' ? Math.round(base * 1.35) : base;
     C.fairPrice = base;
     sheetBack = null; closeSheet(); C.level = level;
-    const avg = G.rating(s);
-    const p = level === 'low' ? 1 : level === 'fair' ? (C.diag ? 0.8 : 0.96) : G.clamp(0.4 + s.rep * 0.012 + C.cust.gen + (avg == null ? 0 : (avg - 4) * 0.1) - (C.diag ? 0.12 : 0), 0.12, 0.88);
+    const avg = G.rating(s), wait = C.diag ? (G.hasUp('coffee') ? 0.3 : 1) : 0; // esperar al diagnóstico cansa, salvo con café
+    const p = level === 'low' ? 1 : level === 'fair' ? 0.96 - 0.16 * wait : G.clamp(0.4 + s.rep * 0.012 + C.cust.gen + (avg == null ? 0 : (avg - 4) * 0.1) - 0.12 * wait + (G.hasSvc('warranty') ? 0.12 : 0), 0.12, 0.9);
     if (Math.random() <= p) {
       C.quote = price; C.mood = level === 'low' ? 'happy' : 'neutral'; C.phase = 'accepted';
       bubble(C.cust.name, TK.say(TK.accept[level], { p: price }));
       btns([{ label: 'Ir al taller', act: 'bench' }]);
     } else if (level === 'high') {
       C.mood = 'angry'; C.phase = 'haggle';
-      bubble(C.cust.name, TK.say(TK.haggle, { p: price, f: f.price }));
-      btns([{ label: 'Vale, ' + f.price + ' €', act: 'haggle', arg: 'yes' }, { label: 'No bajo el precio', act: 'haggle', arg: 'no', alt: true }]);
+      bubble(C.cust.name, TK.say(TK.haggle, { p: price, f: base }));
+      btns([{ label: 'Vale, ' + base + ' €', act: 'haggle', arg: 'yes' }, { label: 'No bajo el precio', act: 'haggle', arg: 'no', alt: true }]);
     } else {
       C.mood = 'angry'; bubble(C.cust.name, G.pick(TK.think)); btns([]);
       setTimeout(() => endVisit(), 1500);
@@ -362,14 +422,14 @@
     G.saveState();
     leave(nextOrDay);
   }
-  ACT.bench = () => { const job = C.job || new G.Job(C.fault, {}); C.job = null; job.quote = C.quote; job.symShown = (C.shown || C.fault).sym; job.guess = C.guess; C.phase = 'work';
+  ACT.bench = () => { const job = C.job || new G.Job(C.fault, { extra: C.extra }); C.job = null; job.quote = C.quote; job.symShown = (C.shown || C.fault).sym; job.guess = C.guess; C.phase = 'work';
     if (C.urgent) { const probe = new G.Job(C.fault, {}); let n = 0; while (n < 300 && !G.runStep(probe, probe.solve(G.tools.map((t) => t.id))).done) n++; job.urgent = { limit: 35 + n * 5, t0: now(), late: false }; }
     enterBench(job); };
 
   function afterJob(job, abandoned) {
     const s = st(), r = abandoned ? { works: false, stars: 0, mistakes: [], missingScrews: 0, pay: 0, tip: 0, spent: job.spent, net: -job.spent, rep: -1, abandoned: true } : job.result();
     if (r.works && C.level === 'low') r.rep += 1;
-    if (job.urgent && r.pay > 0) { const plain = Math.round(r.pay / 1.3); if (job.urgent.late || (now() - job.urgent.t0) / 1000 > job.urgent.limit) { r.late = true; r.pay = plain; r.tip = 0; } else r.rush = r.pay - plain; }
+    if (job.urgent && r.pay > 0) { const plain = Math.round(r.pay / G.rushMul()); if (job.urgent.late || (now() - job.urgent.t0) / 1000 > job.urgent.limit) { r.late = true; r.pay = plain; r.tip = 0; } else r.rush = r.pay - plain; }
     const ret = C.ret, first = s.tutorial && s.done === 0;
     if (ret) { C.ret = null; r.warranty = true; r.pay = 0; r.tip = 0; if (r.works) r.rep = 0; else { r.refund = ret.paid; r.rep = -3; } } // garantía: no se cobra; si falla, se reembolsa
     scene = 'counter'; $('#benchUI').classList.add('hidden'); $('#counterUI').classList.remove('hidden'); $('#hud').classList.remove('hidden');
@@ -386,6 +446,9 @@
       if (debt.honest) { r.debtPaid = debt.owed; r.tip = Math.max(r.tip, Math.max(1, Math.round(r.pay * 0.15))); C.pay.revAdj = 1; C.mood = 'happy'; bubble(C.cust.name, G.pick(TK.debtPays)); cashStep(false); }
       else { r.debtLost = debt.owed; r.unpaid = r.pay - Math.round(r.pay * 0.5); r.pay -= r.unpaid; r.tip = 0; C.mood = 'neutral'; bubble(C.cust.name, TK.say(TK.debtRuns, { p: r.pay })); G.sfx('fail'); setTimeout(finishJob, 2200); }
       return;
+    }
+    if (G.hasSvc('card') && Math.random() < 0.5) { // paga con tarjeta: importe exacto, sin billetes ni fiados
+      r.card = true; bubble(C.cust.name, doneLine() + ' ' + G.pick(TK.cardPay)); G.sfx('coin'); setTimeout(finishJob, 1700); return;
     }
     if (r.pay >= 10 && s.done >= 3 && !C.cust.reg && Math.random() < (TK.fiadoP[pers] || 0.1)) {
       C.phase = 'fiado'; C.mood = 'neutral'; r.tip = 0; bubble(C.cust.name, G.pick(TK.fiadoAsk));
@@ -416,6 +479,7 @@
       G.sfx('coin');
       sheet('<h2>Cobro</h2><p>A cobrar: <b>' + G.eur(r.pay) + '</b>' + (r.debtPaid ? ' + <b>' + G.eur(r.debtPaid) + '</b> que te debía' : '') + '.</p>' +
         '<p class="muted">Esto es lo que deja en el mostrador. Cuéntalo antes de cobrar:</p><div class="cash">' + cashHTML(given) + '</div>' +
+        (G.hasUp('till') ? '<p class="muted">🧾 La caja registradora marca: <b>' + G.eur(given) + '</b></p>' : '') +
         '<button class="big" data-act="cash" data-arg="ok">Está bien: cobrar</button><button class="big alt" data-act="cash" data-arg="claim">Aquí falta dinero</button>');
     }, 1200);
   }
@@ -440,7 +504,9 @@
   function finishJob() {
     const P = C.pay; if (!P) return; C.pay = null;
     const s = st(), r = P.r, job = P.job, abandoned = P.abandoned, tier0 = G.tierOf(s.rep);
-    r.net = G.cents(r.pay + r.tip - r.spent - (r.refund || 0));
+    const sec = r.second;
+    if (sec && sec.state === 'gift' && r.works) { P.revAdj += 1; r.rep += 1; } // el detalle de la casa se agradece
+    r.net = G.cents(r.pay + r.tip - r.spent - (r.refund || 0)); r.dev = job.fault.dev;
     s.stock = s.stock || {}; r.stocked = job.leftovers().map((id) => { const k = job.dev.id + ':' + id; s.stock[k] = (s.stock[k] || 0) + 1; return job.P[id].name; });
     if (job.guess && job.guess !== job.fault.id) r.misdiag = [G.causeName(G.faultById(job.guess)), G.causeName(job.fault)];
     if (r.warranty) r.review = addReview(r.works ? 3 : 1, G.pick(r.works ? TK.review.back3 : TK.review.back1));
@@ -450,6 +516,7 @@
       if (r.works && C.level === 'high') { rs = Math.max(1, rs - 1); if (rs >= 3 && Math.random() < 0.5) txt = G.pick(TK.review.pricey); }
       rs = G.clamp(rs + P.revAdj, 1, 5);
       if (r.fiado && rs >= 4) txt = G.pick(TK.review.fiado);
+      if (sec && sec.state === 'gift' && r.works && rs >= 4) txt = G.pick(TK.review.honest);
       if (r.falseClaim) txt = G.pick(TK.review.accused);
       const cu = C.cust; s.regulars = s.regulars || [];
       if (cu && cu.reg) {
@@ -459,14 +526,21 @@
         s.regulars.push({ name: cu.name, look: cu.look, pers: cu.pers, gen: G.cents(cu.gen) }); r.newRegular = cu.name;
       }
       if (rs <= 2 || r.falseClaim || r.fiado || Math.random() < 0.75) r.review = addReview(rs, txt || (abandoned ? TK.review[2][2] : G.pick(TK.review[rs])));
-      const k = r.risk;
-      if (r.works && k && k.cause && Math.random() < k.p) {
-        s.pending = (s.pending || []).concat([{ cust: custData(), dev: job.fault.dev, fault: job.fault.id, cause: k.cause, due: s.served + 2 + Math.floor(Math.random() * 3), paid: G.cents(r.pay + r.tip) }]);
+      const k = r.risk, due = s.served + 2 + Math.floor(Math.random() * 3);
+      if (r.works && k && k.cause && Math.random() < Math.min(1, k.p * (G.hasSvc('warranty') ? 1.5 : 1))) {
+        s.pending = (s.pending || []).concat([{ cust: custData(), dev: job.fault.dev, fault: job.fault.id, cause: k.cause, due, paid: G.cents(r.pay + r.tip) }]);
+      } else if (r.works && sec && sec.state === 'ignored' && Math.random() < 0.6) { // la avería que callaste acaba dando la cara
+        s.pending = (s.pending || []).concat([{ cust: custData(), dev: job.fault.dev, fault: job.fault.id, ret: sec.fault, cause: 'extra', due, paid: G.cents(r.pay + r.tip) }]);
       }
     }
     const cashIn = G.cents(r.net + (r.debtPaid || 0));
     s.money = G.cents(s.money + cashIn); s.rep = Math.max(0, s.rep + r.rep); s.dayEarned = G.cents(s.dayEarned + cashIn); s.lastFault = job.fault.id;
-    if (r.works) { s.done++; if (r.stars === 5) s.perfect++; }
+    if (r.works) {
+      s.done++; if (r.stars === 5) s.perfect++;
+      s.kinds = s.kinds || {}; s.kinds[job.fault.id] = 1; s.devsDone = s.devsDone || {}; s.devsDone[job.fault.dev] = 1;
+      if (sec && (sec.state === 'accepted' || sec.state === 'gift' || sec.state === 'quoted')) s.kinds[sec.fault] = 1;
+      if (r.rush) s.rushOk = (s.rushOk || 0) + 1;
+    }
     if (G.tierOf(s.rep) > tier0) r.tierUp = G.tierOf(s.rep);
     const firstWin = r.works && job.fault.tier >= 5 && !s.won; if (firstWin) s.won = true;
     if (!abandoned) s.tutorial = false;
@@ -498,6 +572,15 @@
     if (r.newRegular) h += '<p class="pos">' + esc(r.newRegular) + ' se hace cliente habitual: volverá, regatea menos y nunca te la juega al pagar.</p>';
     if (r.lostRegular) h += '<p class="neg">Has perdido a ' + esc(r.lostRegular) + ' como cliente habitual.</p>';
     if (r.misdiag) h += '<p class="muted">Presupuestaste «' + esc(r.misdiag[0]) + '» y era «' + esc(r.misdiag[1]) + '».</p>';
+    if (r.card) h += '<p class="muted">Pagó con tarjeta: importe exacto.</p>';
+    const sec = r.second;
+    if (sec) h += sec.state === 'accepted' ? '<p class="pos">Segunda avería (' + esc(sec.name) + '): el cliente aceptó ampliar ' + G.eur(sec.paid) + ' (ya incluido).</p>'
+      : sec.state === 'quoted' ? '<p class="pos">Diagnóstico completo: presupuestaste también «' + esc(sec.name) + '».</p>'
+      : sec.state === 'gift' ? '<p class="pos">Arreglaste gratis «' + esc(sec.name) + '»: +1 de fama y mejor reseña.</p>'
+      : sec.state === 'declined' ? '<p class="muted">El cliente no quiso reparar «' + esc(sec.name) + '».</p>'
+      : sec.state === 'ignored' ? '<p class="muted">Te callaste «' + esc(sec.name) + '». Si falla en su casa, volverá.</p>'
+      : !r.works && !r.abandoned ? '<p class="neg">Había una segunda avería que no encontraste: «' + esc(sec.name) + '».</p>' : '';
+    h += upsellHTML(r);
     if (r.stocked && r.stocked.length) h += '<p class="muted">Al almacén: ' + esc(r.stocked.join(', ')) + '.</p>';
     if (r.review) h += '<h3>Reseña de ' + esc(r.review.n) + '</h3>' + reviewHTML(r.review);
     if (r.tierUp) h += '<h3>Se corre la voz</h3><p>Tu fama ya atrae encargos nuevos: ' + G.TIER_NAMES[r.tierUp] + '. Mira en la Tienda qué herramientas piden.</p>';
@@ -505,6 +588,21 @@
     h += '<button class="big" data-act="nextcust">Siguiente cliente</button>';
     sheet(h);
   }
+  /* venta cruzada: tras un buen arreglo puedes ofrecer algo de la estantería que le pegue a su aparato */
+  function upsellHTML(r) {
+    C.offer = null;
+    if (!r.works || r.warranty || r.abandoned || r.stars < 3 || !C.cust) return '';
+    const opts = G.goods.filter((g) => stockOf(g.id) > 0 && (g.devs || []).includes(r.dev)); if (!opts.length) return '';
+    const g = C.offer = G.pick(opts);
+    return '<div id="upsell"><h3>Venta cruzada</h3><p class="muted">Tienes en la estantería algo que le pega. Cuanto mejor el arreglo, más fácil que se lo lleve.</p>' +
+      '<button class="big alt" data-act="upsell">Ofrecerle: ' + esc(g.name) + ' · ' + G.eur(g.price) + '</button></div>';
+  }
+  ACT.upsell = () => {
+    const g = C.offer, r = C.result, el = $('#upsell'); if (!g || !r || !el || !stockOf(g.id)) return; C.offer = null;
+    const ok = Math.random() < 0.22 + 0.11 * r.stars;
+    if (ok) { takeGood(g); G.sfx('coin'); G.saveState(); hud(); } else G.sfx('tap');
+    el.innerHTML = '<h3>Venta cruzada</h3>' + (ok ? '<p class="pos">«' + esc(G.pick(TK.upYes)) + '» Vendido: ' + esc(g.name) + ' (+' + G.eur(g.price) + ').</p>' : '<p class="muted">«' + esc(G.pick(TK.upNo)) + '»</p>');
+  };
   function reviewHTML(v) { return '<div class="review"><div class="stars sm">' + '★'.repeat(v.s) + '<i>' + '★'.repeat(5 - v.s) + '</i></div><p>«' + esc(v.t) + '»</p></div>'; }
   ACT.reviews = () => {
     if (scene !== 'counter') return;
@@ -518,7 +616,8 @@
   ACT.nextcust = () => { sheetBack = null; closeSheet(); endVisit(); };
 
   function drawCounter(t) {
-    const bg = A.cache('shop:' + Math.round(W) + 'x' + Math.round(H), W, H, (k) => A.shopScene(k, W, H));
+    const lv = st().local || 0;
+    const bg = A.cache('shop:' + lv + ':' + Math.round(W) + 'x' + Math.round(H), W, H, (k) => { A.shopLevel = lv; A.shopScene(k, W, H); });
     ctx.drawImage(bg, 0, 0, W, H);
     const cy = H * 0.66;
     if (C.cust) {
@@ -535,22 +634,47 @@
     if (C.cust && C.fault && C.phase !== 'enter' && C.phase !== 'leave') {
       const dev = G.devices[C.fault.dev], hb = A.heroBox, gy = cy + (H - cy) * 0.36;
       const hv = A.cache('hero:' + dev.id, hb.w, hb.h, (k) => { k.translate(hb.ox, hb.oy); A.hero(k, dev.id); });
-      const s = Math.min((W * 0.66) / 440, (H * 0.3) / 330);
-      ctx.drawImage(hv, W / 2 - hb.ox * s, gy - hb.oy * s, hb.w * s, hb.h * s);
+      const s = Math.min((W * 0.66) / 440, (H * 0.3) / 330), k = ease((t - C.t0 - 880) / 380); // el cliente lo posa en el tapete
+      ctx.save(); ctx.globalAlpha = G.clamp(k * 1.6, 0, 1);
+      ctx.drawImage(hv, W / 2 - hb.ox * s, gy - hb.oy * s - (1 - k) * H * 0.05, hb.w * s, hb.h * s); ctx.restore();
+    }
+    if (C.cust && C.buy && (C.phase === 'shop' || C.phase === 'sold') && (C.sold || stockOf(C.buy.id))) {
+      const g = C.buy, hb = A.heroBox, gy = cy + (H - cy) * 0.36, s = Math.min((W * 0.5) / 440, (H * 0.24) / 330);
+      const gv = A.cache('good:' + g.id, hb.w, hb.h, (k) => { k.translate(hb.ox, hb.oy); A.good(k, g); });
+      const out = C.sold ? ease((t - C.sold.t0) / 700) : 0, k = C.sold ? 1 : ease((t - C.t0 - 880) / 380); // tú lo sacas; al venderlo, se lo lleva
+      ctx.save(); ctx.globalAlpha = G.clamp(k * 1.6, 0, 1) * (1 - out);
+      ctx.drawImage(gv, W / 2 - hb.ox * s, gy - hb.oy * s + (1 - k) * H * 0.04 - out * H * 0.09, hb.w * s * (1 - out * 0.25), hb.h * s * (1 - out * 0.25)); ctx.restore();
     }
   }
 
   /* ================= tienda / menú ================= */
-  let storeNote = '';
-  function storeSheet() {
-    const s = st();
-    let h = '<h2>Tienda de herramientas</h2>' + (s.money < 0 ? '<p class="neg">Estás en números rojos: primero toca remontar.</p>' : '') + '<p class="muted">Tienes ' + G.eur(s.money) + '. Las herramientas te permiten aceptar más encargos; la fama (' + s.rep + ') decide cuáles te traen.</p>';
+  let storeNote = '', storeTab = 'tools', svcAsk = '';
+  const TABS = [['tools', 'Taller'], ['goods', 'Productos'], ['local', 'Local'], ['goals', 'Objetivos']];
+  function storeSheet(tab) {
+    if (tab) storeTab = tab;
+    const s = st(), ready = G.goalsReady(s).length;
+    let h = '<h2>Tienda</h2><div class="tabs">' + TABS.map((t) => '<button class="tab' + (t[0] === storeTab ? ' on' : '') + '" data-act="stab" data-arg="' + t[0] + '">' + t[1] + (t[0] === 'goals' && ready ? '<i>' + ready + '</i>' : '') + '</button>').join('') + '</div>' +
+      (s.money < 0 ? '<p class="neg">Estás en números rojos: primero toca remontar.</p>' : '') + '<p class="muted">Tienes <b>' + G.eur(s.money) + '</b> · fama ' + s.rep + '.</p>';
+    h += storeTab === 'goods' ? goodsTab(s) : storeTab === 'local' ? localTab(s) : storeTab === 'goals' ? goalsTab(s) : toolsTab(s);
+    h += '<button class="big alt" data-act="close">Cerrar</button>';
+    const back = C.phase === 'quote' ? quoteSheet : (st().dayServed >= (st().dayCap || 4) && C.phase === 'idle' ? nextOrDay : null);
+    sheet(h, back); $('#sheet').dataset.dismiss = '1';
+    if (storeNote) { storeNote = ''; const el = $('#perks'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' }); }
+  }
+  const buyBtn = (act, id, price, money, label) => '<button class="sbtn" data-act="' + act + '" data-arg="' + id + '"' + (price > money ? ' disabled' : '') + '>' + (label || G.eur(price)) + '</button>';
+  function toolsTab(s) {
+    let h = '<p class="muted">Las herramientas te permiten aceptar más encargos; la fama decide cuáles te traen.</p>';
     G.tools.forEach((t) => {
       const own = s.tools.includes(t.id);
       const unlocks = G.faults.filter((f) => f.tools.includes(t.id)).map((f) => G.devices[f.dev].name).filter((v, i, a) => a.indexOf(v) === i).slice(0, 3);
       h += '<div class="row"><img alt="" src="' + A.toolIconURL(t.id) + '"><div class="txt"><b>' + esc(t.name) + '</b><span>' + esc(t.desc) +
         (!own && unlocks.length ? ' Para: ' + esc(unlocks.join(', ')) + '.' : '') + '</span></div>' +
-        (own ? '<button class="sbtn own" disabled>Tuya</button>' : '<button class="sbtn" data-act="buytool" data-arg="' + t.id + '"' + (t.price > s.money ? ' disabled' : '') + '>' + t.price + ' €</button>') + '</div>';
+        (own ? '<button class="sbtn own" disabled>Tuya</button>' : buyBtn('buytool', t.id, t.price, s.money)) + '</div>';
+    });
+    h += '<h3>Equipamiento del taller</h3><p class="muted">No abre encargos nuevos, pero te hace el día más fácil.</p>';
+    G.ups.forEach((u) => {
+      h += '<div class="row"><div class="perk">' + u.ico + '</div><div class="txt"><b>' + esc(u.name) + '</b><span>' + esc(u.desc) + '</span></div>' +
+        (G.hasUp(u.id) ? '<button class="sbtn own" disabled>Tuyo</button>' : buyBtn('buyup', u.id, u.price, s.money)) + '</div>';
     });
     h += '<h3 id="perks">Mejoras con vídeo</h3>' + storeNote + '<p class="muted">No se compran: se consiguen viendo anuncios cortos' + (G.ads.isSim() ? ' (ahora mismo, anuncios de prueba)' : '') + '.</p>';
     G.perks.forEach((k) => {
@@ -560,12 +684,77 @@
     });
     const stk = Object.keys(s.stock || {});
     if (stk.length) h += '<h3>Almacén de recambios</h3>' + stk.map((k) => { const a = k.split(':'), d = G.devices[a[0]]; return '<div class="sum"><span>' + esc(d.byId[a[1]].name) + ' <span class="muted">· ' + esc(d.name) + '</span></span><span>×' + s.stock[k] + '</span></div>'; }).join('');
-    h += '<button class="big alt" data-act="close">Cerrar</button>';
-    const back = C.phase === 'quote' ? quoteSheet : (st().dayServed >= (st().dayCap || 4) && C.phase === 'idle' ? nextOrDay : null);
-    sheet(h, back); $('#sheet').dataset.dismiss = '1';
-    if (storeNote) { storeNote = ''; const el = $('#perks'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' }); }
+    return h;
   }
-  ACT.store = () => storeSheet();
+  function goodsTab(s) {
+    const T = G.tierOf(s.rep), lv = s.local || 0, n = G.goodsCount(s), cap = G.shelfCap(s), miss = s.missed || {};
+    let h = '<p class="muted">Compra al por mayor y véndelo en el mostrador. Cada día entran compradores que no gastan turno de reparación y, tras un buen arreglo, puedes ofrecer algo que le pegue al cliente.</p>' +
+      '<div class="sum"><span>Estantería</span><span' + (n >= cap ? ' class="neg"' : '') + '>' + n + ' / ' + cap + ' huecos</span></div>' +
+      '<div class="sum"><span>Productos vendidos</span><span>' + (s.sold || 0) + '</span></div>';
+    G.goods.forEach((g) => {
+      const have = (s.goods || {})[g.id] || 0, noFame = g.tier > T, noLocal = (g.local || 0) > lv, lock = noFame || noLocal;
+      h += '<div class="row' + (lock ? ' lock' : '') + '"><div class="perk" style="background:' + g.col + '">' + g.ico + '</div><div class="txt"><b>' + esc(g.name) + (have ? ' <span class="pos">×' + have + '</span>' : '') + '</b><span>' +
+        (lock ? (noLocal ? 'Necesita el local «' + esc(G.locals[g.local].name) + '».' : 'Te lo piden con fama ' + G.TIERS[g.tier - 1] + '.')
+          : 'Te cuesta ' + G.eur(g.cost) + ' · lo vendes a ' + G.eur(g.price) + ' (ganas ' + G.eur(G.cents(g.price - g.cost)) + ').' + (miss[g.id] && !have ? ' Te lo han pedido ' + miss[g.id] + (miss[g.id] > 1 ? ' veces' : ' vez') + ' sin tenerlo.' : '') + (g.note ? ' ' + esc(g.note) : '')) + '</span></div>' +
+        (lock ? '<button class="sbtn own" disabled>🔒</button>' : '<button class="sbtn" data-act="buygood" data-arg="' + g.id + '"' + (g.cost > s.money || n >= cap ? ' disabled' : '') + '>' + G.eur(g.cost) + '</button>') + '</div>';
+    });
+    return h;
+  }
+  function localTab(s) {
+    const lv = s.local || 0, L = G.localOf(s), N = G.locals[lv + 1], R = G.rentFor(s), T = G.tierOf(s.rep);
+    let h = '<h3>Tu local: ' + esc(L.name) + '</h3><p class="muted">' + esc(L.desc) + '</p>' +
+      '<div class="sum"><span>Alquiler cada ' + G.RENT_DAYS + ' días</span><span>' + G.eur(R.base) + (R.fees ? ' + ' + G.eur(R.fees) + ' de servicios' : '') + '</span></div>' +
+      '<div class="sum"><span>Clientes al día (con tu valoración)</span><span>' + G.dayCapFor(s) + '</span></div>' +
+      '<div class="sum"><span>Compradores al día, como mucho</span><span>' + G.buyersCap(s) + '</span></div>';
+    if (N) {
+      const rentN = Math.round(G.RENT * T * G.RENT_DAYS * N.rent), noFame = s.rep < N.fame;
+      h += '<h3>Mudarte a: ' + esc(N.name) + '</h3><p>' + esc(N.desc) + '</p>' +
+        '<div class="sum"><span>Traspaso (pago único)</span><span>' + G.eur(N.price) + '</span></div>' +
+        '<div class="sum"><span>El alquiler pasa de ' + G.eur(R.base) + ' a</span><span class="neg">' + G.eur(rentN) + '</span></div>' +
+        '<p class="muted">El alquiler se paga aunque el día vaya mal: si las reseñas bajan, entra menos gente y el local caro se te come la caja.</p>' +
+        '<button class="big" data-act="movelocal"' + (noFame || N.price > s.money ? ' disabled' : '') + '>' + (noFame ? 'Necesitas fama ' + N.fame : 'Mudarme · ' + G.eur(N.price)) + '</button>';
+    } else h += '<p class="pos">Ya tienes el mejor local de la ciudad.</p>';
+    h += '<h3>Servicios</h3><p class="muted">Se contratan una vez y suman una cuota a cada alquiler. Puedes darlos de baja cuando quieras (sin devolución).</p>';
+    G.services.forEach((v) => {
+      const on = G.hasSvc(v.id, s), lock = v.local > lv;
+      h += '<div class="row' + (lock ? ' lock' : '') + '"><div class="txt"><b>' + esc(v.name) + (on ? ' <span class="pos">· activo</span>' : '') + '</b><span>' + esc(v.desc) + ' Cuota: ' + G.eur(v.fee) + ' por alquiler.' + (lock ? ' Necesita «' + esc(G.locals[v.local].name) + '».' : '') + '</span></div>' +
+        (lock ? '<button class="sbtn own" disabled>🔒</button>' : on ? '<button class="sbtn own" data-act="svc" data-arg="' + v.id + '">' + (svcAsk === v.id ? '¿Seguro?' : 'Baja') + '</button>' : buyBtn('svc', v.id, v.price, s.money)) + '</div>';
+    });
+    return h;
+  }
+  function goalsTab(s) {
+    const open = G.goalsOpen(s);
+    let h = '<p class="muted">Metas a largo plazo. Al cumplirlas, cobra el premio. Conseguidos: ' + G.goalsDone(s) + ' de ' + G.goals.length + '.</p>';
+    open.sort((a, b) => (b.get(s) >= b.max) - (a.get(s) >= a.max)).forEach((g) => {
+      const v = Math.min(g.max, g.get(s)), done = v >= g.max;
+      h += '<div class="row"><div class="txt"><b>' + esc(g.name) + '</b><span>' + esc(g.desc) + '</span><div class="bar"><i style="width:' + Math.round((v / g.max) * 100) + '%"></i></div><span>' + v + ' / ' + g.max + '</span></div>' +
+        (done ? '<button class="sbtn" data-act="claim" data-arg="' + g.id + '">Cobrar ' + g.reward + ' €</button>' : '<button class="sbtn own" disabled>' + g.reward + ' €</button>') + '</div>';
+    });
+    if (!open.length) h += '<p class="pos">Has completado todos los objetivos. El taller es tuyo.</p>';
+    return h;
+  }
+  const again = () => { const b = sheetBack; storeSheet(); sheetBack = b; };
+  ACT.store = () => { svcAsk = ''; storeSheet(); };
+  ACT.stab = (t) => { const b = sheetBack; svcAsk = ''; storeSheet(t); sheetBack = b; };
+  ACT.buyup = (id) => { const s = st(), u = G.upById(id); if (!u || G.hasUp(id) || s.money < u.price) return; s.money = G.cents(s.money - u.price); s.ups = (s.ups || []).concat([id]); G.saveState(); G.sfx('buy'); hud(); again(); };
+  ACT.buygood = (id) => {
+    const s = st(), g = G.goodById(id); if (!g || s.money < g.cost || G.goodsCount(s) >= G.shelfCap(s)) return;
+    s.money = G.cents(s.money - g.cost); s.goods = s.goods || {}; s.goods[id] = (s.goods[id] || 0) + 1; G.saveState(); G.sfx('buy'); hud(); again();
+  };
+  ACT.movelocal = () => {
+    const s = st(), N = G.locals[(s.local || 0) + 1]; if (!N || s.rep < N.fame || s.money < N.price) return;
+    s.money = G.cents(s.money - N.price); s.local = (s.local || 0) + 1; s.dayCap = Math.max(s.dayCap || 4, G.dayCapFor(s)); G.saveState(); G.sfx('ok'); hud(); G.cloud.touch(); again();
+  };
+  ACT.svc = (id) => {
+    const s = st(), v = G.svcById(id); if (!v || v.local > (s.local || 0)) return;
+    if (G.hasSvc(id, s)) { if (svcAsk !== id) { svcAsk = id; return again(); } s.svc = s.svc.filter((x) => x !== id); } // la baja pide un segundo toque
+    else { if (s.money < v.price) return; s.money = G.cents(s.money - v.price); s.svc = (s.svc || []).concat([id]); if (id === 'pickup') s.dayCap = Math.max(s.dayCap || 4, G.dayCapFor(s)); G.sfx('buy'); }
+    svcAsk = ''; G.saveState(); hud(); again();
+  };
+  ACT.claim = (id) => {
+    const s = st(), g = G.goals.find((x) => x.id === id); if (!g || (s.claimed || []).includes(id) || g.get(s) < g.max) return;
+    s.claimed = (s.claimed || []).concat([id]); s.money = G.cents(s.money + g.reward); G.saveState(); G.sfx('ok'); hud(); G.cloud.touch(); again();
+  };
   let adBusy = false;
   ACT.adperk = (id) => {
     if (adBusy) return; adBusy = true; const b = sheetBack;
@@ -574,14 +763,14 @@
       let done = false;
       if (ok) { done = G.perkProgress(id); G.sfx(done ? 'ok' : 'coin'); G.cloud.touch(); } else G.sfx('err');
       storeNote = !ok ? '<p class="neg">Sin recompensa: el vídeo no se ha visto entero o no hay anuncios ahora mismo.</p>' : done ? '<p class="pos">¡Conseguido: ' + esc(G.perkById(id).name) + '!</p>' : '<p class="pos">Vídeo visto. Te falta poco.</p>';
-      storeSheet(); sheetBack = b;
+      storeSheet('tools'); sheetBack = b;
     });
   };
   ACT.close = () => closeSheet();
   ACT.buytool = (id) => {
     const s = st(), t = G.toolById(id); if (!t || s.tools.includes(id) || s.money < t.price) return;
     s.money = G.cents(s.money - t.price); s.tools = G.tools.map((x) => x.id).filter((x) => s.tools.includes(x) || x === id);
-    G.saveState(); G.sfx('buy'); hud(); const b = sheetBack; storeSheet(); sheetBack = b;
+    G.saveState(); G.sfx('buy'); hud(); again();
   };
   // Medidas reales de la pantalla: sirven para diagnosticar recortes en un móvil concreto sin adivinar.
   function screenInfo() {
@@ -596,6 +785,7 @@
   function menuSheet() {
     const s = st();
     sheet('<h2>Fix It Now</h2><p class="muted">Reparaciones completadas: ' + s.done + ' · Perfectas: ' + s.perfect + ' · Herramientas: ' + s.tools.length + '/' + G.tools.length + '</p>' +
+      '<button class="big alt" data-act="stab" data-arg="goals">Objetivos: ' + G.goalsDone(s) + ' / ' + G.goals.length + '</button>' +
       '<button class="big alt" data-act="sound">Sonido: ' + (s.sound ? 'activado' : 'silenciado') + '</button>' +
       '<button class="big alt" data-act="account">' + (G.cloud.user ? 'Cuenta: ' + esc(G.cloud.user) : 'Guardar en la nube (iniciar sesión)') + '</button>' +
       (G.ads.isNative() ? '<button class="big alt" data-act="adprivacy">Privacidad de los anuncios</button>' : '') +
@@ -658,6 +848,8 @@
     '<li><b>Diagnóstico:</b> mira, mide con el multímetro y usa la lupa. Pide solo el recambio que haga falta: lo pagas tú.</li>' +
     '<li><b>Entrega:</b> prueba, cierra con todos sus tornillos y entrega. Sin errores ni pistas, hay propina.</li>' +
     '<li><b>Cobro:</b> cuenta los billetes antes de cobrar; hay quien paga de menos y quien pide que le fíes.</li>' +
+    '<li><b>Sorpresas:</b> a veces hay una segunda avería que nadie mencionó. Si la encuentras, avisa al cliente y cobra más… o cállatela y arriésgate.</li>' +
+    '<li><b>Tienda:</b> compra productos y véndelos a quien entra a comprar; múdate a un local mejor (más alquiler, más gente) y contrata servicios.</li>' +
     '<li><b>Negocio:</b> la fama atrae aparatos más caros y las reseñas ★, más clientes al día. Si entregas una chapuza, volverá en garantía.</li></ul>';
   ACT.howto = () => { sheet('<h2>Cómo se juega</h2>' + HOWTO + '<button class="big" data-act="close">Entendido</button>'); $('#sheet').dataset.dismiss = '1'; };
   function introSheet() {
@@ -668,16 +860,54 @@
   ACT.start = () => { sheetBack = null; closeSheet(); startCustomer(); };
 
   /* ================= banco de trabajo ================= */
-  const B = { job: null, tool: 'hand', view: { s: 1, ox: 0, oy: 0 }, hold: null, lens: null, ghosts: [], smoke: [], hint: null, pid: null };
-  function enterBench(job) {
-    B.job = job; B.tool = 'hand'; B.hold = null; B.lens = null; B.ghosts = []; B.smoke = []; B.hint = null;
-    scene = 'bench'; $('#counterUI').classList.add('hidden'); $('#hud').classList.add('hidden'); $('#benchUI').classList.remove('hidden');
+  const B = { job: null, tool: 'hand', view: { s: 1, ox: 0, oy: 0 }, hold: null, lens: null, ghosts: [], smoke: [], hint: null, pid: null, test: null };
+  function benchTitle() {
+    const job = B.job;
     $('#jobTitle').innerHTML = '<b>' + esc(job.dev.name) + '</b><span>' + (job.urgent ? '<i id="clock"></i>' : '') + '«' + esc(job.symShown || job.fault.sym) + '» · ' + (inDiag() ? 'diagnóstico' : G.eur(job.quote)) + '</span>';
+  }
+  function enterBench(job) {
+    B.job = job; B.tool = 'hand'; B.hold = null; B.lens = null; B.ghosts = []; B.smoke = []; B.hint = null; B.test = null;
+    scene = 'bench'; $('#counterUI').classList.add('hidden'); $('#hud').classList.add('hidden'); $('#benchUI').classList.remove('hidden');
+    benchTitle();
     $('#btnDeliver').textContent = inDiag() ? 'Presupuestar' : 'Entregar';
     $('#toast').classList.add('hidden'); $('#guide').classList.add('hidden');
     renderToolbar(); renderTray(); layoutBench(); refreshGuide();
     if (st().tutorial) toast('Elige herramienta abajo y toca la pieza. Sigue la guía verde.');
+    checkExtra();
   }
+  /* ---------- segunda avería: al dar con ella, tú decides ---------- */
+  function checkExtra() {
+    const job = B.job, ex = job && job.extra; if (!ex) return;
+    job.spot(); if (ex.state !== 'found') return;
+    const s = st(); s.found = (s.found || 0) + 1; G.saveState(); G.sfx('bell');
+    if (inDiag()) { job.decide('quoted'); toast('Además: ' + G.causeName(ex.fault) + '. Entrará en el presupuesto.', 'good'); return; }
+    if (job.quote <= 0) { job.decide('gift'); toast('Además: ' + G.causeName(ex.fault) + '. En garantía, va incluida.', 'good'); return; }
+    extraSheet();
+  }
+  const extraPrice = () => Math.round(B.job.extra.fault.price * (B.job.urgent ? G.rushMul() : 1));
+  function extraSheet() {
+    const job = B.job, f = job.extra.fault, price = extraPrice();
+    sheet('<h2>¡Hay otra avería!</h2><p>Además de lo presupuestado, has encontrado: <b>' + esc(G.causeName(f)) + '</b>.</p>' +
+      '<p class="muted">Repararla vale ' + price + ' € (recambio: ' + G.eur(G.partCost(f)) + '). El cliente solo aceptó ' + G.eur(job.quote) + '.</p>' +
+      '<button class="big" data-act="extra" data-arg="call">Avisar al cliente: subir a ' + G.eur(job.quote + price) + '</button>' +
+      '<button class="big alt" data-act="extra" data-arg="gift">Arreglarla gratis (detalle de la casa)</button>' +
+      '<button class="big alt" data-act="extra" data-arg="ignored">No decir nada y dejarla como está</button>' +
+      '<p class="muted">Si avisas, puede decir que no. Si la arreglas gratis, ganas fama. Si callas, puede volver enfadado.</p>');
+  }
+  ACT.extra = (how) => {
+    const job = B.job, ex = job && job.extra; if (!ex || ex.state !== 'found') return;
+    const price = extraPrice(), cu = C.cust || {};
+    sheetBack = null; closeSheet();
+    if (how === 'call') {
+      const p = G.clamp(0.74 + (cu.gen || 0) + (cu.reg ? 0.15 : 0) + (C.level === 'low' ? 0.1 : C.level === 'high' ? -0.2 : 0), 0.3, 0.97);
+      if (Math.random() < p) { job.decide('accepted', price); G.sfx('coin'); toast('«' + G.pick(TK.extraYes) + '» +' + G.eur(price), 'good'); }
+      else { job.decide('declined'); toast('«' + G.pick(TK.extraNo) + '»', 'bad'); }
+    } else {
+      job.decide(how === 'gift' ? 'gift' : 'ignored');
+      toast(how === 'gift' ? 'Detalle de la casa: arréglala y el cliente lo notará.' : 'Se queda como está. Si falla en su casa, volverá.');
+    }
+    benchTitle(); renderTray(); refreshGuide();
+  };
   function layoutBench() {
     if (!B.job) return;
     const top = $('#benchTop').offsetHeight + 66, bot = $('#benchBottom').offsetHeight + 6, dev = B.job.dev;
@@ -687,11 +917,13 @@
     B.area = { top: top - 60, bot: H - bot };
   }
   function renderToolbar() {
-    const own = st().tools;
+    const own = st().tools, air = stockOf('air');
+    if (B.tool === 'air' && !air) B.tool = 'hand';
     $('#toolbar').innerHTML = G.tools.filter((t) => own.includes(t.id)).map((t) =>
-      '<button class="tool' + (t.id === B.tool ? ' sel' : '') + '" data-act="tool" data-arg="' + t.id + '"><img alt="" src="' + A.toolIconURL(t.id) + '"><span>' + SHORT[t.id] + '</span></button>').join('');
-    const lcd = $('#lcd'); lcd.classList.toggle('hidden', B.tool !== 'multimeter');
-    if (B.tool === 'multimeter') { lcd.classList.remove('bad'); $('#lcdLabel').textContent = 'MULTÍMETRO'; $('#lcdValue').textContent = 'toca un componente'; }
+      '<button class="tool' + (t.id === B.tool ? ' sel' : '') + '" data-act="tool" data-arg="' + t.id + '"><img alt="" src="' + A.toolIconURL(t.id) + '"><span>' + SHORT[t.id] + '</span></button>').join('') +
+      (air ? '<button class="tool' + (B.tool === 'air' ? ' sel' : '') + '" data-act="tool" data-arg="air"><img alt="" src="' + A.toolIconURL('air') + '"><span>Aire ×' + air + '</span></button>' : '');
+    const lcd = $('#lcd'), probe = B.tool === 'multimeter' || B.tool === 'thermal'; lcd.classList.toggle('hidden', !probe);
+    if (probe) { lcd.classList.remove('bad'); $('#lcdLabel').textContent = B.tool === 'thermal' ? 'CÁMARA TÉRMICA' : 'MULTÍMETRO'; $('#lcdValue').textContent = B.tool === 'thermal' ? 'lo rojo es lo que falla' : 'toca un componente'; }
   }
   ACT.tool = (id) => { B.tool = id; B.hold = null; B.lens = null; renderToolbar(); markGuide(); if ((id === 'lupa' || id === 'microscope') && !B.lensTip) { B.lensTip = true; toast('Mantén el dedo sobre la placa para ampliar.'); } };
   const thumbs = new Map();
@@ -737,7 +969,15 @@
     if (r.sfx) G.sfx(r.sfx);
     if (r.meter) { const lcd = $('#lcd'); lcd.classList.toggle('bad', !!r.meter.bad); $('#lcdLabel').textContent = r.meter.label; $('#lcdValue').textContent = r.meter.value; }
     if (r.msg) toast(r.msg, r.ok ? '' : 'bad');
-    renderTray(); refreshGuide();
+    if (r.consumed === 'air') { const s = st(); s.goods.air--; if (!s.goods.air) delete s.goods.air; G.saveState(); renderToolbar(); }
+    if (r.installed) B.ghosts.push({ type: 'in', id: r.installed, t0: now(), dur: 260 });
+    if (r.screw) { if (!B.job.st[r.screw].on) B.ghosts.push(Object.assign({ type: 'screw', id: r.screw, t0: now(), dur: 420, rot: 9 }, trayPoint())); else B.ghosts.push({ type: 'ring', id: r.screw, t0: now(), dur: 260 }); }
+    renderTray(); refreshGuide(); checkExtra();
+  }
+  // dónde cae lo que se retira: el botón de la bandeja, en coordenadas del aparato
+  function trayPoint() {
+    const r = $('#tray').getBoundingClientRect(), a = cv.getBoundingClientRect(), v = B.view;
+    return { tx: (r.left - a.left + 46 - v.ox) / v.s, ty: (r.top - a.top + 24 - v.oy) / v.s };
   }
   ACT.install = (i) => {
     const job = B.job, it = job.tray[+i]; if (!it) return;
@@ -759,8 +999,13 @@
     if (has) { s.stock[k]--; if (!s.stock[k]) delete s.stock[k]; G.saveState(); }
     const r = B.job.buy(id, has); closeSheet(); applyResult(r);
   };
+  /* Probar: el aparato arranca un momento (giran ventiladores y hélices, suena el altavoz) y luego da el veredicto */
+  let testT = 0;
   ACT.test = () => {
-    const r = B.job.test(); G.sfx(r.sfx); toast(r.msg, r.ok ? 'good' : 'bad'); refreshGuide();
+    const job = B.job, r = job.test(); refreshGuide();
+    B.test = { t0: now(), dur: 1250, ok: r.ok }; G.sfx('spin'); $('#toast').classList.add('hidden');
+    clearTimeout(testT);
+    testT = setTimeout(() => { if (B.job !== job) return; B.test = null; B.flash = { t0: now(), ok: r.ok }; G.sfx(r.sfx); toast(r.msg, r.ok ? 'good' : 'bad'); }, 1250);
   };
   ACT.deliver = () => {
     const job = B.job;
@@ -853,7 +1098,7 @@
     const hit = hitTest(lx, ly, tool); if (!hit) return;
     const r = B.job.act(tool, hit.id, hit.pad);
     if (r.hold) { B.hold = { h: r.hold, t0: now(), x: p.x, y: p.y, id: hit.id, pad: hit.pad }; G.sfx(r.hold.sfx); return; }
-    if (r.removed) B.ghosts.push({ id: r.removed, t0: now(), faulty: B.job.tray[B.job.tray.length - 1].faulty });
+    if (r.removed) B.ghosts.push(Object.assign({ type: 'out', id: r.removed, t0: now(), dur: 460, faulty: B.job.tray[B.job.tray.length - 1].faulty, rot: (Math.random() - 0.5) * 0.7 }, trayPoint()));
     applyResult(r);
   });
   cv.addEventListener('pointermove', (e) => {
@@ -881,6 +1126,41 @@
     const sh = p.shape;
     return sh.r != null ? [sh.cx, sh.cy, sh.r * 1.25 + 6] : sh.rx != null ? [sh.cx, sh.cy, 0] : [sh.x + sh.w / 2, sh.y + sh.h / 2, 0];
   }
+  /* Lo que gira o suena mientras el aparato está encendido: durante la prueba y después si funciona */
+  const spins = (p) => p.spin || p.id === 'fan';
+  function drawRunning(t, job, env) {
+    const T = B.test, k = T ? G.clamp((t - T.t0) / T.dur, 0, 1) : 1;
+    if (!T && !job.testedOk) return;
+    for (const p of job.dev.sorted) {
+      const s = job.st[p.id]; if (!s.on || !job.visible(p.id)) continue;
+      const pl = job.dev.parts.find((q) => q.kind === 'plug' && q.of === p.id), fed = !pl || job.st[pl.id].plugged, sh = p.shape;
+      if (spins(p) && fed) {
+        // arranca acelerando; si el aparato no supera la prueba, se para; averiado, solo da tirones; sucio, gira perezoso
+        const run = T ? (T.ok ? k * k : k < 0.6 ? (k / 0.6) * (k / 0.6) : Math.max(0, 1 - (k - 0.6) / 0.4)) : 1;
+        const ang = s.faulty ? 0.5 + 0.1 * Math.sin(t / 26) * (T ? 1 : 0) : (T ? run * run * 9 + run * 4 : t / 70) * (s.dirty ? 0.25 : 1) + G.hash(p.id) % 6;
+        A.spin = ang; A.flat = true; p.draw(ctx, s, env); A.flat = false; A.spin = null; // sin sombras: se repinta en cada fotograma
+        const cx = sh.r != null ? sh.cx : sh.x + sh.w / 2, cy = sh.r != null ? sh.cy : sh.y + sh.h / 2, r = sh.r != null ? sh.r * (p.spin ? 2 : 0.85) : Math.min(sh.w, sh.h) * 0.42;
+        if (!s.faulty && run > 0.5 && !s.dirty) { ctx.fillStyle = 'rgba(190,195,205,' + 0.1 * run + ')'; A.circle(ctx, cx, cy, r); ctx.fill(); } // barrido de las palas
+        if (s.dirty && T && Math.random() < 0.3) B.smoke.push({ x: cx + (Math.random() - 0.5) * r, y: cy, vx: (Math.random() - 0.5) * 2, vy: -1 - Math.random(), t0: t, r: 5 + Math.random() * 6, col: '175,150,115' });
+        if (s.faulty && T && Math.random() < 0.12) B.smoke.push({ x: cx, y: cy, vx: (Math.random() - 0.5) * 3, vy: -2 * Math.random(), t0: t, r: 2 + Math.random() * 2, col: '255,210,90' });
+      }
+      if (p.id === 'drv' && fed && !s.faulty && (T ? T.ok || k < 0.6 : true)) { // el altavoz late
+        for (let i = 0; i < 3; i++) { const q = ((t / 420) + i / 3) % 1; ctx.strokeStyle = 'rgba(255,255,255,' + 0.35 * (1 - q) + ')'; ctx.lineWidth = 4; A.circle(ctx, sh.cx, sh.cy, sh.r * (0.3 + 0.75 * q)); ctx.stroke(); }
+      }
+    }
+  }
+  /* Cámara térmica: tiñe el aparato de frío y enciende en rojo lo que falla y está a la vista */
+  function drawThermal(t, job) {
+    const dev = job.dev, pulse = 0.75 + 0.25 * Math.sin(t / 160);
+    ctx.fillStyle = 'rgba(20,30,110,.34)'; A.rr(ctx, 0, 0, dev.w, dev.h, 30); ctx.fill();
+    for (const p of dev.sorted) {
+      const s = job.st[p.id]; if (p.kind === 'screw' || p.kind === 'cover' || p.kind === 'plug' || !s.on || !job.visible(p.id)) continue;
+      if (!(s.faulty || s.dirty || (s.pads && s.pads.some((x) => x === 'cracked' || x === 'cold')))) continue;
+      const sh = p.shape, cx = sh.r != null ? sh.cx : sh.x + sh.w / 2, cy = sh.r != null ? sh.cy : sh.y + sh.h / 2, r = (sh.r != null ? sh.r : Math.min(sh.w, sh.h) / 2) * 1.5 + 26;
+      ctx.fillStyle = A.rg(ctx, cx, cy, 2, r, [[0, 'rgba(255,250,200,' + 0.95 * pulse + ')'], [0.3, 'rgba(255,170,30,' + 0.85 * pulse + ')'], [0.65, 'rgba(230,40,30,' + 0.6 * pulse + ')'], [1, 'rgba(230,40,30,0)']]);
+      A.circle(ctx, cx, cy, r); ctx.fill();
+    }
+  }
   function drawBench(t) {
     A.bench(ctx, W, H);
     const job = B.job, v = B.view;
@@ -889,24 +1169,47 @@
       const h = B.hold, frac = (t - h.t0) / h.h.dur;
       if (h.h.spin) { spinId = h.id; spinAng = 0.4 + frac * h.h.spin * TAU * 1.5; }
       if (h.h.heat && Math.random() < 0.5) { const pc = partCenter(job.P[h.id], h.pad); B.smoke.push({ x: pc[0] + (Math.random() - 0.5) * 8, y: pc[1], vx: (Math.random() - 0.5) * 0.4, vy: -0.9 - Math.random() * 0.6, t0: t, r: 5 + Math.random() * 6 }); }
+      if (h.h.dust) { // limpiando: sale polvo (o burbujas en la cubeta)
+        const sh = job.P[h.id].shape, bub = h.h.dust === 'bubbles', bx = sh.r != null ? sh.cx + (Math.random() - 0.5) * sh.r * 1.6 : sh.x + Math.random() * sh.w, by = sh.r != null ? sh.cy + (Math.random() - 0.5) * sh.r * 1.6 : sh.y + Math.random() * sh.h;
+        B.smoke.push({ x: bx, y: by, vx: (Math.random() - 0.5) * (bub ? 0.6 : 3), vy: bub ? -0.5 - Math.random() : -1.2 - Math.random() * 1.6, t0: t, r: bub ? 3 + Math.random() * 4 : 5 + Math.random() * 8, col: bub ? '190,235,255' : '175,150,115' });
+      }
       if (h.h.mode === 'auto' && frac >= 1) { B.hold = null; applyResult(h.h.commit(1)); }
       else if (h.h.mode === 'gauge' && frac >= G.SOLDER.max) { B.hold = null; applyResult(h.h.commit(frac)); }
     }
-    const env = { fine: 0, powered: job.testedOk, on: (id) => job.st[id].on }, dev = job.dev, sig = stateSig(job);
+    const env = { fine: 0, powered: job.testedOk, on: (id) => job.st[id].on }, dev = job.dev, sig = stateSig(job) + (B.test ? 'T' : '');
     ctx.drawImage(layer(mainLayer, job, v.s * dpr, 0, sig), v.ox - M * v.s, v.oy - M * v.s, (dev.w + 2 * M) * v.s, (dev.h + 2 * M) * v.s);
     ctx.save(); ctx.translate(v.ox, v.oy); ctx.scale(v.s, v.s);
     if (spinId) { const sp = job.P[spinId]; A.screw(ctx, sp.shape.cx, sp.shape.cy, sp.shape.r, sp.head, spinAng); }
-    // piezas que salen
-    B.ghosts = B.ghosts.filter((g) => t - g.t0 < 300);
+    drawRunning(t, job, env);
+    // piezas que salen hacia la bandeja, piezas que caen en su sitio y tornillos
+    B.ghosts = B.ghosts.filter((g) => t - g.t0 < g.dur && job.P[g.id]);
     B.ghosts.forEach((g) => {
-      const k = (t - g.t0) / 300, p = job.P[g.id];
-      ctx.save(); ctx.globalAlpha = 1 - k; ctx.translate(0, -60 * ease(k));
+      const k = (t - g.t0) / g.dur, p = job.P[g.id], pc = partCenter(p);
+      if (g.type === 'ring') { ctx.strokeStyle = 'rgba(255,255,255,' + 0.7 * (1 - k) + ')'; ctx.lineWidth = 3 / v.s; A.circle(ctx, pc[0], pc[1], p.shape.r * (1.2 + 1.6 * k)); ctx.stroke(); return; }
+      if (g.type === 'in') { // eco de la pieza asentándose
+        const e = 1 - ease(k);
+        ctx.save(); ctx.globalAlpha = 0.5 * (1 - k); ctx.translate(pc[0], pc[1] - 30 * e); ctx.scale(1 + 0.14 * e, 1 + 0.14 * e); ctx.translate(-pc[0], -pc[1]);
+        p.draw(ctx, { on: true, plugged: true, faulty: false, pads: null }, env); ctx.restore(); return;
+      }
+      // se levanta, gira un poco y vuela encogiéndose hasta la bandeja
+      const lift = ease(Math.min(1, k / 0.28)), e = ease(G.clamp((k - 0.22) / 0.78, 0, 1));
+      const x = pc[0] + (g.tx - pc[0]) * e, y = pc[1] + (g.ty - pc[1]) * e * e - 40 * lift * (1 - e), sc = (1 + 0.1 * lift) * (1 - 0.74 * e);
+      ctx.save(); ctx.globalAlpha = k > 0.86 ? (1 - k) / 0.14 : 1;
+      if (g.type === 'screw') { A.screw(ctx, x, y, p.shape.r * (1 + 0.5 * lift) * (1 - 0.4 * e), p.head, 0.4 + k * g.rot); ctx.restore(); return; }
+      ctx.fillStyle = 'rgba(0,0,0,' + 0.22 * lift * (1 - e) + ')'; ctx.beginPath(); ctx.ellipse(pc[0], pc[1] + 8, 40, 14, 0, 0, TAU); ctx.fill(); // sombra que deja al despegarse
+      ctx.translate(x, y); ctx.rotate(g.rot * e); ctx.scale(sc, sc); ctx.translate(-pc[0], -pc[1]);
       p.draw(ctx, { on: true, plugged: true, faulty: g.faulty, pads: null }, env); ctx.restore();
     });
     // calor y humo
     if (B.hold && B.hold.h.heat) { const pc = partCenter(job.P[B.hold.id], B.hold.pad); A.glow(ctx, pc[0], pc[1], B.tool === 'hotair' ? 46 : 20, 'rgba(255,150,60,.75)'); }
     B.smoke = B.smoke.filter((s) => t - s.t0 < 900);
-    B.smoke.forEach((s) => { const k = (t - s.t0) / 900; s.x += s.vx; s.y += s.vy; ctx.fillStyle = 'rgba(210,210,215,' + 0.28 * (1 - k) + ')'; A.circle(ctx, s.x, s.y, s.r * (1 + k * 2)); ctx.fill(); });
+    B.smoke.forEach((s) => { const k = (t - s.t0) / 900; s.x += s.vx; s.y += s.vy; ctx.fillStyle = 'rgba(' + (s.col || '210,210,215') + ',' + (s.col ? 0.5 : 0.28) * (1 - k) + ')'; A.circle(ctx, s.x, s.y, s.r * (1 + k * 2)); ctx.fill(); });
+    if (B.tool === 'thermal') drawThermal(t, job);
+    if (B.flash) { // veredicto de la prueba: un pulso verde o rojo
+      const k = (t - B.flash.t0) / 520;
+      if (k >= 1) B.flash = null;
+      else { ctx.strokeStyle = (B.flash.ok ? 'rgba(90,230,130,' : 'rgba(240,80,70,') + 0.8 * (1 - k) + ')'; ctx.lineWidth = (10 * (1 - k) + 2) / v.s; A.rr(ctx, -14 - 30 * k, -14 - 30 * k, dev.w + 28 + 60 * k, dev.h + 28 + 60 * k, 40); ctx.stroke(); }
+    }
     // pista
     if (B.hint && B.hint.until > t && B.hint.step.part) {
       const stp = B.hint.step, p = job.P[stp.part], pulse = 0.5 + 0.5 * Math.sin(t / 180);
@@ -989,7 +1292,7 @@
   requestAnimationFrame(frame);
 
   // ganchos para pruebas automáticas
-  G.ui = { B, C, ACT, enterBench, hitTest, drawDevice, startCustomer, view: () => ({ W, H, scene }), frameError: () => frame.err || null };
+  G.ui = { B, C, ACT, enterBench, hitTest, drawDevice, startCustomer, startBuyer, storeSheet, view: () => ({ W, H, scene }), frameError: () => frame.err || null };
 })();
 
 /* PWA: caché sin conexión cuando se sirve por HTTPS (en un visor incrustado se ignora) */

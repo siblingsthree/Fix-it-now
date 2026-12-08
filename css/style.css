@@ -161,7 +161,8 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .tag.no { background: #4a2020; color: #ff9c8f; }
 .stars { font-size: 34px; letter-spacing: 4px; color: #ffd166; text-align: center; margin: 4px 0 2px; }
 .stars i { color: #4a4d55; font-style: normal; }
-.sum { display: flex; justify-content: space-between; font-size: 15px; padding: 5px 0; font-variant-numeric: tabular-nums; }
+.sum { display: flex; justify-content: space-between; gap: 10px; font-size: 15px; padding: 5px 0; font-variant-numeric: tabular-nums; }
+.sum > span:last-child { white-space: nowrap; flex-shrink: 0; text-align: right; } /* el importe nunca se parte en dos líneas */
 .sum.total { border-top: 1px solid #ffffff2a; margin-top: 4px; padding-top: 9px; font-weight: 800; font-size: 18px; }
 .pos { color: #9be28f; } .neg { color: #ff9c8f; }
 .hero { text-align: center; padding: 6px 0 2px; }
@@ -217,3 +218,17 @@ button.pill { font-family: inherit; cursor: pointer; -webkit-appearance: none; a
 .adbox { width: min(340px, 100%); padding: 22px 18px; border-radius: 18px; background: #1d2026; color: #f2efe9; text-align: center; border: 1px solid #ffffff22; }
 .adbox small { letter-spacing: .12em; color: #9cc8ff; font-weight: 800; } .adbox b { display: block; font-size: 22px; margin: 26px 0 8px; } .adbox p { margin: 0 0 18px; color: #aab2c0; }
 #sheet p.pos { color: #9be28f; } #sheet p.neg { color: #ff9c8f; }
+
+/* ---------- tienda con pestañas, objetivos y dinero flotante ---------- */
+.tabs { display: flex; gap: 6px; margin: 8px 0 6px; position: sticky; top: -18px; background: #1b1d22; padding: 6px 0; z-index: 2; }
+.tab { flex: 1; min-width: 0; padding: 9px 2px; border-radius: 11px; background: #2a2d34; border: 1px solid #ffffff1c; font-weight: 700; font-size: 12.5px; color: #c9c5bc; position: relative; }
+.tab.on { background: #c7791f; border-color: #ffd28a66; color: #fff; }
+.tab i { position: absolute; top: -6px; right: -3px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #e0483c; color: #fff; font-style: normal; font-size: 11px; line-height: 18px; }
+.row.lock { opacity: .5; }
+.row .txt b .pos { display: inline; color: #9be28f; font-size: 13px; }
+.row .txt .bar { height: 7px; border-radius: 4px; background: #2a2d34; margin: 6px 0 3px; overflow: hidden; }
+.row .txt .bar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #f0a23b, #9be28f); }
+.sbtn.own[data-act] { background: #4a2a2a; color: #ffb4a8; }
+.float { position: absolute; z-index: 40; font-weight: 800; font-size: 15px; padding: 3px 10px; border-radius: 999px; background: #14161bee; border: 1px solid #ffffff22; pointer-events: none; animation: floatup 1.45s ease-out forwards; }
+.float.pos { color: #9be28f; } .float.neg { color: #ff9c8f; }
+@keyframes floatup { from { transform: translateY(14px); opacity: 0; } 15% { transform: translateY(0); opacity: 1; } 75% { transform: translateY(0); opacity: 1; } to { transform: translateY(-10px); opacity: 0; } }

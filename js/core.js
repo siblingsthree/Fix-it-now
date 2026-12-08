@@ -98,7 +98,8 @@
     fail: () => { tone(330, 0.16, 'triangle', 0.2, 220); tone(220, 0.3, 'triangle', 0.2, 140, 0.15); },
     coin: () => { tone(1250, 0.07, 'square', 0.09); tone(1880, 0.25, 'square', 0.09, null, 0.07); },
     bell: () => { tone(1568, 0.5, 'sine', 0.16); tone(1244, 0.7, 'sine', 0.14, null, 0.16); },
-    buy: () => { tone(520, 0.08, 'triangle', 0.2); tone(780, 0.16, 'triangle', 0.2, null, 0.08); }
+    buy: () => { tone(520, 0.08, 'triangle', 0.2); tone(780, 0.16, 'triangle', 0.2, null, 0.08); },
+    spin: () => { tone(90, 1.1, 'sawtooth', 0.05, 420); noise(1.1, 0.07, 700, 0.6); }
   };
   G.sfx = function (name) { try { if (SFX[name]) SFX[name](); } catch (e) { /* ignorar */ } };
 })();
