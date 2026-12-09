@@ -188,8 +188,7 @@
       timer = setTimeout(() => { timer = null; G.cloud.push(); }, wait);
     },
     adopt(save) { // sustituye la partida local por la de la nube
-      G.state = Object.assign(G.defaultState(), save);
-      if (!Array.isArray(G.state.tools) || !G.state.tools.includes('hand')) G.state.tools = ['hand', 'ph'];
+      G.state = G.adoptSave(save);
       G.saveState(); G.applyPerks(); if (sess) { sess.at = Date.now(); keep(); }
     }
   };

@@ -27,13 +27,17 @@
   G.goodById = (id) => G.goods.find((g) => g.id === id);
   G.goodsCount = (s) => Object.values(S(s).goods || {}).reduce((a, b) => a + b, 0);
 
-  /* ---------- el local: más alquiler a cambio de más gente ---------- */
+  /* ---------- el local: más alquiler a cambio de más gente ----------
+     price: traspaso (pago único) · fame: fama mínima para que te lo alquilen · rent: alquiler en € por día.
+     El alquiler depende del local que TÚ eliges, no de la fama: quien empieza despacio no se ahoga y
+     quien va sobrado decide cuándo se complica la vida. */
   G.locals = [
-    { name: 'Puesto de barrio', price: 0, fame: 0, rent: 1, cap: 0, shelf: 6, buyers: 2, desc: 'Un local pequeño en una calle tranquila.' },
-    { name: 'Local a pie de calle', price: 220, fame: 6, rent: 2, cap: 1, shelf: 12, buyers: 3, desc: 'Pasa más gente por delante: +1 cliente al día, más compradores y sitio para 12 productos.' },
-    { name: 'Tienda en la avenida', price: 750, fame: 14, rent: 3.2, cap: 2, shelf: 20, buyers: 4, desc: '+2 clientes al día y vitrina con llave: puedes vender móviles y consolas nuevos.' },
-    { name: 'Centro técnico', price: 2200, fame: 26, rent: 5, cap: 3, shelf: 32, buyers: 6, desc: '+3 clientes al día, muchos más compradores y venta de portátiles.' }
+    { name: 'Puesto de barrio', price: 0, fame: 0, rent: 5, cap: 0, shelf: 6, buyers: 2, desc: 'Un local pequeño en una calle tranquila.' },
+    { name: 'Local a pie de calle', price: 500, fame: 20, rent: 25, cap: 1, shelf: 12, buyers: 3, desc: 'Pasa más gente por delante: +1 cliente al día, más compradores y sitio para 12 productos.' },
+    { name: 'Tienda en la avenida', price: 2000, fame: 70, rent: 60, cap: 2, shelf: 20, buyers: 4, desc: '+2 clientes al día y vitrina con llave: puedes vender móviles y consolas nuevos.' },
+    { name: 'Centro técnico', price: 4500, fame: 200, rent: 130, cap: 3, shelf: 32, buyers: 6, desc: '+3 clientes al día, muchos más compradores y venta de portátiles.' }
   ];
+  G.localRent = (L) => Math.round(L.rent * G.RENT_DAYS); // recibo del local cada G.RENT_DAYS días
   G.localOf = (s) => G.locals[Math.min(G.locals.length - 1, S(s).local || 0)];
 
   /* ---------- servicios: se contratan una vez y suben la cuota que pagas con el alquiler ---------- */
@@ -50,7 +54,7 @@
   // lo que toca pagar cada G.RENT_DAYS días
   G.rentFor = (s) => {
     s = S(s);
-    const base = Math.round(G.RENT * G.tierOf(s.rep) * G.RENT_DAYS * G.localOf(s).rent);
+    const base = G.localRent(G.localOf(s));
     const fees = G.services.filter((v) => G.hasSvc(v.id, s)).reduce((a, v) => a + v.fee, 0);
     return { base, fees, total: base + fees };
   };

@@ -775,11 +775,14 @@
       lines: ['Se fue la luz actualizando la BIOS. Ahora giran los ventiladores pero no da imagen.', 'Actualicé la BIOS y se quedó como un ladrillo.'] }
   ];
   // La fama del taller decide qué te traen: nadie deja un portátil en un local desconocido.
-  G.TIERS = [0, 4, 10, 18, 28];
+  // Un arreglo perfecto da +2 (+3 con precio amigo): un buen técnico tarda unos 3, 6 y 11 días en subir a los niveles 3, 4 y 5.
+  G.TIERS = [0, 6, 20, 60, 130];
+  G.FAME_PRICE = 0.003; // lo que cada punto de fama ayuda a que acepten el precio caro
+  G.CARO_MAX = 0.8;     // ni con toda la fama del mundo lo aceptan siempre
+  G.CARO_WALK = 0.25;   // de los que no lo aceptan, los que se marchan sin regatear
   G.TIER_NAMES = ['', 'bombillas, mandos y pilas', 'portátiles y altavoces', 'consolas, móviles y baterías', 'soldadura de conectores y componentes', 'microsoldadura en placa base'];
   G.tierOf = (rep) => G.TIERS.filter((v) => rep >= v).length;
-  G.RENT = 5; // gastos del local por día y nivel
-  G.RENT_DAYS = 3; // el alquiler se paga cada tantos días
+  G.RENT_DAYS = 3; // el alquiler se paga cada tantos días (lo que cuesta cada local está en js/shop.js)
   G.faultById = (id) => G.faults.find((f) => f.id === id);
 
   G.tools = [

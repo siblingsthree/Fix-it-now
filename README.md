@@ -26,10 +26,14 @@ ni paso de compilación. Todo el arte (placas, pistas, conectores, clientes, tie
   El margen sale de la mano de obra, no de la pieza.
 - **Presupuestos proporcionales al aparato:** 6 € por una bombilla, 45–70 € por un portátil, 75–90 € por microsoldadura.
 - **Herramientas de gama profesional:** de 8 € (palancas) a 320 € (microscopio estéreo).
-- **Reputación ★:** decide qué te traen (★ 4 portátiles, ★ 10 consolas y móviles, ★ 18 soldadura, ★ 28 microsoldadura).
-- **Alquiler cada 3 días:** 5 € por día y nivel de reputación, multiplicado por el local que tengas y sumando las
-  cuotas de los servicios contratados. Si no llegas, quedas en números rojos, pierdes fama y no puedes comprar
-  herramientas hasta remontar.
+- **Fama:** decide qué te traen (6 portátiles, 20 consolas y móviles, 60 soldadura, 130 microsoldadura) y cuánto
+  aguantan el precio caro. Un arreglo perfecto da +2, y +3 si además cobras precio amigo.
+- **Tres precios, tres apuestas:** «amigo» (−20 %) se acepta siempre y da fama y mejores reseñas; «justo» casi
+  siempre; «caro» (+35 %) lo aceptan más cuanto más fama tienes (nunca más de 8 de cada 10) y, si no, la mayoría
+  regatea hasta el justo y uno de cada cuatro se marcha. Cobrar caro deja una estrella menos en la reseña.
+- **Alquiler cada 3 días:** depende solo del local que elijas (5, 25, 60 y 130 € por día), más las cuotas de los
+  servicios contratados. Si no llegas, quedas en números rojos, pierdes fama y no puedes comprar herramientas
+  hasta remontar.
 - **Almacén de recambios:** la pieza que pides y no montas se guarda y sale gratis en otro encargo del mismo aparato.
   Cambiar una pieza que estaba bien resta una estrella.
 - **Pistas:** usar la pista anula la propina, salvo el primer día, que son gratis mientras se aprende.
@@ -87,8 +91,8 @@ Pensado para quien no sabe electrónica y se pierde.
   herramienta se estrena con un envase lleno y la barra del taller muestra lo que queda. Sin fungible la acción
   no empieza; se puede pedir desde Recambios a mitad de un encargo, pero como pedido urgente: un 50 % más caro y
   descontado de ese encargo.
-- **Local** (Tienda › Local): del puesto de barrio al centro técnico. Cada mudanza cuesta un traspaso y multiplica
-  el alquiler (×2, ×3,2, ×5), pero trae más clientes y compradores al día y más estantería.
+- **Local** (Tienda › Local): del puesto de barrio al centro técnico. Cada mudanza pide fama (20, 70, 200), cuesta un
+  traspaso (500, 2000, 4500 €) y sube el alquiler, pero trae más clientes y compradores al día y más estantería.
 - **Servicios** con cuota que se suma al alquiler: recogida a domicilio (+1 cliente al día), servicio exprés (más
   urgencias y mejor pagadas), datáfono (la mitad paga con tarjeta: sin contar billetes ni cobrar de menos),
   garantía de 6 meses (aceptan precios más altos, pero las chapuzas vuelven más) y aprendiz (ingreso diario).
@@ -154,6 +158,7 @@ Los aparatos y marcas son ficticios (sin diseños ni nombres con copyright).
 ```bash
 node tools/serve.js 8080        # http://localhost:8080
 node tools/playtest.js          # bot: 49 averías (59 variantes), 512 parejas, tienda, manuales y primeros días
+node tools/balance.js           # simulador de economía: en qué día llega cada cosa para tres tipos de jugador
 node tools/build.js             # dist/index.html autocontenido (un solo fichero)
 node tools/make-icons.js        # regenera los iconos de la app
 ```
@@ -161,6 +166,22 @@ node tools/make-icons.js        # regenera los iconos de la app
 `tools/playtest.js` necesita Playwright + Chromium. Comprueba que ninguna avería se queda sin
 solución con las herramientas que el juego declara necesarias. La pasada completa tarda; se puede repartir
 en procesos paralelos con `SHARD=0/3`, `SHARD=1/3` y `SHARD=2/3`.
+
+### Equilibrio
+
+`tools/balance.js` juega cientos de partidas con los datos reales del juego y tres perfiles (experto, medio y
+novato; el experto está calibrado con una partida real). Con los números actuales:
+
+| | Experto | Medio | Novato |
+|---|---|---|---|
+| Nivel 5 de fama (microsoldadura) | día 11 | día 16 | día 30 |
+| Todas las herramientas | día 8 | día 11 | día 22 |
+| Tienda en la avenida | día 15 | día 22 | día 46 |
+| Centro técnico (último local) | día 26 | día 40 | más de 60 |
+| Impagos de alquiler en 60 días | 0 | 0 | 0,2 |
+
+Antes de cambiar un precio, un umbral de fama o un alquiler, pásalo por el simulador: las reglas de flujo están
+copiadas de `js/main.js`, así que si cambian allí hay que cambiarlas también en `tools/balance.js`.
 
 ## Jugar en iPhone / iPad
 

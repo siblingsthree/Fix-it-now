@@ -24,6 +24,7 @@
   T.haggle = ['¿{p} €? Ni hablar. ¿Me lo dejas en {f} €?', '{p} € es un atraco. Te doy {f} € y gracias.', '¿Cuánto? No, no. {f} € como mucho.', 'Por {p} € me compro otro. ¿{f} € y cerramos?'];
   T.haggleOk = ['Eso ya es otra cosa. Trato hecho.', 'Así sí. Adelante.', 'Vale, nos entendemos.'];
   T.walk = ['Pues me lo llevo a otro sitio. Adiós.', 'Entonces nada. Ya preguntaré por ahí.', 'Qué poca cintura. Hasta luego.'];
+  T.tooMuch = ['¿{p} €? Por ese precio ni me lo pienso. Adiós.', '¿{p} €? Ya, claro. Me lo llevo a otro sitio.', '{p} €… Mejor lo dejamos. Hasta luego.'];
   T.think = ['Uf, me lo tengo que pensar. Gracias.', 'Lo consulto en casa y te digo algo.', 'Ahora mismo no me viene bien. Gracias igualmente.'];
   T.declined = ['Vaya… Bueno, gracias por mirarlo de todas formas.', 'Qué pena. ¿Sabes de alguien que lo arregle?', 'Bueno, al menos has sido sincero.', 'Jo. Pues nada, gracias.'];
 

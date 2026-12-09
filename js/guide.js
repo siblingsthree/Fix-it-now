@@ -293,7 +293,7 @@
     { title: 'El oficio', reward: 5, intro: 'Hoy, el ciclo completo: escuchar al cliente, dar un precio, reparar y cobrar.', extra: 'Hoy las pistas son gratis: pulsa «Pista» en el taller siempre que te pierdas.',
       tasks: [
         { id: 'fix', text: 'Repara tu primer aparato', help: 'En el taller, la franja verde te va diciendo qué herramienta elegir y qué pieza tocar.', done: (s) => s.done >= 1 },
-        { id: 'quote', text: 'Da un presupuesto', help: '«Precio amigo» se acepta siempre y da fama; «Justo», casi siempre; «Caro» es una apuesta.', done: (s, d) => !!d.quote },
+        { id: 'quote', text: 'Da un presupuesto', help: '«Precio amigo» se acepta siempre y da fama; «Justo», casi siempre; «Caro» es una apuesta: puede regatear o marcharse.', done: (s, d) => !!d.quote },
         { id: 'cash', text: 'Cuenta el dinero y cobra', help: 'Suma billetes y monedas antes de pulsar «Cobrar»: hay quien deja de menos.', done: (s, d) => !!d.cash }] },
     { title: 'Saber antes de tocar', reward: 8, intro: 'Un buen técnico no desmonta a ciegas: consulta, mira y, solo entonces, toca.', extra: 'Desde hoy la pista cuesta la propina del encargo. El manual, en cambio, es gratis.',
       tasks: [
@@ -345,7 +345,7 @@
     fiado: 'Te pide fiado. Si aceptas, quedará agradecido y volverá… a pagarte o no, según lo honrado que sea. Si te niegas, paga ahora pero de mala gana.',
     back: 'Vuelve en garantía: algo quedó mal (un tornillo sin poner, una soldadura fría, una pieza forzada). O lo reparas gratis o le devuelves el dinero.',
     store: 'Cuatro pestañas: Taller (herramientas y fungibles), Productos (lo que vendes), Local (alquiler y servicios) y Objetivos (premios por tus logros).',
-    rent: 'Cada ' + G.RENT_DAYS + ' días, al cerrar, se paga el alquiler. Sube con tu fama, así que guarda siempre algo en la caja.',
+    rent: 'Cada ' + G.RENT_DAYS + ' días, al cerrar, se paga el alquiler. Un local mejor trae más gente, pero cuesta más: guarda siempre algo en la caja.',
     extra: 'Una segunda avería que el cliente no mencionó. Avisar es lo más rentable si acepta; arreglarla gratis da fama; callar es jugársela a que vuelva.'
   };
 })();

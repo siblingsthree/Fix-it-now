@@ -303,10 +303,16 @@
     C.phase = 'leave'; C.t0 = now(); bubble('', ''); btns([]);
     setTimeout(() => { C.cust = null; C.phase = 'idle'; then(); }, 650);
   }
+  // qué te traen con tu fama y cuál es la siguiente meta: otro tipo de encargo o, ya arriba del todo, un local mejor
+  function fameLine(s) {
+    const T = G.tierOf(s.rep), next = G.TIERS[T], N = G.locals[(s.local || 0) + 1];
+    return 'Fama ' + s.rep + ': te traen ' + G.TIER_NAMES[T] + (next != null ? '. Con fama ' + next + ' llegarán ' + G.TIER_NAMES[T + 1] + '.'
+      : N && s.rep < N.fame ? '. Con fama ' + N.fame + ' podrás mudarte a «' + N.name + '».' : '. Ya te confían lo más difícil.');
+  }
   function nextOrDay() {
     const s = st();
     if (s.dayServed >= (s.dayCap || 4)) {
-      const T = G.tierOf(s.rep), avg = G.rating(s), cap = G.dayCapFor(s), R = G.rentFor(s);
+      const avg = G.rating(s), cap = G.dayCapFor(s), R = G.rentFor(s);
       const rentDue = s.day % G.RENT_DAYS === 0, rentAmt = R.total, left = G.RENT_DAYS - (s.day % G.RENT_DAYS);
       if (s.rentDay !== s.day) {
         s.rentDay = s.day; s.dayRent = rentDue ? rentAmt : 0; s.rentLate = false;
@@ -314,7 +320,7 @@
         if (rentDue) { s.money = G.cents(s.money - rentAmt); if (s.money < 0) { s.rentLate = true; s.rep = Math.max(0, s.rep - 1); } }
         G.saveState(); hud();
       }
-      const rent = s.dayRent || 0, sales = s.daySales || 0, helper = s.dayHelper || 0, jobs = G.cents(s.dayEarned - sales), earned = G.cents(s.dayEarned + helper - rent), next = G.TIERS[T];
+      const rent = s.dayRent || 0, sales = s.daySales || 0, helper = s.dayHelper || 0, jobs = G.cents(s.dayEarned - sales), earned = G.cents(s.dayEarned + helper - rent);
       const rentName = 'Alquiler de «' + G.localOf(s).name + '»' + (R.fees ? ' y servicios' : '');
       sheet('<h2>Fin del día ' + s.day + '</h2><p>Has atendido a ' + s.dayServed + ' clientes' + (s.dayBuyers ? ' y a ' + s.dayBuyers + ' comprador' + (s.dayBuyers > 1 ? 'es' : '') : '') + '.</p>' +
         '<div class="sum"><span>Beneficio de los encargos</span><span class="' + (jobs >= 0 ? 'pos' : 'neg') + '">' + G.eur(jobs) + '</span></div>' +
@@ -325,7 +331,7 @@
         (s.rentLate ? '<p class="neg">No llegas al alquiler: quedas en números rojos y el casero lo va contando por el barrio (−1 fama). No podrás comprar herramientas hasta recuperarte.</p>' : '') +
         '<div class="sum total"><span>Caja del día</span><span class="' + (earned >= 0 ? 'pos' : 'neg') + '">' + G.eur(earned) + '</span></div>' +
         '<p class="muted">Valoración ' + (avg == null ? 'sin reseñas aún' : '★ ' + G.fmtRating(avg)) + ': mañana entrarán ' + cap + ' clientes.</p>' +
-        '<p class="muted">Fama ' + s.rep + ': te traen ' + G.TIER_NAMES[T] + (next != null ? '. Con fama ' + next + ' llegarán ' + G.TIER_NAMES[T + 1] + '.' : '. Ya te confían lo más difícil.') + '</p>' +
+        '<p class="muted">' + fameLine(s) + '</p>' +
         (rentDue ? '' : tipBox('rent')) + (TU.on() && lessonsDue().length ? '<h3>Primeros días</h3>' + lessonsDue().map((i) => lessonHTML(i, false)).join('') : '') +
         '<button class="big" data-act="newday">Abrir mañana</button><button class="big alt" data-act="store">Ir a la tienda</button>');
       return;
@@ -449,17 +455,17 @@
     C.fairPrice = base;
     sheetBack = null; closeSheet(); C.level = level; did('quote');
     const avg = G.rating(s), wait = C.diag ? (G.hasUp('coffee') ? 0.3 : 1) : 0; // esperar al diagnóstico cansa, salvo con café
-    const p = level === 'low' ? 1 : level === 'fair' ? 0.96 - 0.16 * wait : G.clamp(0.4 + s.rep * 0.012 + C.cust.gen + (avg == null ? 0 : (avg - 4) * 0.1) - 0.12 * wait + (G.hasSvc('warranty') ? 0.12 : 0), 0.12, 0.9);
+    const p = level === 'low' ? 1 : level === 'fair' ? 0.96 - 0.16 * wait : G.clamp(0.4 + s.rep * G.FAME_PRICE + C.cust.gen + (avg == null ? 0 : (avg - 4) * 0.1) - 0.12 * wait + (G.hasSvc('warranty') ? 0.12 : 0), 0.12, G.CARO_MAX);
     if (Math.random() <= p) {
       C.quote = price; C.mood = level === 'low' ? 'happy' : 'neutral'; C.phase = 'accepted';
       bubble(C.cust.name, TK.say(TK.accept[level], { p: price }));
       btns([{ label: 'Ir al taller', act: 'bench' }]);
-    } else if (level === 'high') {
+    } else if (level === 'high' && Math.random() >= G.CARO_WALK) { // la mayoría regatea; alguno se marcha sin más
       C.mood = 'angry'; C.phase = 'haggle';
       bubble(C.cust.name, TK.say(TK.haggle, { p: price, f: base }));
       btns([{ label: 'Vale, ' + base + ' €', act: 'haggle', arg: 'yes' }, { label: 'No bajo el precio', act: 'haggle', arg: 'no', alt: true }]);
     } else {
-      C.mood = 'angry'; bubble(C.cust.name, G.pick(TK.think)); btns([]);
+      C.mood = 'angry'; bubble(C.cust.name, level === 'high' ? TK.say(TK.tooMuch, { p: price }) : G.pick(TK.think)); btns([]);
       setTimeout(() => endVisit(), 1500);
     }
   };
@@ -663,10 +669,10 @@
   function reviewHTML(v) { return '<div class="review"><div class="stars sm">' + '★'.repeat(v.s) + '<i>' + '★'.repeat(5 - v.s) + '</i></div><p>«' + esc(v.t) + '»</p></div>'; }
   ACT.reviews = () => {
     if (scene !== 'counter') return;
-    const s = st(), all = (s.reviews || []).slice().reverse(), avg = G.rating(s), T0 = G.tierOf(s.rep), next = G.TIERS[T0];
+    const s = st(), all = (s.reviews || []).slice().reverse(), avg = G.rating(s);
     let h = '<h2>Reseñas del taller</h2><div class="rating"><b>' + G.fmtRating(avg) + '</b><span>★ de media · ' + all.length + ' reseña' + (all.length === 1 ? '' : 's') + '</span></div>' +
       '<p class="muted">La valoración media decide cuántos clientes entran al día (hoy ' + (s.dayCap || 4) + '; mañana ' + G.dayCapFor(s) + ') y cuánto aceptan pagar.</p>' +
-      '<p class="muted">Fama ' + s.rep + ': te traen ' + G.TIER_NAMES[T0] + (next != null ? '. Con fama ' + next + ': ' + G.TIER_NAMES[T0 + 1] + '.' : '.') + '</p>';
+      '<p class="muted">' + fameLine(s) + '</p>';
     h += all.length ? all.slice(0, 8).map((v) => '<div class="row rv"><div class="txt"><b>' + esc(v.n) + ' <span class="muted">· día ' + v.d + '</span></b>' + reviewHTML(v) + '</div></div>').join('') : '<p>Aún no tienes reseñas. Los clientes opinan después de cada encargo.</p>';
     sheet(h + '<button class="big alt" data-act="close">Cerrar</button>'); $('#sheet').dataset.dismiss = '1'; did('reviews');
   };
@@ -766,7 +772,7 @@
       '<div class="sum"><span>Clientes al día (con tu valoración)</span><span>' + G.dayCapFor(s) + '</span></div>' +
       '<div class="sum"><span>Compradores al día, como mucho</span><span>' + G.buyersCap(s) + '</span></div>';
     if (N) {
-      const rentN = Math.round(G.RENT * T * G.RENT_DAYS * N.rent), noFame = s.rep < N.fame;
+      const rentN = G.localRent(N), noFame = s.rep < N.fame;
       h += '<h3>Mudarte a: ' + esc(N.name) + '</h3><p>' + esc(N.desc) + '</p>' +
         '<div class="sum"><span>Traspaso (pago único)</span><span>' + G.eur(N.price) + '</span></div>' +
         '<div class="sum"><span>El alquiler pasa de ' + G.eur(R.base) + ' a</span><span class="neg">' + G.eur(rentN) + '</span></div>' +

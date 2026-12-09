@@ -27,15 +27,31 @@
   const KEY = 'fixitnow.save.v1';
   G.defaultState = () => ({
     money: 0, tools: ['hand', 'ph'], rep: 0, day: 1, served: 0, dayServed: 0, dayEarned: 0,
-    done: 0, perfect: 0, reviews: [], pending: [], dayCap: 4, lastFault: '', tutorial: true, sound: true, won: false, seed: (Date.now() & 0xffff)
+    done: 0, perfect: 0, reviews: [], pending: [], dayCap: 4, lastFault: '', tutorial: true, sound: true, won: false, seed: (Date.now() & 0xffff), bal: G.BAL
   });
+  // Partidas guardadas con un equilibrio anterior. `from` es la versión con la que se guardó (sin dato: la 1).
+  G.BAL = 2;
+  G.migrate = function (s, from) {
+    if ((from || 1) < 2) { // v2: los niveles de fama piden más. Nadie pierde el nivel (ni los encargos) que ya tenía.
+      const old = [0, 4, 10, 18, 28].filter((v) => (s.rep || 0) >= v).length;
+      s.rep = Math.max(s.rep || 0, G.TIERS[old - 1]);
+    }
+    s.bal = G.BAL;
+    return s;
+  };
+  // Mezcla una partida guardada (del dispositivo o de la nube) con los valores por defecto y la pone al día
+  G.adoptSave = function (save) {
+    const s = Object.assign(G.defaultState(), save);
+    if (!Array.isArray(s.tools) || !s.tools.includes('hand')) s.tools = ['hand', 'ph'];
+    if ((save.bal || 1) < G.BAL) G.migrate(s, save.bal);
+    return s;
+  };
   G.loadState = function () {
     let s = G.defaultState();
     try {
       const raw = window.localStorage.getItem(KEY);
-      if (raw) s = Object.assign(s, JSON.parse(raw));
+      if (raw) s = G.adoptSave(JSON.parse(raw));
     } catch (e) { /* sin almacenamiento: partida en memoria */ }
-    if (!Array.isArray(s.tools) || !s.tools.includes('hand')) s.tools = ['hand', 'ph'];
     G.state = s;
     return s;
   };

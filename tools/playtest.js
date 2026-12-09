@@ -328,7 +328,41 @@ const server = http.createServer((req, res) => {
   // desactivar: ni lecciones ni consejos
   const off = await page.evaluate(() => { const G = window.G; G.ui.ACT.tuttoggle(); const r = { on: G.tut.on(), tip: G.tut.tip('fiado') }; G.ui.ACT.tuttoggle(); document.querySelector('#modal').classList.add('hidden'); return r; });
   expect(!off.on && off.tip === '', 'el tutorial se puede desactivar');
-  console.log('manual: ' + man.pages + ' páginas revisadas · cubeta solo con la placa fuera · lecciones del día 1 y 2 comprobadas');
+  // e) equilibrio: partidas antiguas, alquiler por local y precio caro con riesgo
+  const bal = await page.evaluate(() => {
+    const G = window.G, out = [], T = ['hand', 'ph'];
+    const a = G.adoptSave({ rep: 12, tools: T }), b = G.adoptSave({ rep: 146, tools: T }), c = G.adoptSave({ rep: 12, bal: G.BAL, tools: T }), d = G.adoptSave({ rep: 0, tools: T });
+    if (G.tierOf(a.rep) !== 3 || a.bal !== G.BAL) out.push('una partida antigua con fama 12 (nivel 3) debe conservar el nivel: fama ' + a.rep);
+    if (b.rep !== 146 || G.tierOf(b.rep) !== 5) out.push('una partida antigua en el nivel 5 no debe cambiar de fama: ' + b.rep);
+    if (c.rep !== 12) out.push('una partida ya puesta al día no se toca');
+    if (d.rep !== 0) out.push('una partida antigua recién empezada sigue en fama 0');
+    const r = (rep, local) => G.rentFor({ rep, local, svc: [] }).total;
+    if (r(0, 0) !== r(999, 0) || r(0, 1) <= r(0, 0)) out.push('el alquiler depende del local, no de la fama');
+    for (let i = 1; i < G.TIERS.length; i++) if (G.TIERS[i] <= G.TIERS[i - 1]) out.push('niveles de fama desordenados');
+    G.locals.forEach((L, i) => { if (i && (L.price <= G.locals[i - 1].price || L.rent <= G.locals[i - 1].rent || L.fame <= G.locals[i - 1].fame)) out.push('el local ' + i + ' debe pedir más que el anterior'); });
+    return out;
+  });
+  bal.forEach((x) => expect(false, x));
+  await playJob('tutorial-3', false);
+  const quoteHigh = async (seq) => { // presupuesto caro con los dados trucados: seq son los próximos Math.random()
+    await page.click('[data-act="nextcust"]'); await untilTalk();
+    await page.evaluate(() => { const G = window.G, C = G.ui.C; C.fault = G.faultById('bulb-led'); C.shown = C.fault; C.extra = null; C.urgent = false; C.guess = null; C.diag = false; });
+    await page.click('[data-act="examine"]'); await page.waitForTimeout(300);
+    if (await vis('[data-act="guess"]:not([disabled])')) { await page.click('[data-act="guess"]:not([disabled])'); await page.waitForTimeout(150); }
+    const served = await page.evaluate((q) => { const real = Math.random; window.__rnd = real; let i = 0; Math.random = () => (i < q.length ? q[i++] : real()); return window.G.state.served; }, seq);
+    await page.click('[data-act="quote"][data-arg="high"]'); await page.waitForTimeout(250);
+    await page.evaluate(() => { Math.random = window.__rnd; });
+    return served;
+  };
+  await quoteHigh([0.99, 0.9]);
+  expect(await vis('[data-act="haggle"]'), 'precio caro rechazado: lo normal es que regatee'); await shot('caro-regatea');
+  await page.click('[data-act="haggle"][data-arg="yes"]'); await page.waitForTimeout(250);
+  await page.click('[data-act="bench"]'); await page.waitForTimeout(400); await playJob('tutorial-4', false);
+  const sv0 = await quoteHigh([0.99, 0.01]);
+  expect(!(await vis('[data-act="haggle"]')), 'precio caro rechazado: a veces se marcha sin regatear'); await shot('caro-se-marcha');
+  await page.waitForTimeout(2600);
+  expect((await page.evaluate(() => window.G.state.served)) === sv0 + 1, 'el cliente que se marcha gasta el turno');
+  console.log('manual: ' + man.pages + ' páginas revisadas · cubeta solo con la placa fuera · lecciones del día 1 y 2 comprobadas · equilibrio comprobado');
   }
 
   const ferr = await page.evaluate(() => { const e = window.G.ui.frameError(); return e ? String(e.stack || e) : null; });
