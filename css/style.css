@@ -151,6 +151,10 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action
 .big.alt { background: #343841; color: #f2efe9; }
 .big.danger { background: #8a2d2d; color: #fff; }
 .big:active { transform: translateY(1px); }
+a.big { display: flex; align-items: center; justify-content: center; text-decoration: none; box-sizing: border-box; padding: 0 14px; text-align: center; }
+#sheet a.lnk { color: #f0a23b; font-weight: 700; }
+#sheet .muted.fine { font-size: 12px; margin-top: 12px; }
+#sheet .muted.ver { font-size: 11px; text-align: center; margin-top: 12px; padding: 6px 0; }
 .prices { display: flex; gap: 8px; margin-top: 8px; }
 .price {
   flex: 1; border-radius: 14px; padding: 10px 4px; background: #2a2d34; border: 2px solid #ffffff22; text-align: center;

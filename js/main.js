@@ -823,7 +823,7 @@
       h += '<div class="row"><div class="perk">' + u.ico + '</div><div class="txt"><b>' + esc(u.name) + '</b><span>' + esc(u.desc) + '</span></div>' +
         (G.hasDecor(u.id) ? '<button class="sbtn own" disabled>Tuyo</button>' : buyBtn('buydecor', u.id, u.price, s.money)) + '</div>';
     });
-    h += '<h3 id="perks">Mejoras con vídeo</h3>' + storeNote + '<p class="muted">No se compran: se consiguen viendo anuncios cortos' + (G.ads.isSim() ? ' (ahora mismo, anuncios de prueba)' : '') + '.</p>';
+    h += '<h3 id="perks">Mejoras con vídeo</h3>' + storeNote + '<p class="muted">No se compran: se consiguen viendo vídeos cortos' + (G.ads.isSim() ? ' (en la versión web, una pausa de unos segundos)' : '') + '.</p>';
     G.perks.forEach((k) => {
       const own = G.hasPerk(k.id), n = (s.adProg || {})[k.id] || 0;
       h += '<div class="row"><div class="perk">▶</div><div class="txt"><b>' + esc(k.name) + '</b><span>' + esc(k.desc) + '</span></div>' +
@@ -966,13 +966,29 @@
       '<button class="big alt" data-act="stab" data-arg="goals">Objetivos: ' + G.goalsDone(s) + ' / ' + G.goals.length + '</button>' +
       '<button class="big alt" data-act="sound">Sonido: ' + (s.sound ? 'activado' : 'silenciado') + '</button>' +
       '<button class="big alt" data-act="account">' + (G.cloud.user ? 'Cuenta: ' + esc(G.cloud.user) : 'Guardar en la nube (iniciar sesión)') + '</button>' +
-      (G.ads.isNative() ? '<button class="big alt" data-act="adprivacy">Privacidad de los anuncios</button>' : '') +
       '<button class="big alt" data-act="howto">Cómo se juega</button>' +
+      '<button class="big alt" data-act="legal">Privacidad y ayuda</button>' +
       '<button class="big danger" data-act="reset">Borrar partida</button><button class="big" data-act="close">Volver</button>' +
-      '<p class="muted" style="font-size:11px;text-align:center;margin-top:10px">' + screenInfo() + '</p>');
+      '<p class="muted ver" data-act="diag">Fix It Now ' + esc(G.config.version || '') + '</p>');
     $('#sheet').dataset.dismiss = '1';
   }
   ACT.menu = () => menuSheet();
+  // datos de pantalla para diagnosticar recortes: solo salen si se toca el número de versión
+  ACT.diag = (a, el) => { el.textContent = 'Fix It Now ' + (G.config.version || '') + ' · ' + screenInfo(); };
+  /* ---------- privacidad y ayuda: enlaces públicos que piden las tiendas ---------- */
+  const webPage = (k) => esc(G.config.apiBase + G.config.pages[k]);
+  const extLink = (k, label, cls) => '<a class="' + (cls || 'big alt') + '" href="' + webPage(k) + '" target="_blank" rel="noopener">' + label + '</a>';
+  function legalSheet() {
+    sheet('<h2>Privacidad y ayuda</h2>' +
+      '<p class="muted">Tu partida se guarda en este dispositivo y no sale de él. Solo si creas una cuenta para seguirla en otro, guardamos en nuestro servidor tu apodo, tu contraseña protegida (ni nosotros podemos leerla) y la partida. No pedimos correo, nombre ni teléfono.' +
+      (G.ads.isNative() ? ' Los vídeos con recompensa los sirve Google AdMob y solo se ven cuando tú lo pides.' : '') + '</p>' +
+      extLink('privacy', 'Política de privacidad') + extLink('support', 'Ayuda y contacto') +
+      (G.ads.isNative() ? '<button class="big alt" data-act="adprivacy">Privacidad de los anuncios</button>' : '') +
+      '<button class="big alt" data-act="account">' + (G.cloud.user ? 'Tu cuenta: guardar o borrar tus datos' : 'Cuenta en la nube') + '</button>' +
+      '<button class="big" data-act="menu">Volver</button>');
+    $('#sheet').dataset.dismiss = '1';
+  }
+  ACT.legal = () => legalSheet();
   /* ---------- cuenta: partida en la nube ---------- */
   const when = (t) => (t ? new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'todavía no');
   function accountSheet(msg, bad) {
@@ -987,7 +1003,8 @@
       sheet('<h2>Guardar en la nube</h2><p class="muted">Crea una cuenta con un apodo y una contraseña para seguir tu partida en otro dispositivo. No pedimos correo: si olvidas la contraseña no se puede recuperar.</p>' + note +
         '<input class="field" id="acUser" placeholder="Apodo" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20">' +
         '<input class="field" id="acPass" type="password" placeholder="Contraseña (mínimo 6)" autocomplete="current-password" maxlength="64">' +
-        '<button class="big" data-act="login">Entrar</button><button class="big alt" data-act="register">Crear cuenta nueva</button><button class="big alt" data-act="menu">Volver</button>');
+        '<button class="big" data-act="login">Entrar</button><button class="big alt" data-act="register">Crear cuenta nueva</button><button class="big alt" data-act="menu">Volver</button>' +
+        '<p class="muted fine">Al crear la cuenta aceptas la ' + extLink('privacy', 'política de privacidad', 'lnk') + '. Puedes borrarla cuando quieras desde aquí o desde ' + extLink('remove', 'la web', 'lnk') + '.</p>');
     }
     $('#sheet').dataset.dismiss = '1'; if ($('#acUser')) $('#acUser').value = lastUser;
   }
@@ -1422,13 +1439,17 @@
       }
       if (best) return best;
     }
-    const driver = tool === 'ph' || tool === 'precision' || tool === 'security';
+    const driver = tool === 'ph' || tool === 'precision' || tool === 'security', wipe = tool === 'brush' || tool === 'air';
     let best = null, bd = 1e9;
     for (let i = dev.sorted.length - 1; i >= 0; i--) {
       const p = dev.sorted[i]; if (!job.shown(p.id)) continue;
       const sh = p.shape, small = sh.r != null ? sh.r < minR : sh.rx != null ? false : Math.min(sh.w, sh.h) < minR * 2;
       if (!small || p.kind === 'cover' || p.fixed) continue;
       if (p.kind === 'screw' && !driver) continue;
+      // el imán de las piezas pequeñas solo atrae a la herramienta que puede hacer algo con ellas:
+      // la brocha busca suciedad y el multímetro, un punto de medida; si no, mandaría la placa de debajo
+      if (wipe && !job.st[p.id].dirty) continue;
+      if (tool === 'multimeter' && !p.meter) continue;
       const d = shapeDist(sh, lx, ly);
       if (d <= minR * 0.9 && d < bd) { bd = d; best = { id: p.id }; }
     }

@@ -253,21 +253,35 @@ volver a sincronizar: la app lleva la web dentro, no la descarga.
 
 **Antes de publicar**
 
-1. **Identificador de la app.** Ahora es `net.siblingsthree.fixitnow`. Si registras otro, cámbialo en
+`npm run preflight` repasa el proyecto y dice, con ✘, qué impide subir la app y con qué comando se arregla.
+Los datos que solo tú tienes se ponen de una vez con `tools/release.js`, que los escribe en todos los sitios
+(`js/config.js`, `Info.plist`, `strings.xml`, las páginas públicas, `app-ads.txt` y los números de versión):
+
+```bash
+node tools/release.js --owner "Nombre o empresa" --email contacto@dominio \
+     --ios-app ca-app-pub-…~… --ios-rewarded ca-app-pub-…/… \
+     --android-app ca-app-pub-…~… --android-rewarded ca-app-pub-…/…
+npm run preflight      # ¿queda algo?
+npm run sync           # lleva los cambios a ios/ y android/
+node tools/release.js --version 1.0.1 --build 2   # en cada actualización
+```
+
+1. **Identificador de la app.** Es `net.siblingsthree.fixitnow`. Si registras otro, cámbialo en
    `capacitor.config.json`, en Xcode (*Signing & Capabilities*, donde también se elige el equipo) y en
    `android/app/build.gradle` (`applicationId` y `namespace`).
-2. **AdMob.** El proyecto lleva los identificadores de **prueba** de Google. Crea la app y un bloque «con
-   recompensa» por plataforma en AdMob y sustituye:
-   - identificador de aplicación: `ios/App/App/Info.plist` (`GADApplicationIdentifier`) y
-     `android/app/src/main/res/values/strings.xml` (`admob_app_id`);
-   - bloques de anuncios: `js/config.js`.
-3. **Consentimiento.** En AdMob → *Privacidad y mensajes*, crea el mensaje de RGPD y el aviso previo de
-   seguimiento de iOS. La app ya los muestra antes del primer anuncio y ofrece «Privacidad de los anuncios» en el
-   menú. Completa la lista `SKAdNetworkItems` de `Info.plist` con la que publica Google.
-4. **Fichas de tienda.** Política de privacidad pública, etiquetas de privacidad (identificador publicitario,
-   apodo y partida), clasificación por edad (no es una app infantil) y `app-ads.txt` en el dominio del desarrollador.
-5. **Cuenta.** La app permite crear cuenta, así que también permite borrarla (menú → cuenta → «Borrar mi cuenta»),
-   como exige Apple.
+2. **AdMob.** El proyecto lleva los identificadores de **prueba** de Google. Crea en AdMob una app por plataforma
+   y, en cada una, un bloque «con recompensa»; pásalos a `tools/release.js`. En *Privacidad y mensajes* crea el
+   mensaje de RGPD y el aviso previo de seguimiento de iOS: la app ya los muestra antes del primer anuncio y deja
+   cambiarlos en Menú › Privacidad y ayuda. Los anuncios se limitan a contenido «con orientación parental»
+   (`admob.maxRating` en `js/config.js`). En la app no existe el anuncio simulado de la web: sin AdMob no hay recompensa.
+3. **Páginas públicas.** Las tiendas piden una política de privacidad, una dirección de ayuda y una forma de
+   borrar la cuenta sin instalar la app. Son `privacy.html`, `support.html` y `delete-account.html`, en español
+   e inglés, y las sirve el mismo servidor que el juego: `/privacy`, `/support` y `/delete-account`.
+   El juego las enlaza desde Menú › Privacidad y ayuda y desde la hoja de la cuenta.
+4. **Cuenta.** La app permite crear cuenta, así que también permite borrarla (Menú › Cuenta › «Borrar mi cuenta»),
+   como exige Apple, y desde la web, como exige Google.
+5. **Servidor.** `server/worker.mjs` es la copia del Worker de Cloudflare que sirve la web, las páginas públicas
+   y la API de partidas (`/api/…`, en KV). Si cambias de dominio, cámbialo también en `apiBase` de `js/config.js`.
 
 Iconos y pantallas de arranque salen de `node tools/make-icons.js` (icono maestro en `icons/icon-1024.png`).
 

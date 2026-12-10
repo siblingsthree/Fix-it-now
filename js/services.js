@@ -29,7 +29,8 @@
        1. AdMob nativo, si el juego va empaquetado con Capacitor y el plugin @capacitor-community/admob
           (los identificadores de los bloques de anuncios están en js/config.js).
        2. Google H5 Games Ads (Ad Placement API de AdSense), si la página ha cargado adsbygoogle.js y define adBreak().
-       3. Simulador: un «anuncio» de prueba de unos segundos, para desarrollar sin cuenta publicitaria. */
+       3. Versión web sin red publicitaria: una pausa de unos segundos en lugar del vídeo.
+     En la app de las tiendas solo existe el primero: si AdMob no responde, no hay recompensa. */
   const sim = {
     name: 'sim',
     showRewarded() {
@@ -37,7 +38,7 @@
         const el = document.createElement('div'); el.id = 'adSim';
         let left = G.ads.simSeconds;
         const paint = () => {
-          el.innerHTML = '<div class="adbox"><small>ANUNCIO DE PRUEBA</small><b>Aquí irá el vídeo</b><p>' +
+          el.innerHTML = '<div class="adbox"><small>VERSIÓN WEB · SIN ANUNCIOS</small><b>En la app aquí verías un vídeo</b><p>' +
             (left > 0 ? 'Recompensa en ' + left + ' s' : '¡Recompensa lista!') + '</p>' +
             '<button class="big' + (left > 0 ? ' alt' : '') + '" data-ad="' + (left > 0 ? 'skip' : 'done') + '">' + (left > 0 ? 'Cerrar sin recompensa' : 'Recoger recompensa') + '</button></div>';
         };
@@ -81,7 +82,8 @@
         const P = plugin();
         try { const info = await P.requestConsentInfo(); if (info.isConsentFormAvailable && info.status === 'REQUIRED') await P.showConsentForm(); } catch (e) { /* sin formulario configurado */ }
         try { await P.requestTrackingAuthorization(); } catch (e) { /* solo iOS */ }
-        await P.initialize({});
+        // juego para todos los públicos, no dirigido a niños: se limita la clasificación de los anuncios
+        await P.initialize({ tagForChildDirectedTreatment: false, maxAdContentRating: (G.config.admob || {}).maxRating || 'ParentalGuidance' });
       })().catch((e) => { adReady = null; throw e; });
     }
     return adReady;
@@ -115,10 +117,12 @@
       finally { waitBox(false); subs.forEach((s) => Promise.resolve(s).then((h) => h && h.remove && h.remove()).catch(() => {})); }
     }
   };
+  // en la app de las tiendas no existe el anuncio de prueba: si AdMob no está, no hay vídeo ni recompensa
+  const none = { name: 'none', showRewarded() { return Promise.resolve(false); } };
   G.ads = {
     simSeconds: 5,
     provider() {
-      if (native() && plugin() && adUnit()) return admob;
+      if (native()) return plugin() && adUnit() ? admob : none;
       if (typeof window.adBreak === 'function') return h5;
       return sim;
     },

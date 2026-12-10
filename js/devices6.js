@@ -51,7 +51,7 @@
     draw(c, st) { A.elcap(c, 140, y, 21, { bulged: st.faulty, sleeve: '#1d3b2a' }); if (st.faulty) { c.fillStyle = 'rgba(96,62,20,.5)'; c.beginPath(); c.ellipse(150, y + 22, 20, 7, 0.2, 0, TAU); c.fill(); } }
   });
   def({
-    id: 'retro', name: 'Consola retro de cartuchos', w: 760, h: 600,
+    id: 'retro', name: 'Consola retro de cartuchos', w: 760, h: 600, depth: 26, wall: ['#3d4047', '#b9bdc4'],
     sil(c) { A.rr(c, 40, 70, 680, 460, 30); c.fill(); },
     base(c) {
       A.shell(c, 40, 70, 680, 460, 30, '#3b3e44');
@@ -222,7 +222,7 @@
     }
   });
   def({
-    id: 'gpu', name: 'Tarjeta gráfica', w: 760, h: 560,
+    id: 'gpu', name: 'Tarjeta gráfica', w: 760, h: 560, depth: 22, wall: ['#08090b', '#34383f'],
     base(c) {
       // chapa trasera y contactos de la ranura
       A.metal(c, 22, 92, 40, 396, 4, { color: '#c9cdd3', grain: 'v' });
@@ -316,7 +316,7 @@
     draw(c, st) { A.elcap(c, x, 182, 22, { bulged: st.faulty, sleeve: '#2a2218' }); }
   });
   def({
-    id: 'tv', name: 'Televisor', w: 760, h: 600,
+    id: 'tv', name: 'Televisor', w: 760, h: 600, depth: 12, wall: ['#060708', '#2a2d33'],
     sil(c) { A.rr(c, 30, 70, 700, 460, 16); c.fill(); },
     base(c) {
       A.shell(c, 30, 70, 700, 460, 16, '#17181b');

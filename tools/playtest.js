@@ -400,6 +400,30 @@ const server = http.createServer((req, res) => {
   console.log('manual: ' + man.pages + ' páginas revisadas · cubeta solo con la placa fuera · lecciones del día 1 y 2 comprobadas · equilibrio y duración comprobados');
   }
 
+  // g) tienda: lo que revisan Apple y Google (política enlazada, borrado de cuenta, versión, anuncios de verdad en la app)
+  const shop = await page.evaluate(async () => {
+    const G = window.G, out = [], say = (c, m) => { if (!c) out.push(m); }, hrefs = () => [...document.querySelectorAll('#sheet a')].map((a) => a.href + '|' + a.target);
+    G.ui.ACT.menu();
+    say(!!document.querySelector('#sheet [data-act="legal"]'), 'el menú no lleva a Privacidad y ayuda');
+    say(/\d+\.\d+/.test((document.querySelector('#sheet .ver') || {}).textContent || ''), 'el menú no enseña la versión');
+    say(!/Pantalla \d/.test(document.querySelector('#sheet').textContent), 'el menú enseña datos de diagnóstico sin pedirlos');
+    G.ui.ACT.legal();
+    say(hrefs().some((h) => /^https:\/\/[^|]+\/privacy\.html\|_blank$/.test(h)), 'falta el enlace público a la política de privacidad');
+    say(hrefs().some((h) => /support\.html\|_blank$/.test(h)), 'falta el enlace de ayuda y contacto');
+    if (!G.cloud.user) { G.ui.ACT.account(); say(hrefs().some((h) => /delete-account\.html/.test(h)) && hrefs().some((h) => /privacy\.html/.test(h)), 'la hoja de cuenta no enlaza la política ni el borrado por web'); }
+    G.ui.ACT.close();
+    const cap = window.Capacitor; window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios' };
+    const pv = G.ads.provider(); say(pv.name === 'none' || pv.name === 'admob', 'en la app se cuela el anuncio simulado (' + pv.name + ')');
+    if (pv.name === 'none') say((await G.ads.showRewarded('x')) === false, 'sin AdMob la app no debe dar la recompensa');
+    window.Capacitor = cap;
+    return out;
+  });
+  shop.forEach((m) => { fail++; console.log('FALLO tienda:', m); });
+  for (const f of ['privacy.html', 'support.html', 'delete-account.html']) {
+    const t = fs.existsSync(path.join(root, f)) ? fs.readFileSync(path.join(root, f), 'utf8') : '';
+    if (!t || !/lang="en"/.test(t) || (f === 'privacy.html' && !(/AdMob/.test(t) && /delete-account\.html/.test(t))) || (f === 'delete-account.html' && !/\/api\/delete/.test(t))) { fail++; console.log('FALLO tienda: página pública incompleta', f); }
+  }
+
   const ferr = await page.evaluate(() => { const e = window.G.ui.frameError(); return e ? String(e.stack || e) : null; });
   if (ferr) { fail++; console.log('ERROR de dibujo:', ferr); }
   if (errors.length) { fail += errors.length; console.log(errors.join('\n')); }

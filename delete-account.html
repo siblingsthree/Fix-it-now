@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Borrar cuenta — Fix It Now</title>
+<meta name="description" content="Borra tu cuenta de Fix It Now y la partida guardada en la nube.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14161a">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/legal.css">
+</head>
+<body>
+<main>
+<header class="top"><img src="icons/icon-192.png" alt=""><div><b>Fix It Now</b><span>Taller de reparaciones</span></div></header>
+<nav>
+<a href="privacy.html">Privacidad</a>
+<a href="support.html">Ayuda y contacto</a>
+<a href="delete-account.html" aria-current="page">Borrar cuenta</a>
+<a href="./">Jugar en el navegador</a>
+</nav>
+<h1>Borrar tu cuenta</h1>
+<p class="date"><a href="#english">English version below</a></p>
+<p>Aquí puedes borrar la cuenta que creaste en Fix It Now para guardar la partida en la nube. No hace falta tener el juego instalado.</p>
+<div class="box"><ul>
+<li><b>Se borra al momento y para siempre:</b> el apodo, la huella de la contraseña, las sesiones abiertas y la partida guardada en el servidor. No conservamos copia.</li>
+<li><b>No se toca:</b> la partida que haya en tu móvil o navegador. Esa se borra desde el juego (Menú › Borrar partida) o desinstalando la app.</li>
+</ul></div>
+
+<form id="f" autocomplete="on">
+<label for="u">Apodo</label>
+<input id="u" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" required>
+<label for="p">Contraseña</label>
+<input id="p" name="password" type="password" autocomplete="current-password" maxlength="64" required>
+<button id="b" type="submit">Borrar mi cuenta y mis datos</button>
+</form>
+<div id="m" role="status" aria-live="polite"></div>
+<noscript><p class="msg bad">Esta página necesita JavaScript. Si no puedes usarla, escribe a <a class="mail" href="mailto:[[CORREO]]">[[CORREO]]</a> indicando tu apodo.</p></noscript>
+<p>Si has olvidado la contraseña, escribe a <a class="mail" href="mailto:[[CORREO]]">[[CORREO]]</a> indicando el apodo. Más detalles en la <a href="privacy.html">política de privacidad</a>.</p>
+
+<hr>
+<section id="english" lang="en">
+<h1>Delete your account</h1>
+<p>Use the form above to delete the Fix It Now account you created to save your game in the cloud. You do not need to have the game installed. Enter your nickname (“Apodo”) and password (“Contraseña”) and press the red button.</p>
+<div class="box"><ul>
+<li><b>Deleted immediately and permanently:</b> your nickname, password hash, open sessions and the saved game stored on the server. We keep no copy.</li>
+<li><b>Not affected:</b> the game stored on your phone or browser. Delete that from the game (Menu › “Borrar partida”) or by uninstalling the app.</li>
+</ul></div>
+<p>If you forgot your password, write to <a class="mail" href="mailto:[[CORREO]]">[[CORREO]]</a> with your nickname. More details in the <a href="privacy.html#english">privacy policy</a>.</p>
+</section>
+<script>
+(function () {
+  var ERR = { offline: 'Sin conexión. Inténtalo de nuevo cuando tengas internet. / No connection.', user: 'Ese apodo no es válido. / Invalid nickname.', auth: 'Apodo o contraseña incorrectos. / Wrong nickname or password.', locked: 'Demasiados intentos. Espera un cuarto de hora. / Too many attempts: wait 15 minutes.', server: 'El servidor no responde. Inténtalo más tarde. / Server error, try again later.' };
+  var f = document.getElementById('f'), b = document.getElementById('b'), m = document.getElementById('m');
+  function say(t, ok) { m.className = 'msg ' + (ok ? 'ok' : 'bad'); m.textContent = t; }
+  f.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var user = document.getElementById('u').value.trim(), pass = document.getElementById('p').value;
+    if (!window.confirm('¿Borrar la cuenta «' + user + '» y su partida guardada? No se puede deshacer.')) return;
+    b.disabled = true;
+    fetch('/api/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user: user, pass: pass }) })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'server' }; }); }, function () { return { ok: false, error: 'offline' }; })
+      .then(function (r) {
+        b.disabled = false;
+        if (r && r.ok) { f.reset(); say('Cuenta borrada. Ya no guardamos ningún dato tuyo. / Account deleted.', true); }
+        else say(ERR[(r && r.error) || 'server'] || ERR.server, false);
+      });
+  });
+})();
+</script>
+<footer>Fix It Now · <span class="own">[[TITULAR]]</span> · <a class="mail" href="mailto:[[CORREO]]">[[CORREO]]</a></footer>
+</main>
+</body>
+</html>

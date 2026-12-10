@@ -73,7 +73,7 @@
         ac = new AC();
         master = ac.createGain(); master.gain.value = 0.5; master.connect(ac.destination);
       }
-      if (ac.state === 'suspended') ac.resume();
+      if (ac.state !== 'running') ac.resume(); // iOS lo deja en «interrupted» tras un anuncio o una llamada
     } catch (e) { ac = null; }
   };
   function tone(f, dur, type, vol, f2, delay) {

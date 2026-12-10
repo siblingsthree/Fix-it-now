@@ -1,0 +1,32 @@
+/* Fix It Now — páginas públicas (privacidad, ayuda, borrado de cuenta) */
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: #14161a; color: #f2efe9; font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 20px 64px; }
+header.top { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+header.top img { width: 52px; height: 52px; border-radius: 12px; }
+header.top b { font-size: 18px; }
+header.top span { display: block; color: #a9a59c; font-size: 13px; }
+nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 26px; }
+nav a { background: #23262d; color: #f2efe9; text-decoration: none; padding: 8px 12px; border-radius: 10px; font-size: 14px; font-weight: 700; }
+nav a[aria-current] { background: #f0a23b; color: #2b1a05; }
+h1 { font-size: 26px; line-height: 1.2; margin: 0 0 6px; }
+h2 { font-size: 19px; margin: 30px 0 8px; color: #f0a23b; }
+h3 { font-size: 16px; margin: 20px 0 6px; }
+p, li { color: #dcd8cf; }
+ul { padding-left: 20px; }
+li { margin: 4px 0; }
+a { color: #f0a23b; }
+.date { color: #a9a59c; font-size: 14px; margin: 0 0 18px; }
+.box { background: #1d2026; border: 1px solid #ffffff1a; border-radius: 14px; padding: 14px 16px; margin: 16px 0; }
+.box ul { margin: 0; }
+hr { border: 0; border-top: 1px solid #ffffff22; margin: 40px 0 28px; }
+label { display: block; font-weight: 700; margin: 14px 0 6px; }
+input { width: 100%; min-height: 50px; border-radius: 12px; border: 1px solid #ffffff33; background: #0f1114; color: #f2efe9; font-size: 16px; padding: 0 14px; }
+button { width: 100%; min-height: 52px; border: 0; border-radius: 14px; font-size: 16px; font-weight: 800; margin-top: 18px; background: #8a2d2d; color: #fff; }
+button:disabled { opacity: .6; }
+.msg { margin-top: 14px; padding: 12px 14px; border-radius: 12px; font-weight: 700; }
+.msg.ok { background: #1f4a2f; color: #c9f2d5; }
+.msg.bad { background: #4a1f1f; color: #f6cccc; }
+footer { margin-top: 44px; color: #8d897f; font-size: 13px; }

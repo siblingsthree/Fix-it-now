@@ -9,7 +9,9 @@
     "test": "node tools/build.js && PAGE=dist/index.html node tools/playtest.js",
     "sync": "node tools/build.js --native && cap sync",
     "ios": "node tools/build.js --native && cap sync ios && cap open ios",
-    "android": "node tools/build.js --native && cap sync android && cap open android"
+    "android": "node tools/build.js --native && cap sync android && cap open android",
+    "preflight": "node tools/preflight.js",
+    "release": "node tools/release.js"
   },
   "dependencies": {
     "@capacitor-community/admob": "^8.5.1",

@@ -41,6 +41,13 @@
     c.restore();
     c.fillStyle = A.rg(c, x, y, 0, r * 0.3, [[0, '#5a5e66'], [1, '#23252a']], x - r * 0.08, y - r * 0.08); A.circle(c, x, y, r * 0.28); c.fill();
   }
+  // condensador electrolítico visto desde arriba (funda de color y banda del negativo: que no parezca un tornillo)
+  function can(c, x, y, r, col) {
+    c.save(); A.shadow(c, 3, 2); c.fillStyle = col || '#1f3d7a'; A.circle(c, x, y, r); c.fill(); c.restore();
+    c.fillStyle = 'rgba(235,238,242,.85)'; c.beginPath(); c.moveTo(x, y); c.arc(x, y, r, Math.PI * 0.72, Math.PI * 1.28); c.closePath(); c.fill();
+    c.fillStyle = A.rg(c, x, y, 0, r * 0.66, [[0, '#f2f4f6'], [1, '#9aa0a8']], x - r * 0.2, y - r * 0.2); A.circle(c, x, y, r * 0.64); c.fill();
+    c.strokeStyle = 'rgba(0,0,0,.3)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x - r * 0.4, y); c.lineTo(x + r * 0.4, y); c.stroke();
+  }
   // ranura de expansión o de memoria
   function slot(c, x, y, w, h, col) {
     c.save(); A.shadow(c, 3, 2); c.fillStyle = col || '#1d1e22'; A.rr(c, x, y, w, h, 2.5); c.fill(); c.restore();
@@ -96,8 +103,12 @@
       c.fillStyle = '#0c0d0f'; A.rr(c, 40, 466, 258, 116, 4); c.fill();
     },
     powered(c, env) {
-      A.glow(c, 716, 92, 24, 'rgba(120,200,255,.9)'); for (let i = 0; i < 7; i++) A.glow(c, 716, 210 + i * 44, 16, 'rgba(90,190,255,.55)');
-      if (env.on('side')) return;
+      A.glow(c, 716, 92, 24, 'rgba(120,200,255,.9)');
+      c.fillStyle = 'rgba(150,220,255,.95)'; A.rr(c, 713, 196, 6, 300, 3); c.fill(); for (let i = 0; i < 13; i++) A.glow(c, 716, 204 + i * 24, 15, 'rgba(90,190,255,.4)');
+      if (env.on('side')) { // por la rejilla se ve la luz de dentro
+        c.save(); A.rr(c, 150, 110, 330, 300, 10); c.clip(); A.glow(c, 411, 196, 120, 'rgba(255,90,90,.2)'); A.glow(c, 300, 388, 150, 'rgba(255,60,50,.16)'); A.glow(c, 300, 190, 110, 'rgba(110,200,255,.14)'); c.restore();
+        return;
+      }
       A.glow(c, 478, 262, 11, 'rgba(90,255,140,.9)');
       if (env.on('btn')) A.glow(c, 622, 76, 11, 'rgba(120,200,255,.9)');
       if (env.on('gpu')) { c.strokeStyle = 'rgba(255,70,60,.95)'; c.lineWidth = 3; c.beginPath(); c.moveTo(178, 388); c.lineTo(294, 388); c.moveTo(410, 388); c.lineTo(478, 388); c.stroke(); A.glow(c, 236, 388, 46, 'rgba(255,60,50,.35)'); A.glow(c, 444, 388, 30, 'rgba(255,60,50,.35)'); }
@@ -131,7 +142,7 @@
           slot(c, 190, 378, 284, 16); slot(c, 190, 420, 128, 12);
           A.fins(c, 296, 312, 56, 56, { dir: 'h', color: '#4a4f58' });
           A.ic(c, 392, 318, 44, 44, { label: 'SIO' }); A.ic(c, 180, 326, 34, 34, { label: 'ALC' });
-          A.elcap(c, 170, 406, 9, {}); A.elcap(c, 170, 430, 9, {});
+          can(c, 170, 406, 9, '#5a3a1a'); can(c, 170, 430, 9, '#5a3a1a'); can(c, 492, 300, 9, '#5a3a1a'); can(c, 492, 324, 9, '#5a3a1a');
           A.smdRow(c, 366, 328, 2, 0, 16, 16, 8, ['c', 'r']); A.smdRow(c, 336, 420, 3, 18, 0, 12, 7, ['c', 'r', 'c']);
           A.ic(c, 466, 100, 34, 26, { pins: 'dual', n: 3, label: 'PWM' });
           A.led(c, 478, 262, 8, {});
@@ -224,7 +235,8 @@
       {
         id: 'side', name: 'Tapa lateral', kind: 'cover', shape: { x: 20, y: 40, w: 672, h: 560 }, z: 50, tool: ['hand'],
         draw(c) {
-          c.save(); c.beginPath(); c.rect(0, 0, 692, 640); c.clip(); A.shell(c, 20, 40, 720, 560, 16, '#353941'); c.restore();
+          // sin sombra propia: va enrasada con el frontal y la sombra se cortaría justo ahí
+          const fl = A.flat; A.flat = true; c.save(); c.beginPath(); c.rect(0, 0, 692, 640); c.clip(); A.shell(c, 20, 40, 720, 560, 16, '#353941'); c.restore(); A.flat = fl;
           c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(690, 41, 2, 558); c.fillStyle = 'rgba(255,255,255,.1)'; c.fillRect(688, 42, 1.5, 556);
           c.strokeStyle = 'rgba(0,0,0,.28)'; c.lineWidth = 2; A.rr(c, 64, 62, 606, 516, 8); c.stroke();
           c.strokeStyle = 'rgba(255,255,255,.07)'; c.lineWidth = 1.5; A.rr(c, 66, 64, 602, 512, 7); c.stroke();
@@ -249,8 +261,8 @@
   }
   // cepillo central: rodillo con cerdas en espiral y láminas de goma
   function roller(c, dirty) {
-    const x = 240, y = 318, w = 280, h = 66;
-    c.fillStyle = '#e2b21e'; A.rr(c, 232, 334, 14, 34, 4); c.fill(); c.fillStyle = '#3a3d43'; A.rr(c, 514, 336, 14, 30, 3); c.fill();
+    const x = 230, y = 318, w = 260, h = 66;
+    c.fillStyle = '#e2b21e'; A.rr(c, 221, 334, 14, 34, 4); c.fill(); c.fillStyle = '#3a3d43'; A.rr(c, 485, 336, 14, 30, 3); c.fill();
     c.save(); A.shadow(c, 6, 3); c.fillStyle = A.lg(c, 0, y, 0, y + h, [[0, '#17181b'], [0.35, '#4a4e56'], [0.6, '#2a2d32'], [1, '#0b0c0e']]); A.rr(c, x, y, w, h, 16); c.fill(); c.restore();
     c.save(); A.rr(c, x, y, w, h, 16); c.clip();
     for (let i = -2; i < 12; i++) {
@@ -260,12 +272,12 @@
     c.fillStyle = A.lg(c, 0, y, 0, y + h, [[0, 'rgba(0,0,0,.45)'], [0.3, 'rgba(255,255,255,.16)'], [0.55, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,.55)']]); c.fillRect(x, y, w, h);
     if (dirty) {
       const rnd = G.rng(41);
-      for (let i = 0; i < 70; i++) {
-        const px = x + 10 + rnd() * (w - 20), sw = 6 + rnd() * 18;
-        c.strokeStyle = 'rgba(' + (40 + rnd() * 50) + ',' + (28 + rnd() * 30) + ',' + (16 + rnd() * 20) + ',' + (0.55 + rnd() * 0.4) + ')'; c.lineWidth = 0.8 + rnd() * 1.6;
+      for (let i = 0; i < 90; i++) {
+        const px = x + 10 + rnd() * (w - 20), sw = 6 + rnd() * 18, g = rnd() < 0.3 ? 150 : 30;
+        c.strokeStyle = 'rgba(' + (g + rnd() * 50 | 0) + ',' + (g * 0.8 + rnd() * 30 | 0) + ',' + (g * 0.6 + rnd() * 20 | 0) + ',' + (0.6 + rnd() * 0.4) + ')'; c.lineWidth = 1 + rnd() * 2;
         c.beginPath(); c.moveTo(px, y - 2); c.bezierCurveTo(px + sw, y + h * 0.3, px - sw, y + h * 0.7, px + (rnd() - 0.5) * 12, y + h + 2); c.stroke();
       }
-      for (let i = 0; i < 9; i++) { c.fillStyle = 'rgba(' + (150 + rnd() * 40) + ',' + (140 + rnd() * 30) + ',' + (125 + rnd() * 30) + ',.75)'; c.beginPath(); c.ellipse(x + 20 + rnd() * (w - 40), y + 10 + rnd() * (h - 20), 10 + rnd() * 14, 5 + rnd() * 7, rnd() * 3, 0, TAU); c.fill(); }
+      for (let i = 0; i < 11; i++) { const g = 120 + rnd() * 50 | 0; c.fillStyle = 'rgba(' + g + ',' + (g - 6) + ',' + (g - 14) + ',.8)'; c.beginPath(); c.ellipse(x + 20 + rnd() * (w - 40), y + 10 + rnd() * (h - 20), 10 + rnd() * 14, 5 + rnd() * 7, rnd() * 3, 0, TAU); c.fill(); }
     }
     c.restore();
   }
@@ -274,10 +286,10 @@
     c.save(); c.translate(x, y); c.rotate(ang);
     for (let i = 0; i < 3; i++) {
       c.rotate(TAU / 3);
-      const len = broken && i > 0 ? (i === 1 ? 20 : 30) : 62;
+      const len = broken && i > 0 ? (i === 1 ? 36 : 44) : 62;
       c.strokeStyle = '#17181b'; c.lineWidth = 9; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, 0); c.lineTo(len, 0); c.stroke();
       if (len > 40) { c.strokeStyle = '#e9e4d2'; c.lineWidth = 1.6; for (let k = -3; k <= 3; k++) { c.beginPath(); c.moveTo(len - 2, k * 1.2); c.lineTo(len + 24, k * 4.2); c.stroke(); } }
-      else { c.strokeStyle = '#3a3d43'; c.lineWidth = 2; c.beginPath(); c.moveTo(len, -4); c.lineTo(len + 5, 1); c.lineTo(len + 1, 5); c.stroke(); }
+      else { c.fillStyle = '#4a4e56'; c.beginPath(); c.moveTo(len - 2, -5); c.lineTo(len + 7, -2); c.lineTo(len + 2, 0); c.lineTo(len + 8, 4); c.lineTo(len - 2, 5); c.closePath(); c.fill(); }
     }
     c.restore(); c.lineCap = 'butt';
     c.save(); A.shadow(c, 4, 2); c.fillStyle = A.rg(c, x, y, 2, 24, [[0, '#4a4e56'], [1, '#17181b']], x - 6, y - 6); A.circle(c, x, y, 24); c.fill(); c.restore();
@@ -300,7 +312,7 @@
     };
   };
   def({
-    id: 'vacuum', name: 'Robot aspirador', w: 720, h: 740,
+    id: 'vacuum', name: 'Robot aspirador', w: 720, h: 740, depth: 22, wall: ['#0a0b0d', '#42464e'],
     sil(c) { A.circle(c, 360, 370, 330); c.fill(); },
     base(c) {
       c.save(); A.shadow(c, 18, 8); c.fillStyle = A.rg(c, 360, 370, 60, 330, [[0, '#3c4047'], [0.9, '#272a30'], [1, '#131518']], 300, 300); A.circle(c, 360, 370, 330); c.fill(); c.restore();
@@ -311,18 +323,30 @@
       c.fillStyle = '#101114'; A.circle(c, 360, 370, 294); c.fill();
       c.strokeStyle = 'rgba(255,255,255,.05)'; c.lineWidth = 2; [150, 210, 262].forEach((r) => { A.circle(c, 360, 370, r); c.stroke(); });
       // alojamientos del cepillo y de la batería
-      c.fillStyle = '#050506'; A.rr(c, 222, 292, 316, 118, 14); c.fill();
-      c.fillStyle = A.lg(c, 0, 292, 0, 410, [[0, 'rgba(255,255,255,.06)'], [0.5, 'rgba(255,255,255,0)']]); A.rr(c, 222, 292, 316, 118, 14); c.fill();
+      c.fillStyle = '#050506'; A.rr(c, 214, 292, 292, 118, 14); c.fill();
+      c.fillStyle = A.lg(c, 0, 292, 0, 410, [[0, 'rgba(255,255,255,.06)'], [0.5, 'rgba(255,255,255,0)']]); A.rr(c, 214, 292, 292, 118, 14); c.fill();
+      c.fillStyle = '#17181b'; A.rr(c, 300, 396, 120, 10, 4); c.fill(); // boca de aspiración
+      // huecos de las ruedas, con su muelle y su eje
+      [92, 508].forEach((x) => {
+        c.fillStyle = '#08090a'; A.rr(c, x, 286, 120, 170, 14); c.fill(); c.strokeStyle = 'rgba(255,255,255,.07)'; c.lineWidth = 2; A.rr(c, x + 2, 288, 116, 166, 12); c.stroke();
+        c.strokeStyle = '#8f959d'; c.lineWidth = 2.2; c.beginPath(); for (let i = 0; i <= 8; i++) c.lineTo(x + 48 + (i % 2) * 24, 316 + i * 5); c.stroke();
+        c.fillStyle = '#2a2d33'; A.circle(c, x + 60, 404, 13); c.fill(); c.fillStyle = '#c9a94e'; A.circle(c, x + 60, 404, 5); c.fill();
+      });
+      // sensor de desnivel delantero (fijo), microrruptores del parachoques y altavoz
+      c.fillStyle = '#16181b'; A.rr(c, 334, 80, 52, 18, 4); c.fill(); c.fillStyle = '#7f93ad'; A.circle(c, 348, 89, 6); c.fill(); c.fillStyle = '#2a1a33'; A.circle(c, 372, 89, 6); c.fill();
+      [[150, 250], [570, 250]].forEach((p, i) => { c.save(); c.translate(p[0], p[1]); c.rotate(i ? 0.5 : -0.5); c.fillStyle = '#1d4f9a'; A.rr(c, -15, -9, 30, 18, 3); c.fill(); c.fillStyle = '#c9cdd3'; c.fillRect(-12, -14, 4, 6); c.fillRect(8, -14, 4, 6); c.fillStyle = '#e9e4d2'; c.fillRect(-4, -15, 8, 7); c.restore(); });
+      c.fillStyle = '#17181b'; A.circle(c, 232, 598, 24); c.fill(); c.fillStyle = '#2c2f35'; for (let a = 0; a < 6; a++) { A.circle(c, 232 + Math.cos(a * TAU / 6) * 12, 598 + Math.sin(a * TAU / 6) * 12, 3.2); c.fill(); } A.circle(c, 232, 598, 3.2); c.fill();
       c.fillStyle = '#0a0b0d'; A.rr(c, 258, 440, 204, 152, 10); c.fill();
       // rueda loca delantera
       c.fillStyle = '#1d1f23'; A.circle(c, 360, 128, 30); c.fill(); tire(c, 348, 108, 24, 40);
       // turbina de aspiración y conducto al depósito
-      c.fillStyle = '#1d1f23'; A.circle(c, 540, 546, 50); c.fill(); rotor(c, 540, 546, 42, 0.4, 11, '#34373d');
+      c.fillStyle = '#1d1f23'; A.circle(c, 528, 536, 46); c.fill(); rotor(c, 528, 536, 38, 0.4, 11, '#34373d');
       c.fillStyle = '#17191c'; A.rr(c, 150, 484, 96, 86, 10); c.fill(); A.text(c, 'DEPÓSITO', 198, 527, 9, 'rgba(255,255,255,.18)', 'center', '700');
       // reductora del cepillo lateral
       c.fillStyle = '#23262b'; A.circle(c, 545, 190, 40); c.fill(); A.metal(c, 536, 181, 18, 18, 3, { color: '#c3c7cd', blur: 2 });
       // cableado
-      A.wire(c, [[470, 230], [520, 240], [530, 214]], '#2a6fd0', 3); A.wire(c, [[300, 276], [240, 440], [262, 470]], '#d22', 3);
+      A.wire(c, [[470, 230], [520, 240], [530, 214]], '#2a6fd0', 3);
+      A.wire(c, [[330, 160], [322, 120], [340, 96]], '#e9c21c', 2.4); A.wire(c, [[250, 190], [200, 236], [164, 246]], '#8a5af2', 2.4); A.wire(c, [[470, 190], [520, 236], [556, 246]], '#8a5af2', 2.4);
     },
     parts: [
       {
@@ -330,7 +354,7 @@
         draw(c) {
           A.pcb(c, 'vac', 250, 160, 220, 116, { color: 'green', r: 8 });
           A.ic(c, 334, 178, 54, 54, { label: 'MCU', sub: 'R2' }); A.ic(c, 408, 176, 46, 32, { pins: 'dual', n: 5, label: 'DRV' }); A.ic(c, 268, 176, 46, 32, { pins: 'dual', n: 5, label: 'DRV' });
-          A.smdRow(c, 300, 244, 6, 18, 0, 12, 7, ['c', 'r', 'c']); A.elcap(c, 432, 230, 11, {});
+          A.smdRow(c, 300, 244, 6, 18, 0, 12, 7, ['c', 'r', 'c']); can(c, 432, 228, 11);
           A.silk(c, 'RUEDA I', 273, 243, 7); A.silk(c, 'RUEDA D', 447, 243, 7); A.silk(c, 'MOTA R2 v1.4', 360, 168, 8);
         }
       },
@@ -355,7 +379,7 @@
         id: 'bottom', name: 'Tapa inferior', kind: 'cover', shape: { cx: 360, cy: 370, r: 294 }, z: 50, tool: ['hand', 'spudger'], locks: ['sbrush'],
         draw(c) {
           c.save(); A.shadow(c, 9, 3);
-          c.beginPath(); c.arc(360, 370, 294, 0, TAU); c.closePath(); rrAdd(c, 222, 292, 316, 118, 14); rrAdd(c, 258, 440, 204, 152, 10);
+          c.beginPath(); c.arc(360, 370, 294, 0, TAU); c.closePath(); rrAdd(c, 214, 292, 292, 118, 14); rrAdd(c, 258, 440, 204, 152, 10);
           c.fillStyle = A.lg(c, 100, 100, 620, 660, [[0, '#2e3137'], [0.5, '#1f2226'], [1, '#15171a']]); c.fill('evenodd'); c.restore();
           c.strokeStyle = 'rgba(255,255,255,.09)'; c.lineWidth = 2; A.circle(c, 360, 370, 290); c.stroke();
           // pasos de rueda, con las ruedas asomando
@@ -365,7 +389,7 @@
           A.metal(c, 276, 204, 46, 24, 7, { color: '#d8dade', blur: 3 }); A.metal(c, 398, 204, 46, 24, 7, { color: '#d8dade', blur: 3 });
           A.text(c, '+', 299, 240, 10, 'rgba(255,255,255,.3)', 'center', '700'); A.text(c, '−', 421, 240, 10, 'rgba(255,255,255,.3)', 'center', '700');
           // ventanas de los sensores de desnivel
-          [[178, 178], [336, 74]].forEach((p) => { c.fillStyle = '#050506'; A.rr(c, p[0], p[1], 48, 24, 6); c.fill(); c.fillStyle = 'rgba(120,80,160,.45)'; A.rr(c, p[0] + 4, p[1] + 4, 40, 16, 4); c.fill(); c.fillStyle = 'rgba(255,255,255,.2)'; A.rr(c, p[0] + 6, p[1] + 5, 16, 4, 2); c.fill(); });
+          [[178, 178, 48, 24], [338, 79, 44, 19]].forEach((p) => { c.fillStyle = '#050506'; A.rr(c, p[0], p[1], p[2], p[3], 6); c.fill(); c.fillStyle = 'rgba(120,80,160,.45)'; A.rr(c, p[0] + 4, p[1] + 4, p[2] - 8, p[3] - 8, 4); c.fill(); c.fillStyle = 'rgba(255,255,255,.2)'; A.rr(c, p[0] + 6, p[1] + 5, 16, 4, 2); c.fill(); });
           // rejilla de salida del aire y cierre del depósito
           c.fillStyle = 'rgba(0,0,0,.55)'; for (let i = 0; i < 6; i++) { A.rr(c, 486, 492 + i * 15, 100 - i * 9, 7, 3.5); c.fill(); }
           c.fillStyle = 'rgba(0,0,0,.35)'; A.rr(c, 150, 496, 88, 62, 10); c.fill(); A.text(c, 'DEPÓSITO ▼', 194, 527, 9, 'rgba(255,255,255,.3)', 'center', '700');
@@ -375,24 +399,24 @@
       },
       S('v1', 262, 104, 9, 'ph', 'bottom', [], 51), S('v2', 458, 104, 9, 'ph', 'bottom', [], 51), S('v3', 122, 500, 9, 'ph', 'bottom', [], 51), S('v4', 610, 474, 9, 'ph', 'bottom', [], 51),
       {
-        id: 'brush', name: 'Cepillo central', kind: 'module', shape: { x: 232, y: 312, w: 296, h: 78 }, z: 52, under: ['guard'], tool: ['hand'], price: 9, defectLevel: 0,
+        id: 'brush', name: 'Cepillo central', kind: 'module', shape: { x: 222, y: 312, w: 276, h: 78 }, z: 52, under: ['guard'], tool: ['hand'], price: 9, defectLevel: 0,
         draw(c, st) { roller(c, st.dirty); }
       },
       {
-        id: 'guard', name: 'Protector del cepillo', kind: 'cover', shape: { x: 220, y: 290, w: 320, h: 122 }, z: 56, tool: ['hand'],
+        id: 'guard', name: 'Protector del cepillo', kind: 'cover', shape: { x: 212, y: 290, w: 296, h: 122 }, z: 56, tool: ['hand'],
         draw(c) {
           c.save(); A.shadow(c, 6, 3);
-          c.beginPath(); rrAdd(c, 220, 290, 320, 122, 16); rrAdd(c, 250, 318, 260, 30, 8); rrAdd(c, 250, 356, 260, 30, 8);
-          c.fillStyle = A.lg(c, 220, 290, 540, 412, [[0, '#454952'], [1, '#2a2d33']]); c.fill('evenodd'); c.restore();
+          c.beginPath(); rrAdd(c, 212, 290, 296, 122, 16); rrAdd(c, 242, 318, 236, 30, 8); rrAdd(c, 242, 356, 236, 30, 8);
+          c.fillStyle = A.lg(c, 212, 290, 508, 412, [[0, '#454952'], [1, '#2a2d33']]); c.fill('evenodd'); c.restore();
           // por las rendijas se ve el rodillo
           [318, 356].forEach((y) => {
-            c.save(); A.rr(c, 250, y, 260, 30, 8); c.clip(); c.fillStyle = '#0b0c0e'; c.fillRect(250, y, 260, 30);
-            for (let i = -1; i < 11; i++) { c.strokeStyle = i % 2 ? 'rgba(226,84,48,.85)' : 'rgba(60,62,68,.9)'; c.lineWidth = i % 2 ? 8 : 5; c.beginPath(); c.moveTo(250 + i * 28, y + 34); c.lineTo(250 + i * 28 + 24, y - 4); c.stroke(); }
-            c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(250, y, 260, 8); c.restore();
+            c.save(); A.rr(c, 242, y, 236, 30, 8); c.clip(); c.fillStyle = '#0b0c0e'; c.fillRect(242, y, 236, 30);
+            for (let i = -1; i < 10; i++) { c.strokeStyle = i % 2 ? 'rgba(226,84,48,.85)' : 'rgba(60,62,68,.9)'; c.lineWidth = i % 2 ? 8 : 5; c.beginPath(); c.moveTo(242 + i * 28, y + 34); c.lineTo(242 + i * 28 + 24, y - 4); c.stroke(); }
+            c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(242, y, 236, 8); c.restore();
           });
-          c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 1.5; A.rr(c, 222, 292, 316, 118, 15); c.stroke();
-          c.fillStyle = '#e2b21e'; A.rr(c, 226, 334, 16, 34, 5); c.fill(); A.rr(c, 518, 334, 16, 34, 5); c.fill();
-          A.text(c, 'PULSAR', 380, 302, 8, 'rgba(255,255,255,.3)', 'center', '700');
+          c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 1.5; A.rr(c, 214, 292, 292, 118, 15); c.stroke();
+          c.fillStyle = '#e2b21e'; A.rr(c, 218, 334, 16, 34, 5); c.fill(); A.rr(c, 486, 334, 16, 34, 5); c.fill();
+          A.text(c, '▸ PULSAR ◂', 360, 303, 8, 'rgba(255,255,255,.32)', 'center', '700');
         }
       },
       {
@@ -431,12 +455,12 @@
      ===================================================================== */
   function tabletCracks(c) {
     const ox = 250, oy = 190, rnd = G.rng(23);
-    c.save(); A.rr(c, 52, 72, 646, 456, 6); c.clip();
+    c.save(); A.rr(c, 58, 72, 644, 456, 6); c.clip();
     // mancha del cristal líquido
     c.fillStyle = A.rg(c, 330, 300, 10, 150, [[0, 'rgba(8,4,14,.97)'], [0.7, 'rgba(40,14,70,.85)'], [1, 'rgba(110,50,160,0)']]); c.beginPath(); c.ellipse(330, 300, 170, 110, 0.5, 0, TAU); c.fill();
     ['rgba(80,255,170,.55)', 'rgba(255,90,200,.5)', 'rgba(120,170,255,.5)'].forEach((col, i) => { c.fillStyle = col; c.fillRect(470 + i * 22, 72, 3 + i, 456); });
     c.restore();
-    c.save(); A.rr(c, 28, 48, 694, 504, 26); c.clip();
+    c.save(); A.rr(c, 36, 48, 688, 504, 26); c.clip();
     c.strokeStyle = 'rgba(235,240,245,.7)'; c.lineWidth = 1.3; c.lineJoin = 'round';
     for (let i = 0; i < 15; i++) {
       const a = (i / 15) * TAU + rnd() * 0.3; let px = ox, py = oy, len = 120 + rnd() * 380;
@@ -450,12 +474,12 @@
     c.restore();
   }
   def({
-    id: 'tablet', name: 'Tablet', w: 760, h: 600,
+    id: 'tablet', name: 'Tablet', w: 760, h: 600, depth: 8, wall: ['#5a6068', '#d4d8de'],
     sil(c) { A.rr(c, 20, 40, 720, 520, 34); c.fill(); },
     base(c) {
       A.metal(c, 20, 40, 720, 520, 34, { color: '#a7adb5', blur: 18 });
       c.fillStyle = '#0f1012'; A.rr(c, 32, 52, 696, 496, 24); c.fill();
-      c.fillStyle = '#040405'; A.rr(c, 732, 286, 9, 28, 3); c.fill();
+      c.fillStyle = '#040405'; A.rr(c, 733, 286, 8, 28, 3); c.fill();
       // altavoces y antenas en las franjas de arriba y abajo
       [60, 512].forEach((y) => {
         c.save(); A.shadow(c, 4, 2); c.fillStyle = '#1b1d21'; A.rr(c, 70, y, 150, 28, 6); c.fill(); c.restore();
@@ -469,14 +493,17 @@
     },
     powered(c, env) {
       if (!env.on('screen')) return;
-      c.save(); A.rr(c, 52, 72, 646, 456, 6); c.clip();
-      c.fillStyle = A.lg(c, 52, 72, 698, 528, [[0, '#2a56c8'], [0.55, '#7b3fb8'], [1, '#e0637a']]); c.fillRect(52, 72, 646, 456);
+      c.save(); A.rr(c, 58, 72, 644, 456, 6); c.clip();
+      c.fillStyle = A.lg(c, 58, 72, 702, 528, [[0, '#2a56c8'], [0.55, '#7b3fb8'], [1, '#e0637a']]); c.fillRect(58, 72, 644, 456);
       c.fillStyle = 'rgba(255,255,255,.1)'; c.beginPath(); c.ellipse(200, 520, 420, 170, -0.2, 0, TAU); c.fill();
-      A.text(c, '10:42', 375, 210, 70, 'rgba(255,255,255,.95)', 'center', '300'); A.text(c, 'martes, 14 de mayo', 375, 264, 17, 'rgba(255,255,255,.85)', 'center', '500');
-      ['#34c27b', '#f2a33a', '#3aa0f2', '#f25a6a', '#b7bcc6', '#8a5af2'].forEach((col, i) => { c.fillStyle = col; A.rr(c, 204 + i * 60, 440, 44, 44, 11); c.fill(); });
-      c.fillStyle = 'rgba(255,255,255,.9)'; A.rr(c, 640, 84, 34, 14, 4); c.fill(); c.fillStyle = '#34c27b'; A.rr(c, 642, 86, 30, 10, 3); c.fill(); c.fillStyle = 'rgba(255,255,255,.9)'; c.fillRect(674, 88, 3, 6);
+      c.fillStyle = 'rgba(255,255,255,.07)'; c.beginPath(); c.ellipse(620, 110, 260, 120, 0.3, 0, TAU); c.fill();
+      A.text(c, '10:42', 380, 210, 70, 'rgba(255,255,255,.95)', 'center', '300'); A.text(c, 'martes, 14 de mayo', 380, 264, 17, 'rgba(255,255,255,.85)', 'center', '500');
+      c.fillStyle = 'rgba(255,255,255,.16)'; A.rr(c, 192, 428, 376, 68, 20); c.fill();
+      ['#34c27b', '#f2a33a', '#3aa0f2', '#f25a6a', '#b7bcc6', '#8a5af2'].forEach((col, i) => { c.fillStyle = col; A.rr(c, 208 + i * 60, 440, 44, 44, 11); c.fill(); c.fillStyle = 'rgba(255,255,255,.85)'; A.circle(c, 230 + i * 60, 462, 9); c.fill(); });
+      c.fillStyle = 'rgba(255,255,255,.9)'; A.rr(c, 646, 84, 34, 14, 4); c.fill(); c.fillStyle = '#34c27b'; A.rr(c, 648, 86, 30, 10, 3); c.fill(); c.fillStyle = 'rgba(255,255,255,.9)'; c.fillRect(680, 88, 3, 6);
+      A.text(c, '⚡ 100 %', 606, 91, 11, 'rgba(255,255,255,.9)', 'center', '600');
       c.restore();
-      A.glow(c, 375, 300, 330, 'rgba(120,150,255,.12)');
+      A.glow(c, 380, 300, 330, 'rgba(120,150,255,.12)');
     },
     parts: [
       {
@@ -519,6 +546,7 @@
         draw(c, st) {
           A.battery(c, 60, 96, 228, 408, { label: 'Li‑Po 3.85V', cap: '3500 mAh · celda A', swollen: st.faulty });
           A.battery(c, 302, 96, 228, 408, { label: 'Li‑Po 3.85V', cap: '3500 mAh · celda B', swollen: st.faulty });
+          if (st.faulty) [174, 416].forEach((x) => { c.fillStyle = A.rg(c, x, 300, 10, 150, [[0, 'rgba(255,255,255,.2)'], [0.6, 'rgba(255,255,255,.05)'], [1, 'rgba(0,0,0,.22)']], x - 30, 250); c.beginPath(); c.ellipse(x, 300, 112, 200, 0, 0, TAU); c.fill(); });
           c.fillStyle = '#1c1d20'; c.fillRect(284, 380, 22, 44); c.fillStyle = '#2ea45b'; A.rr(c, 250, 470, 90, 26, 5); c.fill(); A.text(c, 'TIRAR', 295, 483, 10, '#0b3a1d', 'center', '700');
         }
       },
@@ -536,18 +564,18 @@
         // es una pieza (se puede romper y cambiar) y, a la vez, lo que cierra el aparato: no se coloca sin la chapa puesta
         id: 'screen', name: 'Pantalla', kind: 'module', shape: { x: 20, y: 40, w: 720, h: 520 }, z: 50, tool: ['spudger'], needs: ['shield'], price: 34, defectLevel: 0,
         draw(c, st) {
-          c.save(); A.shadow(c, 6, 2); c.fillStyle = '#050506'; A.rr(c, 28, 48, 694, 504, 26); c.fill(); c.restore();
-          c.fillStyle = A.lg(c, 52, 72, 698, 528, [[0, '#1a2130'], [0.6, '#0b0e14'], [1, '#06070a']]); A.rr(c, 52, 72, 646, 456, 6); c.fill();
-          c.save(); A.rr(c, 28, 48, 694, 504, 26); c.clip();
+          c.save(); A.shadow(c, 6, 2); c.fillStyle = '#050506'; A.rr(c, 36, 48, 688, 504, 26); c.fill(); c.restore();
+          c.fillStyle = A.lg(c, 58, 72, 702, 528, [[0, '#1a2130'], [0.6, '#0b0e14'], [1, '#06070a']]); A.rr(c, 58, 72, 644, 456, 6); c.fill();
+          c.save(); A.rr(c, 36, 48, 688, 504, 26); c.clip();
           c.fillStyle = 'rgba(255,255,255,.06)'; c.beginPath(); c.moveTo(120, 48); c.lineTo(400, 48); c.lineTo(180, 552); c.lineTo(-100, 552); c.fill();
           c.fillStyle = 'rgba(255,255,255,.035)'; c.beginPath(); c.moveTo(500, 48); c.lineTo(590, 48); c.lineTo(370, 552); c.lineTo(280, 552); c.fill();
           c.restore();
-          c.fillStyle = '#10131c'; A.circle(c, 375, 60, 5.5); c.fill(); c.fillStyle = '#2b3f6e'; A.circle(c, 375, 60, 2.4); c.fill();
-          c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 1.2; A.rr(c, 29, 49, 692, 502, 25); c.stroke();
+          c.fillStyle = '#10131c'; A.circle(c, 380, 60, 5.5); c.fill(); c.fillStyle = '#2b3f6e'; A.circle(c, 380, 60, 2.4); c.fill();
+          c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 1.2; A.rr(c, 37, 49, 686, 502, 25); c.stroke();
           if (st.faulty) tabletCracks(c);
         }
       },
-      S('e1', 731, 262, 6, 'tri', 'screen'), S('e2', 731, 338, 6, 'tri', 'screen')
+      S('e1', 732, 262, 6, 'tri', 'screen'), S('e2', 732, 338, 6, 'tri', 'screen')
     ]
   });
 
@@ -663,19 +691,19 @@
 
   /* ---------- tablet: apoyada en su funda‑soporte, con la pantalla hacia el cliente ---------- */
   HV.add('tablet', function (c) {
-    const V = HV.view(c, 0.42, 0.5), W = 316, HT = 214, x0 = -W / 2, y0 = 34, up = [0, 0.42, -0.9];
+    const V = HV.view(c, 0.42, 0.5), W = 316, HT = 214, x0 = -W / 2, y0 = 16, up = [0, 0.42, -0.9];
     const poly = (pts, col) => { c.fillStyle = col; c.beginPath(); pts.forEach((p, i) => { const q = V.pr(p[0], p[1], p[2]); if (i) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); }); c.closePath(); c.fill(); };
-    const cover = HV.rrp(c, x0 - 6, -96, W + 12, 150, 10);
+    const cover = HV.rrp(c, x0 - 6, -112, W + 12, 190, 10);
     V.shadow(cover, 20);
     // funda: la solapa tumbada sobre el mostrador
-    V.solid(0, 5, cover, '#141c30', '#2c3a5c', () => { c.fillStyle = A.lg(c, x0, -96, -x0, 54, [[0, '#34446b'], [1, '#222e4c']]); c.fill(); c.strokeStyle = 'rgba(255,255,255,.16)'; c.lineWidth = 1.5; c.stroke(); });
-    V.top(5, () => { c.fillStyle = 'rgba(0,0,0,.25)'; A.rr(c, x0 - 2, 18, W + 4, 8, 4); c.fill(); c.fillStyle = 'rgba(0,0,0,.12)'; A.rr(c, x0 - 2, -20, W + 4, 4, 2); c.fill(); });
+    V.solid(0, 5, cover, '#141c30', '#2c3a5c', () => { c.fillStyle = A.lg(c, x0, -112, -x0, 78, [[0, '#34446b'], [1, '#222e4c']]); c.fill(); c.strokeStyle = 'rgba(255,255,255,.16)'; c.lineWidth = 1.5; c.stroke(); });
+    V.top(5, () => { c.fillStyle = 'rgba(0,0,0,.3)'; A.rr(c, x0 - 2, y0 - 2, W + 4, 9, 4); c.fill(); c.fillStyle = 'rgba(0,0,0,.14)'; A.rr(c, x0 - 2, 46, W + 4, 4, 2); c.fill(); c.fillStyle = 'rgba(255,255,255,.07)'; A.rr(c, x0 + 8, 56, W - 16, 14, 6); c.fill(); });
     // la otra mitad de la funda hace de pata, por detrás
     const topY = y0 - 0.42 * HT, topZ = 5 + 0.9 * HT;
-    poly([[x0 + W + 4, topY - 6, topZ], [x0 + W + 4, -92, 5], [x0 + W + 4, y0 - 8, 5]], '#101727');
-    poly([[x0 - 4, topY - 8, topZ - 2], [x0 + W + 4, topY - 8, topZ - 2], [x0 + W + 4, -92, 5], [x0 - 4, -92, 5]], '#1d2742');
+    poly([[x0 + W + 4, topY - 6, topZ], [x0 + W + 4, -108, 5], [x0 + W + 4, y0 - 8, 5]], '#101727');
+    poly([[x0 - 4, topY - 8, topZ - 2], [x0 + W + 4, topY - 8, topZ - 2], [x0 + W + 4, -108, 5], [x0 - 4, -108, 5]], '#1d2742');
     // tablet: canto de aluminio (capas hacia atrás) y cristal
-    const slab = (off, fn) => V.plane([x0, y0 - off * 0.9, 5 + off * 0.1 - off * 0.42 * 0], [1, 0, 0], up, fn);
+    const slab = (off, fn) => V.plane([x0, y0 - off, 5], [1, 0, 0], up, fn);
     for (let i = 9; i >= 1; i--) slab(i, () => { A.rr(c, 0, -HT, W, HT, 15); c.fillStyle = HV.mix('#5d636c', '#d9dde3', 1 - i / 9); c.fill(); });
     slab(0, () => {
       A.rr(c, 0, -HT, W, HT, 15); c.fillStyle = '#060607'; c.fill(); c.strokeStyle = '#c9cdd3'; c.lineWidth = 2; c.stroke();
