@@ -404,7 +404,7 @@
   function buyerBtns() {
     const g = C.buy; if (!g || C.phase !== 'shop') return;
     btns(stockOf(g.id) ? [{ label: 'Vender ' + g.name + ' · ' + G.eur(g.price), act: 'sell' }]
-      : [{ label: 'Ir a por él a la Tienda', act: 'buyergo' }, { label: 'No me queda', act: 'nosell', alt: true }]);
+      : [{ label: 'Reponer en la Tienda', act: 'buyergo' }, { label: 'No me queda', act: 'nosell', alt: true }]);
   }
   ACT.buyergo = () => { svcAsk = ''; storeSheet('goods'); };
   ACT.sell = () => {
@@ -1066,7 +1066,7 @@
     sheet('<div class="hero"><div class="logo">FIX IT NOW</div><div class="tagline">Tu taller de reparaciones</div></div>' +
       '<p>Acabas de abrir un pequeño taller con un destornillador y muchas ganas. Empieza por lo sencillo, compra herramientas y llega a reparar placas base a nivel de componente.</p>' +
       (TU.on() ? '<h3>Tus primeros días</h3><p class="muted">Cada mañana, una lección corta: tres tareas y un pequeño premio. La de hoy:</p>' + lessonHTML(0, true) + '<p class="pos">' + esc(G.lessons[0].extra) + '</p>' : HOWTO) +
-      '<button class="big" data-act="start">Abrir la tienda</button>');
+      '<button class="big" data-act="start">Abrir el taller</button>');
   }
   ACT.start = () => { sheetBack = null; closeSheet(); startCustomer(); };
 
@@ -1216,6 +1216,7 @@
     benchTitle();
     $('#btnDeliver').textContent = inDiag() ? 'Presupuestar' : 'Entregar';
     $('#toast').classList.add('hidden'); $('#guide').classList.add('hidden');
+    document.querySelectorAll('#benchUI .ping').forEach((e) => e.classList.remove('ping')); // que no herede el aviso de «Entregar» del encargo anterior
     renderToolbar(); renderTray(); layoutBench(); refreshGuide();
     if (st().tutorial) toast('Elige herramienta abajo y toca la pieza. Sigue la guía verde.', '', 5000);
     else { const t = TU.tip(freeHint() ? 'free1' : 'free'); if (t) toast(t, 'tip', 9000); }
