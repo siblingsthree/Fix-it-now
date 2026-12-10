@@ -6,17 +6,28 @@
   const RES = 2;
   const caches = new Map();
 
+  /* Caché de lienzos con tope de memoria. Safari en iPhone tiene un límite total para los canvas y, al pasarlo,
+     los deja en blanco: lo que lleva más tiempo sin usarse se descarta y se vuelve a dibujar si hace falta. */
+  const BUDGET = 22e6; // píxeles guardados como mucho (×4 bytes ≈ 88 MB)
+  let tick = 0, total = 0;
+  const free = (key) => { const e = caches.get(key); if (!e) return; total -= e.px; e.cv.width = e.cv.height = 0; caches.delete(key); }; // tamaño 0: suelta la memoria ya, sin esperar al recolector
   A.cache = function (key, w, h, fn) {
-    let cv = caches.get(key);
-    if (!cv) {
-      cv = document.createElement('canvas');
+    let e = caches.get(key);
+    if (!e) {
+      const cv = document.createElement('canvas');
       cv.width = Math.max(1, Math.ceil(w * RES)); cv.height = Math.max(1, Math.ceil(h * RES));
       const k = cv.getContext('2d'); k.scale(RES, RES); fn(k);
-      caches.set(key, cv);
+      e = { cv, px: cv.width * cv.height, t: ++tick }; caches.set(key, e); total += e.px;
+      if (total > BUDGET) { // fuera lo más antiguo, pero nunca lo usado en los últimos fotogramas
+        const old = [...caches.entries()].filter((x) => x[1].t < tick - 240).sort((a, b) => a[1].t - b[1].t);
+        for (const x of old) { if (total <= BUDGET * 0.7) break; free(x[0]); }
+      }
     }
-    return cv;
+    e.t = ++tick;
+    return e.cv;
   };
-  A.dropCache = (prefix) => { for (const k of [...caches.keys()]) if (k.startsWith(prefix)) caches.delete(k); };
+  A.dropCache = (prefix) => { for (const k of [...caches.keys()]) if (k.startsWith(prefix)) free(k); };
+  A.cacheStats = () => { const by = {}; caches.forEach((e, k) => { const g = k.split(':')[0]; by[g] = (by[g] || 0) + e.px; }); return { n: caches.size, mb: Math.round(total * 4 / 1048576), by }; };
 
   A.rr = function (c, x, y, w, h, r) {
     r = Math.min(r, w / 2, h / 2);

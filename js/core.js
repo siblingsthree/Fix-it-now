@@ -117,5 +117,8 @@
     buy: () => { tone(520, 0.08, 'triangle', 0.2); tone(780, 0.16, 'triangle', 0.2, null, 0.08); },
     spin: () => { tone(90, 1.1, 'sawtooth', 0.05, 420); noise(1.1, 0.07, 700, 0.6); }
   };
-  G.sfx = function (name) { try { if (SFX[name]) SFX[name](); } catch (e) { /* ignorar */ } };
+  G.sfx = function (name) {
+    try { if (SFX[name]) SFX[name](); } catch (e) { /* ignorar */ }
+    if (G.native) G.native.feel(name); // la vibración no depende de que el sonido esté activado
+  };
 })();

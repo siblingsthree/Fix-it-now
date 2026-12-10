@@ -17,7 +17,9 @@ const server = http.createServer((req, res) => {
   await new Promise((r) => server.listen(0, r));
   const url = 'http://localhost:' + server.address().port + '/' + (process.env.PAGE || 'index.html');
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ ...devices['iPhone 13'] });
+  // VIEW=768x1024 prueba el juego en otra pantalla (tableta, móvil pequeño) con los mismos toques
+  const view = (process.env.VIEW || '').split('x').map(Number);
+  const ctx = await browser.newContext(Object.assign({ ...devices['iPhone 13'] }, view.length === 2 && view[0] ? { viewport: { width: view[0], height: view[1] }, screen: { width: view[0], height: view[1] } } : {}));
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
@@ -96,7 +98,8 @@ const server = http.createServer((req, res) => {
       if (!free(x, y) && p.shape.r == null && p.shape.rx == null) { outer: for (let i = 1; i < 10; i++) for (let j = 1; j < 10; j++) { const px = p.shape.x + p.shape.w * i / 10, py = p.shape.y + p.shape.h * j / 10; if (free(px, py)) { x = px; y = py; break outer; } } }
       if (!free(x, y) && p.shape.r != null) { for (let a = 0; a < 6.3; a += 0.4) { const px = p.shape.cx + Math.cos(a) * p.shape.r * 0.8, py = p.shape.cy + Math.sin(a) * p.shape.r * 0.8; if (free(px, py)) { x = px; y = py; break; } } }
       const r = document.querySelector('#cv').getBoundingClientRect();
-      pt = { x: r.left + v.ox + x * v.s, y: r.top + v.oy + y * v.s, free: free(x, y) };
+      const K = G.ui.view().K || 1; // en tableta la interfaz va ampliada
+      pt = { x: r.left + (v.ox + x * v.s) * K, y: r.top + (v.oy + y * v.s) * K, free: free(x, y) };
     }
     return { st, pt, text: job.stepText(st) };
   });

@@ -6,17 +6,20 @@
   "scripts": {
     "build": "node tools/build.js",
     "serve": "node tools/serve.js",
-    "test": "node tools/build.js && PAGE=dist/index.html node tools/playtest.js",
+    "test": "node tools/build.js && PAGE=dist/index.html node tools/playtest.js && node tools/native-check.js",
     "sync": "node tools/build.js --native && cap sync",
     "ios": "node tools/build.js --native && cap sync ios && cap open ios",
     "android": "node tools/build.js --native && cap sync android && cap open android",
     "preflight": "node tools/preflight.js",
+    "shots": "node tools/store-shots.js",
     "release": "node tools/release.js"
   },
   "dependencies": {
     "@capacitor-community/admob": "^8.5.1",
     "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "8.1.2",
     "@capacitor/core": "^8.6.3",
+    "@capacitor/haptics": "8.0.2",
     "@capacitor/ios": "^8.6.3"
   },
   "devDependencies": {

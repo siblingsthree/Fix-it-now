@@ -47,13 +47,34 @@ else no('Las versiones no coinciden: ' + JSON.stringify(vers), REL + ' --version
 const bundle = { capacitor: cap.appId, android: (gradle.match(/applicationId "([^"]+)"/) || [])[1], ios: (pbx.match(/PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);/) || [])[1] };
 if (new Set(Object.values(bundle)).size === 1) ok('Identificador de la app: ' + cap.appId); else no('El identificador de la app no coincide: ' + JSON.stringify(bundle));
 
-head('Iconos y paquete');
+head('Iconos');
 const png = (f) => { if (!has(f)) return null; const d = fs.readFileSync(P(f)); return { w: d.readUInt32BE(16), h: d.readUInt32BE(20), alpha: d[25] === 6 || d[25] === 4 }; };
 const icon = png('ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png');
 if (!icon) no('Falta el icono de iOS', 'node tools/make-icons.js'); else if (icon.w !== 1024 || icon.alpha) no('El icono de iOS debe medir 1024×1024 y no llevar canal alfa (App Store lo rechaza)', 'node tools/make-icons.js'); else ok('Icono de iOS 1024×1024 sin transparencia');
 if (['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi'].every((d) => has('android/app/src/main/res/mipmap-' + d + '/ic_launcher.png') && has('android/app/src/main/res/mipmap-' + d + '/ic_launcher_foreground.png'))) ok('Iconos de Android en las cinco densidades'); else no('Faltan iconos de Android', 'node tools/make-icons.js');
-const store = ['store/play-icon-512.png', 'store/play-feature-1024x500.png'];
-if (store.every(has)) ok('Icono y gráfico destacado para Google Play en store/'); else hm('Faltan gráficos de ficha en store/', 'node tools/store-shots.js');
+head('Ficha de las tiendas (store/)');
+const SHOTS = 'node tools/store-shots.js';
+const jpg = (f) => { const d = fs.readFileSync(P(f)); for (let i = 2; i < d.length - 9;) { if (d[i] !== 0xFF) { i++; continue; } const m = d[i + 1]; if (m >= 0xC0 && m <= 0xC2) return { w: d.readUInt16BE(i + 7), h: d.readUInt16BE(i + 5) }; i += 2 + d.readUInt16BE(i + 2); } return { w: 0, h: 0 }; };
+const SETS = { 'ios-6.9': [1320, 2868, 'iPhone 6,9"'], 'ios-6.5': [1284, 2778, 'iPhone 6,5"'], 'ipad-13': [2064, 2752, 'iPad 13"'], android: [1080, 1920, 'Google Play'] };
+Object.keys(SETS).forEach((id) => {
+  const [w, h, name] = SETS[id], dir = 'store/' + id, files = has(dir) ? fs.readdirSync(P(dir)).filter((f) => f.endsWith('.jpg')) : [];
+  const off = files.filter((f) => { const s = jpg(dir + '/' + f); return s.w !== w || s.h !== h; });
+  if (files.length < 3) hm('Faltan capturas para ' + name + ' en ' + dir + '/ (hay ' + files.length + ')', SHOTS);
+  else if (off.length) no('Capturas de ' + name + ' con un tamaño que la tienda rechaza (deben medir ' + w + '×' + h + '): ' + off.join(', '), SHOTS);
+  else ok(files.length + ' capturas de ' + name + ' a ' + w + '×' + h);
+});
+const feat = png('store/play-feature-1024x500.png'), pico = png('store/play-icon-512.png');
+if (!feat || !pico) hm('Faltan el icono o el gráfico de funciones de Google Play en store/', SHOTS);
+else if (feat.w !== 1024 || feat.h !== 500 || feat.alpha || pico.w !== 512 || pico.h !== 512) no('Gráficos de Google Play con tamaño incorrecto (icono 512×512, gráfico 1024×500 sin transparencia)', SHOTS);
+else ok('Icono 512×512 y gráfico de funciones 1024×500 para Google Play');
+const ficha = read('store/ficha.md'), fields = [...ficha.matchAll(/### (.+?) · máx\. (\d+)\n```text\n([\s\S]*?)\n```/g)].map((m) => ({ name: m[1], max: +m[2], len: [...m[3]].length }));
+const long = fields.filter((f) => f.len > f.max);
+if (fields.length < 6) hm('store/ficha.md no tiene los textos de la ficha (nombre, subtítulo, descripciones, palabras clave)');
+else if (long.length) no('Textos de la ficha demasiado largos: ' + long.map((f) => f.name + ' ' + f.len + '/' + f.max).join(' · '), 'acórtalos en store/ficha.md');
+else ok('Textos de la ficha dentro de los límites (' + fields.map((f) => f.len + '/' + f.max).join(', ') + ')');
+if (ficha && !ficha.includes(base)) hm('Las URL de store/ficha.md no coinciden con la web del juego (' + base + ')');
+
+head('Paquete');
 const scripts = [...read('index.html').matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]), sw = read('sw.js');
 const lost = scripts.filter((s) => !sw.includes("'" + s + "'"));
 if (lost.length) no('sw.js no guarda para jugar sin conexión: ' + lost.join(', ')); else ok('La web guarda los ' + scripts.length + ' ficheros del juego para jugar sin conexión');

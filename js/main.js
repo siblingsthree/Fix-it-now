@@ -6,6 +6,7 @@
   const S0 = G.loadState(); G.applyPerks();
   const app = $('#app'), cv = $('#cv'), ctx = cv.getContext('2d');
   let W = 0, H = 0, dpr = 1, scene = 'counter';
+  let K = 1; // ampliación de toda la interfaz en pantallas anchas (tabletas, escritorio): el juego se dibuja como un móvil de 540 de ancho y se escala
   const now = () => performance.now();
   const ease = (t) => 1 - Math.pow(1 - G.clamp(t, 0, 1), 3);
   const CLOSED = { on: true, plugged: true, faulty: false, pads: null };
@@ -65,7 +66,8 @@
     k.save(); k.shadowColor = 'rgba(0,0,0,.6)'; k.shadowBlur = 16 * ppu; k.shadowOffsetY = 7 * ppu; k.drawImage(lo, 0, n); k.restore();
     for (let i = n; i >= 1; i--) { k.globalAlpha = 1; k.drawImage(lo, 0, i); k.globalAlpha = Math.pow(1 - i / n, 0.8); k.drawImage(hi, 0, i); }
     k.globalAlpha = 0.5; k.drawImage(hi, 0, 1); k.globalAlpha = 1;
-    if (walls.size > 3) walls.clear();
+    [sil, lo, hi].forEach((cv) => { cv.width = cv.height = 0; }); // lienzos de paso: se suelta su memoria ya (Safari tarda en recogerlos)
+    if (walls.size > 3) { walls.forEach((cv) => { cv.width = cv.height = 0; }); walls.clear(); }
     walls.set(key, out); return out;
   }
   function layer(L, job, ppu, fine, sig) {
@@ -87,20 +89,28 @@
   function hud() {
     tutSettle();
     const s = st();
-    $('#money').textContent = G.eur(s.money); $('#money').style.color = s.money < 0 ? '#ff8f8f' : '';
+    $('#money').style.color = s.money < 0 ? '#ff8f8f' : '';
     $('#rep').textContent = '★ ' + G.fmtRating(G.rating(s));
     $('#day').textContent = 'Día ' + s.day; $('#day').classList.toggle('ev', !!G.evToday(s));
     const canBuy = G.tools.some((t) => !s.tools.includes(t.id) && t.price <= s.money) || G.goalsReady(s).length > 0;
     $('#btnStore').classList.toggle('ping', canBuy && scene === 'counter');
+    fitHud();
     // con una hoja abierta (tienda, resultado) el importe ya se lee en ella: el flotante taparía su título
     if (hud.last != null && Math.abs(s.money - hud.last) >= 0.01 && scene === 'counter' && $('#modal').classList.contains('hidden')) floater(s.money - hud.last);
     hud.last = s.money;
+  }
+  // la barra de arriba cabe siempre: en pantallas estrechas o con mucho dinero encoge la letra y, si ni así, quita los céntimos
+  function fitHud() {
+    const el = $('#hud'), m = $('#money'), s = st(), wide = () => el.scrollWidth > el.clientWidth + 0.5; let k = 1;
+    el.style.setProperty('--hs', '1'); m.textContent = G.eur(s.money);
+    while (wide() && k > 0.76) { k -= 0.04; el.style.setProperty('--hs', k.toFixed(2)); }
+    if (wide()) m.textContent = (s.money < 0 ? '−' : '') + Math.floor(Math.abs(s.money)) + ' €';
   }
   // el dinero que entra o sale flota un momento junto a la caja
   function floater(d) {
     const el = document.createElement('div'); el.className = 'float ' + (d > 0 ? 'pos' : 'neg'); el.textContent = (d > 0 ? '+' : '−') + G.eur(Math.abs(d));
     const r = $('#money').getBoundingClientRect(), a = app.getBoundingClientRect(), n = document.querySelectorAll('.float').length; // varios seguidos se apilan
-    el.style.left = (r.left - a.left) + 'px'; el.style.top = (r.bottom - a.top + 4 + n * 30) + 'px';
+    el.style.left = (r.left - a.left) / K + 'px'; el.style.top = ((r.bottom - a.top) / K + 4 + n * 30) + 'px';
     app.appendChild(el); setTimeout(() => el.remove(), 1500);
   }
   let sheetBack = null;
@@ -965,6 +975,7 @@
       '<button class="big alt" data-act="tut">Primeros días: ' + (TU.on() ? TU.total() + ' / ' + TU.all() : 'desactivado') + '</button>' +
       '<button class="big alt" data-act="stab" data-arg="goals">Objetivos: ' + G.goalsDone(s) + ' / ' + G.goals.length + '</button>' +
       '<button class="big alt" data-act="sound">Sonido: ' + (s.sound ? 'activado' : 'silenciado') + '</button>' +
+      (G.native.canFeel() ? '<button class="big alt" data-act="haptic">Vibración: ' + (s.haptic === false ? 'desactivada' : 'activada') + '</button>' : '') +
       '<button class="big alt" data-act="account">' + (G.cloud.user ? 'Cuenta: ' + esc(G.cloud.user) : 'Guardar en la nube (iniciar sesión)') + '</button>' +
       '<button class="big alt" data-act="howto">Cómo se juega</button>' +
       '<button class="big alt" data-act="legal">Privacidad y ayuda</button>' +
@@ -1036,6 +1047,7 @@
   ACT.adprivacy = () => { G.ads.privacy(); };
   ACT.logout = () => { G.cloud.logout(); accountSheet('Sesión cerrada. La partida sigue en este dispositivo.'); };
   ACT.sound = () => { st().sound = !st().sound; G.saveState(); menuSheet(); };
+  ACT.haptic = () => { st().haptic = st().haptic === false; G.saveState(); menuSheet(); if (st().haptic) G.native.feel('pop'); };
   ACT.reset = () => sheet('<h2>¿Borrar la partida?</h2><p>Perderás el dinero, las herramientas, la fama y las reseñas.</p><button class="big danger" data-act="reset2">Sí, empezar de cero</button><button class="big alt" data-act="menu">Cancelar</button>');
   ACT.reset2 = () => { G.resetState(); G.applyPerks(); sheetBack = null; closeSheet(); if (scene === 'bench') { scene = 'counter'; $('#benchUI').classList.add('hidden'); $('#counterUI').classList.remove('hidden'); $('#hud').classList.remove('hidden'); } hud(); C.cust = null; introSheet(); };
   const HOWTO = '<ul class="how"><li><b>Mostrador:</b> escucha al cliente, examina el aparato y da un presupuesto.</li>' +
@@ -1331,7 +1343,7 @@
   // dónde cae lo que se retira: el botón de la bandeja, en coordenadas del aparato
   function trayPoint() {
     const r = $('#tray').getBoundingClientRect(), a = cv.getBoundingClientRect(), v = B.view;
-    return { tx: (r.left - a.left + 46 - v.ox) / v.s, ty: (r.top - a.top + 24 - v.oy) / v.s };
+    return { tx: ((r.left - a.left) / K + 46 - v.ox) / v.s, ty: ((r.top - a.top) / K + 24 - v.oy) / v.s };
   }
   ACT.install = (i) => {
     const job = B.job, it = job.tray[+i]; if (!it || B.bath) return;
@@ -1460,7 +1472,7 @@
     }
     return null;
   }
-  function pos(e) { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  function pos(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / K, y: (e.clientY - r.top) / K }; }
   cv.addEventListener('pointerdown', (e) => {
     G.audioUnlock();
     if (scene !== 'bench' || B.pid != null || !B.job || B.bath) return;
@@ -1674,11 +1686,15 @@
 
   /* ================= bucle ================= */
   function resize() {
-    const r = app.getBoundingClientRect();
-    W = Math.max(200, r.width); H = Math.max(300, r.height); dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    // móvil: el juego ocupa la pantalla tal cual. Más ancho que un móvil: se maqueta a 540 de ancho (con una proporción
+    // de 3:4 como mucho) y se amplía hasta llenar la tableta, en vez de quedarse en una columna entre franjas negras
+    const pw = document.body.clientWidth, ph = document.body.clientHeight;
+    K = pw > 560 ? G.clamp(Math.min(pw / 540, ph / 720), 0.75, 3) : 1;
+    app.style.width = K === 1 ? '' : '540px'; app.style.height = K === 1 ? '' : (ph / K) + 'px'; app.style.transform = K === 1 ? '' : 'scale(' + K + ')';
+    W = Math.max(200, app.clientWidth); H = Math.max(300, app.clientHeight); dpr = Math.min((window.devicePixelRatio || 1) * K, K === 1 ? 2.5 : 3);
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     A.dropCache('shop:'); A.dropCache('counter:'); A.dropCache('bench:');
-    layoutBench();
+    layoutBench(); fitHud();
   }
   window.addEventListener('resize', resize); window.addEventListener('orientationchange', () => setTimeout(resize, 200));
   function tickUrgent() {
@@ -1702,7 +1718,26 @@
   requestAnimationFrame(frame);
 
   // ganchos para pruebas automáticas
-  G.ui = { B, C, ACT, enterBench, hitTest, drawDevice, startCustomer, startBuyer, storeSheet, view: () => ({ W, H, scene }), frameError: () => frame.err || null };
+  /* ---------- botón «atrás» de Android y paso a segundo plano ---------- */
+  // atrás cierra la hoja abierta, en el taller pregunta antes de abandonar y en el mostrador deja la app en segundo plano
+  function goBack() {
+    if ($('#adSim') || $('#adWait')) return 'ad';
+    if (!$('#modal').classList.contains('hidden')) { if ($('#sheet').dataset.dismiss === '1' || $('#sheet [data-act="close"]')) closeSheet(); return 'sheet'; }
+    if (scene === 'bench' && B.job) { ACT.quit(); return 'bench'; }
+    G.native.minimize(); return 'home';
+  }
+  G.native.onBack(goBack);
+  // al pasar a segundo plano se guarda; el reloj de un encargo urgente no corre mientras el juego no se ve.
+  // Si la página se está cerrando o recargando no se guarda: reescribiría una partida recién borrada o sustituida.
+  let hiddenAt = 0, leaving = false;
+  window.addEventListener('pagehide', () => { leaving = true; });
+  window.addEventListener('pageshow', () => { leaving = false; });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') { hiddenAt = now(); if (!leaving) G.saveState(); return; }
+    if (hiddenAt && B.job && B.job.urgent && !B.job.urgent.late) B.job.urgent.t0 += now() - hiddenAt;
+    hiddenAt = 0;
+  });
+  G.ui = { B, C, ACT, enterBench, hitTest, drawDevice, startCustomer, startBuyer, storeSheet, goBack, view: () => ({ W, H, scene, K }), frameError: () => frame.err || null };
 })();
 
 /* PWA: caché sin conexión cuando se sirve por HTTPS (en un visor incrustado se ignora) */

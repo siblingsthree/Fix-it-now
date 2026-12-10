@@ -136,6 +136,35 @@
     }
   };
 
+  /* ---------- puente con la app nativa: botón «atrás» de Android, segundo plano y vibración ----------
+     Usa los plugins @capacitor/app y @capacitor/haptics. En la web no hacen nada, salvo la vibración en Android. */
+  const plugs = {};
+  const nat = (name) => {
+    if (!native()) return null;
+    if (!(name in plugs)) { const reg = (window.capacitorExports && window.capacitorExports.registerPlugin) || (window.Capacitor && window.Capacitor.registerPlugin); try { plugs[name] = reg ? reg(name) : null; } catch (e) { plugs[name] = null; } }
+    return plugs[name];
+  };
+  const quiet = (p) => { try { Promise.resolve(p).catch(() => {}); } catch (e) { /* sin plugin */ } };
+  // qué se nota en la mano con cada sonido del taller (lo demás, nada: vibrar por todo cansa)
+  const FEEL = { screw: 'LIGHT', plug: 'LIGHT', lift: 'LIGHT', coin: 'LIGHT', buy: 'LIGHT', pop: 'MEDIUM', crack: 'HEAVY', ok: 'SUCCESS', err: 'WARNING', fail: 'ERROR' };
+  const BUZZ = { LIGHT: 8, MEDIUM: 16, HEAVY: 28, SUCCESS: [10, 50, 14], WARNING: [22], ERROR: [30, 50, 30] };
+  let lastFeel = 0;
+  G.native = {
+    is: native,
+    onBack(fn) { const P = nat('App'); if (P) try { quiet(P.addListener('backButton', fn)); } catch (e) { /* sin plugin */ } },
+    minimize() { const P = nat('App'); if (P) try { quiet(P.minimizeApp()); } catch (e) { /* sin plugin */ } },
+    canFeel() { return native() ? !!nat('Haptics') : typeof navigator.vibrate === 'function'; },
+    feel(sound) {
+      const k = FEEL[sound]; if (!k || G.state.haptic === false) return;
+      const t = Date.now(); if (t - lastFeel < 45) return; lastFeel = t;
+      const P = nat('Haptics');
+      try {
+        if (P) quiet(Array.isArray(BUZZ[k]) ? P.notification({ type: k }) : P.impact({ style: k }));
+        else if (!native() && navigator.vibrate) navigator.vibrate(BUZZ[k]);
+      } catch (e) { /* sin vibración */ }
+    }
+  };
+
   /* ---------- partida en la nube (apodo + contraseña, sin correo) ----------
      La API vive en el mismo dominio que el juego (/api/…). Si no existe (versión de archivo,
      vista previa), las llamadas fallan y el juego sigue guardando solo en el dispositivo. */

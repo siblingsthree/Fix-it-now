@@ -200,11 +200,21 @@ node tools/playtest.js          # bot: 105 averías (130 variantes), parejas con
 node tools/balance.js           # simulador de economía: en qué día llega cada cosa para tres tipos de jugador
 node tools/build.js             # dist/index.html autocontenido (un solo fichero)
 node tools/make-icons.js        # regenera los iconos de la app
+node tools/native-check.js      # la app nativa con un puente de Capacitor simulado: botón atrás, vibración, anuncios
+node tools/store-shots.js       # capturas y gráficos de las tiendas (store/), sacados del juego real
+npm test                        # compila y pasa el bot y la comprobación nativa sobre dist/index.html
 ```
 
 `tools/playtest.js` necesita Playwright + Chromium. Comprueba que ninguna avería se queda sin
 solución con las herramientas que el juego declara necesarias. La pasada completa tarda; se puede repartir
-en procesos paralelos con `SHARD=0/3`, `SHARD=1/3` y `SHARD=2/3`.
+en procesos paralelos con `SHARD=0/3`, `SHARD=1/3` y `SHARD=2/3`. Con `VIEW=768x1024` (o cualquier
+ancho×alto) el bot juega en otra pantalla; está pasado en 320×568, 360×640, 768×1024 y 1024×1366.
+
+**Pantallas y memoria.** En teléfono el juego ocupa la pantalla tal cual. A partir de 560 px de ancho (tabletas)
+se dibuja sobre un lienzo virtual de 540 px y se amplía entero para llenar la pantalla, sin franjas. La barra
+superior se encoge sola en pantallas estrechas (hasta 320 px). Los dibujos ya pintados se guardan con un tope de
+memoria (unos 22 megapíxeles): al pasarse, se sueltan los que llevan más tiempo sin usarse, para que iOS no
+cierre la app tras muchas reparaciones seguidas.
 
 ### Equilibrio
 
@@ -248,6 +258,11 @@ npm run ios        # compila la web, sincroniza y abre Xcode
 npm run android    # compila la web, sincroniza y abre Android Studio
 ```
 
+La app añade a la web lo que se espera de una app: el **botón atrás** de Android cierra la hoja abierta, sale del
+banco o minimiza (nunca pierde la partida), **vibración** al atornillar, soltar piezas o cobrar (se apaga en
+Menú › Vibración), barras del sistema con iconos claros sobre el fondo oscuro, y al pasar a segundo plano guarda
+la partida y detiene el reloj de los encargos urgentes. Usa los plugins `@capacitor/app` y `@capacitor/haptics`.
+
 `npm run sync` hace lo mismo sin abrir el IDE. Tras cualquier cambio en `js/`, `css/` o `index.html` hay que
 volver a sincronizar: la app lleva la web dentro, no la descarga.
 
@@ -282,6 +297,11 @@ node tools/release.js --version 1.0.1 --build 2   # en cada actualización
    como exige Apple, y desde la web, como exige Google.
 5. **Servidor.** `server/worker.mjs` es la copia del Worker de Cloudflare que sirve la web, las páginas públicas
    y la API de partidas (`/api/…`, en KV). Si cambias de dominio, cámbialo también en `apiBase` de `js/config.js`.
+
+6. **Ficha de las tiendas.** `store/` trae las capturas en los tamaños que piden Apple y Google, el icono y el
+   gráfico de funciones de Google Play, y `store/ficha.md` con todos los textos para copiar: nombre, subtítulo,
+   descripciones, palabras clave, notas para la revisión, etiquetas de privacidad, seguridad de los datos y
+   cuestionario de edad. `npm run preflight` comprueba tamaños y longitudes.
 
 Iconos y pantallas de arranque salen de `node tools/make-icons.js` (icono maestro en `icons/icon-1024.png`).
 
