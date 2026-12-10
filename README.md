@@ -289,6 +289,8 @@ node tools/release.js --version 1.0.1 --build 2   # en cada actualización
    mensaje de RGPD y el aviso previo de seguimiento de iOS: la app ya los muestra antes del primer anuncio y deja
    cambiarlos en Menú › Privacidad y ayuda. Los anuncios se limitan a contenido «con orientación parental»
    (`admob.maxRating` en `js/config.js`). En la app no existe el anuncio simulado de la web: sin AdMob no hay recompensa.
+   `Info.plist` lleva las 50 redes SKAdNetwork que publica Google para AdMob (guía de iOS, «3p-skadnetworks»);
+   conviene repasar esa lista en cada actualización, porque Google la cambia.
 3. **Páginas públicas.** Las tiendas piden una política de privacidad, una dirección de ayuda y una forma de
    borrar la cuenta sin instalar la app. Son `privacy.html`, `support.html` y `delete-account.html`, en español
    e inglés, y las sirve el mismo servidor que el juego: `/privacy`, `/support` y `/delete-account`.
