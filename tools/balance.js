@@ -21,7 +21,7 @@ function load(root) {
   const win = { localStorage: { getItem: () => null, setItem: noop, removeItem: noop }, addEventListener: noop, devicePixelRatio: 1, performance: { now: () => 0 }, setTimeout, clearTimeout, navigator: {}, location: { protocol: 'file:', hostname: '' } };
   win.window = win; win.document = { createElement: el, addEventListener: noop, querySelector: () => null, getElementById: () => null, documentElement: { style: {} } };
   const sb = vm.createContext(Object.assign(win, { console }));
-  for (const f of ['core', 'config', 'art', 'devices', 'devices2', 'devices3', 'talk', 'engine', 'shop']) vm.runInContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), sb, { filename: f + '.js' });
+  for (const f of ['core', 'config', 'art', 'hero', 'devices', 'devices2', 'devices3', 'devices4', 'devices5', 'devices6', 'devices7', 'talk', 'engine', 'shop']) vm.runInContext(fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8'), sb, { filename: f + '.js' });
   const G = sb.G; G.hasPerk = G.hasPerk || (() => false); G.hasUp = G.hasUp || (() => false);
   return G;
 }
@@ -52,7 +52,7 @@ function prep(G) { // pasos y fungibles de cada avería, sacados del solucionado
     while (n < 400) {
       const st = job.solve(all);
       if (st.a === 'clean' && st.tool === 'brush') cons += unit.iso;
-      if (st.a === 'solder') cons += st.tool === 'hotair' ? unit.paste : unit.tin;
+      if (st.a === 'solder') cons += st.tool === 'iron' ? unit.tin : unit.paste;
       if (st.a === 'bath') cons += unit.bath;
       n++; if (G.runStep(job, st).done) break;
     }
@@ -66,7 +66,7 @@ function run(G, info, prof, seed, days) {
   const s = G.defaultState(); s.tutorial = false; s.goods = {}; s.svc = []; s.ups = []; s.claimed = []; s.kinds = {}; s.devsDone = {}; s.regulars = []; s.local = 0;
   G.state = s; G.hasUp = (id) => s.ups.includes(id);
   const pers = Object.keys(G.talk.pers), own = (t) => s.tools.includes(t);
-  const out = { days: [], first: {}, late: 0, goals: 0, lost: 0 };
+  const out = { days: [], first: {}, late: 0, goals: 0, lost: 0, mast: 0 };
   let secs = 0, lastBuyer = false, returns = 0, dJobs = 0, dSales = 0, spentAll = 0;
   const mark = (k) => { if (out.first[k] == null) out.first[k] = s.day; };
   const stockOf = (id) => s.goods[id] || 0;
@@ -79,12 +79,14 @@ function run(G, info, prof, seed, days) {
     const T = G.tierOf(s.rep), lv = s.local;
     for (let guard = 0; guard < 40; guard++) {
       const list = [];
-      G.tools.filter((t) => !own(t.id)).forEach((t) => {
+      G.tools.filter((t) => !own(t.id) && (G.faults.some((f) => f.tier <= T && f.tools.includes(t.id)) || !G.faults.some((f) => f.tools.includes(t.id)))).forEach((t) => { // la Tienda avisa de las que aún no hacen falta
         const useful = G.faults.some((f) => f.tier <= T && f.tools.includes(t.id) && f.tools.filter((x) => !own(x)).length <= 2);
         list.push({ w: t.price * (useful ? 0.5 : prof.toolsFirst ? 1 : t.id === 'thermal' ? 3 : 2), price: t.price, go: () => { s.tools.push(t.id); mark('tool:' + t.id); if (s.tools.length === G.tools.length) mark('todas las herramientas'); } });
       });
       G.services.filter((v) => !s.svc.includes(v.id) && v.local <= lv).forEach((v) => list.push({ w: v.price * 1.2, price: v.price, go: () => { s.svc.push(v.id); mark('svc:' + v.id); s.dayCap = Math.max(s.dayCap, G.dayCapFor(s)); } }));
       G.ups.filter((u) => !s.ups.includes(u.id)).forEach((u) => list.push({ w: u.price * 1.5, price: u.price, go: () => { s.ups.push(u.id); mark('up:' + u.id); } }));
+      G.decor.filter((u) => !(s.decor || []).includes(u.id)).forEach((u) => list.push({ w: u.price * 3, price: u.price, go: () => { s.decor = (s.decor || []).concat([u.id]); if (s.decor.length === G.decor.length) mark('toda la decoración'); } }));
+      if (lv >= G.BRANCH.local) { const bp = G.branchPrice(s); list.push({ w: bp * 4, price: bp, go: () => { s.branches = (s.branches || 0) + 1; mark('sucursal ' + s.branches); } }); }
       const N = G.locals[lv + 1];
       if (N && s.rep >= N.fame) list.push({ w: N.price * (prof.toolsFirst ? 2.5 : 0.8), price: N.price, go: () => { s.local++; mark('local ' + s.local); s.dayCap = Math.max(s.dayCap, G.dayCapFor(s)); } });
       list.sort((a, b) => a.w - b.w);
@@ -109,7 +111,7 @@ function run(G, info, prof, seed, days) {
   }
   function buyerDue() {
     if (lastBuyer) { lastBuyer = false; return false; }
-    if (s.done < 2 || s.dayBuyers >= G.buyersCap(s)) return false;
+    if (s.done < 2 || s.dayBuyers >= G.buyersCap(s) + ((G.evToday(s) || {}).buyers || 0)) return false;
     return rnd() < (G.goodsCount(s) > 0 ? 0.42 : 0.16);
   }
 
@@ -122,7 +124,10 @@ function run(G, info, prof, seed, days) {
     if (tease.length && s.served >= 2 && rnd() < 0.2) f = pick(tease);
     else {
       let pool = can.filter((x) => x.id !== s.lastFault); if (!pool.length) pool = can;
-      let tot = 0; const w = pool.map((x) => (tot += 1 + x.tier * x.tier * 0.5)), x = rnd() * tot; f = pool[w.findIndex((v) => x <= v)] || pool[0];
+      const lote = G.loteDev(s), lp = lote ? can.filter((x) => x.dev === lote) : [];
+      if (lp.length) { s.ev.seen++; pool = lp; }
+      const ev = G.evToday(s), fresh = (dv) => { const n = G.mastCount(dv, s); return n === 0 ? 3 : n < G.MAST[0].n ? 1.6 : 1; };
+      let tot = 0; const w = pool.map((x) => (tot += (1 + x.tier * x.tier * 0.5) * (ev && ev.match && ev.match(x) ? ev.w : 1) * fresh(x.dev))), x = rnd() * tot; f = pool[w.findIndex((v) => x <= v)] || pool[0];
     }
     const miss = f.tools.filter((t) => !own(t));
     if (miss.length) { // le falta una herramienta: la compra con el cliente esperando si le llega
@@ -132,10 +137,10 @@ function run(G, info, prof, seed, days) {
     }
     if (rnd() < prof.decline) { secs += 30; endVisit(); return; } // no se atreve, o el cliente se va sin acuerdo
     const p = pick(pers), reg = s.regulars.length && rnd() < 0.22, gen = rnd() * 0.3 - 0.15 + G.talk.pers[p].gen + (reg ? 0.15 : 0);
-    const urgent = s.done >= 3 && rnd() < (G.hasSvc('express', s) ? 0.3 : 0.15);
+    const urgent = s.done >= 3 && rnd() < Math.min(0.7, (G.hasSvc('express', s) ? 0.3 : 0.15) * ((G.evToday(s) || {}).rush || 1));
     let extra = null;
     if (s.done >= 4 && !urgent && rnd() < 0.3) { const ex = G.extraFor(f, s.tools, T); if (ex.length) extra = pick(ex); }
-    const base = Math.round(f.price * (urgent ? G.rushMul() : 1)), avg = G.rating(s);
+    const base = Math.round(f.price * (urgent ? G.rushMul() : 1) * (1 + G.mastBonus(f.dev, s)) * G.evPay(f, s)), avg = G.rating(s);
     let x = rnd(), level = x < prof.price[0] ? 'low' : x < prof.price[0] + prof.price[1] ? 'fair' : 'high', quote;
     secs += 40;
     if (level === 'low') quote = Math.round(base * 0.8);
@@ -149,7 +154,7 @@ function run(G, info, prof, seed, days) {
     x = rnd(); const works = x >= prof.fail; x = rnd();
     const stars = !works ? 1 : x < prof.stars[0] ? 5 : x < prof.stars[0] + prof.stars[1] ? 4 : x < prof.stars[0] + prof.stars[1] + prof.stars[2] ? 3 : 2;
     const hinted = rnd() < prof.hint;
-    let cash = !works ? 0 : stars <= 2 ? Math.round(quote * 0.6) : quote, tip = works && stars === 5 && !hinted ? Math.max(1, Math.round(quote * 0.15)) : 0;
+    let cash = !works ? 0 : stars <= 2 ? Math.round(quote * 0.6) : quote, tip = works && stars === 5 && !hinted ? Math.max(1, Math.round(quote * G.tipRate(s))) : 0;
     let spent = G.partCost(f) + info[f.id].cons + quote * prof.waste * rnd() * 2, rep = !works ? -2 : stars - 3, revAdj = 0, st2 = info[f.id].steps;
     if (works && level === 'low') rep += 1;
     if (urgent && cash > 0) { if (rnd() < prof.rush) s.rushOk = (s.rushOk || 0) + 1; else { cash = Math.round(cash / G.rushMul()); tip = 0; revAdj -= 1; } }
@@ -170,19 +175,27 @@ function run(G, info, prof, seed, days) {
     if (works) {
       s.done++; if (stars === 5) s.perfect++; s.kinds[f.id] = 1; s.devsDone[f.dev] = 1;
       if (stars < 5 && rnd() < 0.3) returns++;
+      if (f.tools.includes('bga')) s.bgaDone = 1;
+      const up = G.mastAdd(f.dev, s); if (up) { s.money = G.cents(s.money + up.prize); out.mast += up.prize; }
       const opts = G.goods.filter((g) => stockOf(g.id) > 0 && (g.devs || []).includes(f.dev));
-      if (stars >= 3 && opts.length && rnd() < prof.upsell && rnd() < 0.22 + 0.11 * stars) sell(pick(opts));
+      if (stars >= 3 && opts.length && rnd() < prof.upsell && rnd() < 0.22 + 0.11 * stars + ((G.evToday(s) || {}).upsell || 0)) sell(pick(opts));
     }
-    for (let i = 1; i <= 5; i++) if (G.tierOf(s.rep) >= i) mark('nivel ' + i);
+    const ev = G.evToday(s);
+    if (ev && ev.lote && s.ev.left > 0 && f.dev === s.ev.dev) { // encargo de empresa: prima si los tres salen con 4 ★ o más
+      s.ev.left--; s.ev.sum += works ? cash : 0; if (works && stars >= 4) s.ev.ok++;
+      if (!s.ev.left && s.ev.ok === s.ev.n) { const b = Math.round(s.ev.sum * 0.25); s.money = G.cents(s.money + b); dJobs += b; s.rep += 3; s.lotes = (s.lotes || 0) + 1; }
+    }
+    for (let i = 1; i <= G.TIERS.length; i++) if (G.tierOf(s.rep) >= i) mark('nivel ' + i);
+    if (G.mastTotal(3, s) >= 1) mark('primer oro'); if (G.mastTotal(1, s) === Object.keys(G.devices).length) mark('bronce en todo');
     endVisit();
   }
 
   for (let d = 1; d <= days; d++) {
-    s.day = d; s.dayServed = 0; s.dayBuyers = 0; dJobs = 0; dSales = 0; s.dayCap = d === 1 ? 4 : G.dayCapFor(s);
+    s.day = d; s.dayServed = 0; s.dayBuyers = 0; dJobs = 0; dSales = 0; const evD = G.evRoll(s, rnd); s.dayCap = d === 1 ? 4 : Math.max(2, G.dayCapFor(s) + ((evD && evD.cap) || 0));
     const m0 = s.money, sp0 = spentAll;
     shop();
     while (s.dayServed < s.dayCap) { if (buyerDue()) buyer(); else customer(); if (!prof.daily) shop(); }
-    const helper = G.hasSvc('helper', s) ? 18 + Math.floor(rnd() * 13) : 0; s.money = G.cents(s.money + helper);
+    const helper = (G.hasSvc('helper', s) ? (18 + Math.floor(rnd() * 13)) * (G.localOf(s).helper || 1) : 0) + G.branchIncome(s); s.money = G.cents(s.money + helper);
     let rent = 0;
     if (d % G.RENT_DAYS === 0) { rent = G.rentFor(s).total; s.money = G.cents(s.money - rent); if (s.money < 0) { out.late++; s.rep = Math.max(0, s.rep - 1); } }
     secs += 25;
@@ -209,7 +222,7 @@ function report(S) {
   L.push(' día  fama niv  caja  herr local clien  ingreso  alquil.  horas  hechas vend. metas');
   for (const d of days) L.push(pad(d, 4) + pad(S.at(d, 'rep'), 6) + pad(S.at(d, 'tier'), 4) + pad(Math.round(S.at(d, 'money')), 6) + pad(S.at(d, 'tools'), 6) + pad(S.at(d, 'local'), 6) + pad(S.at(d, 'cap'), 6) +
     pad(Math.round(S.at(d, 'income')), 9) + pad(Math.round(G_rent(S, d)), 9) + pad(f1(S.at(d, 'hours')), 7) + pad(S.at(d, 'done'), 8) + pad(S.at(d, 'sold'), 6) + pad(S.at(d, 'claimed'), 6));
-  const keys = ['nivel 2', 'nivel 3', 'nivel 4', 'nivel 5', 'tool:iron', 'tool:hotair', 'tool:microscope', 'todas las herramientas', 'local 1', 'local 2', 'local 3', 'nada más que comprar'];
+  const keys = ['nivel 2', 'nivel 3', 'nivel 4', 'nivel 5', 'nivel 6', 'tool:iron', 'tool:hotair', 'tool:microscope', 'tool:bga', 'todas las herramientas', 'local 1', 'local 2', 'local 3', 'local 4', 'toda la decoración', 'sucursal 1', 'sucursal 3', 'primer oro', 'bronce en todo'];
   L.push('hitos (día · hora de juego): ' + keys.map((k) => { const d = S.first(k); return k.replace('tool:', '') + ' ' + (d == null ? '—' : d + ' · ' + f1(S.hoursAt(d)) + ' h'); }).join(' | '));
   L.push('impagos de alquiler por partida: ' + f1(S.late) + ' · premios de objetivos: ' + Math.round(S.goals) + ' € · clientes perdidos por falta de herramienta: ' + S.lost);
   return L.join('\n');

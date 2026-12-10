@@ -430,11 +430,14 @@
       {
         // desmontable: si se moja hay que sacarla entera (chapa, cámara y conector de batería fuera) para bañarla en la cubeta
         id: 'pcb', name: 'Placa base', kind: 'board', shape: { x: 70, y: 54, w: 300, h: 238 }, z: 5, under: ['back'], tool: ['tweezers', 'hand'], locks: ['shield', 'camera', 'batPlug'],
-        draw(c) {
+        draw(c, st, env) {
           A.pcb(c, 'phone', 70, 54, 300, 238, { color: 'black', r: 16 });
           A.metal(c, 206, 60, 152, 34, 3, { color: '#c9cdd3', blur: 3 });
-          A.ic(c, 84, 206, 50, 50, { label: 'PMIC' }); A.ic(c, 142, 212, 46, 40, { pins: 'dual', n: 5, label: 'AUD' });
-          A.ic(c, 268, 150, 70, 70, { label: 'SoC', sub: 'A‑12' });
+          // js/devices7.js convierte el chip de carga y el procesador en piezas soldadas; en la miniatura de la bandeja la placa se dibuja completa
+          const more = G.devices.phone.byId, whole = !!(env && env.closed);
+          if (whole || !more.pmic) A.ic(c, 84, 206, 50, 50, { label: 'PMIC' });
+          A.ic(c, 142, 212, 46, 40, { pins: 'dual', n: 5, label: 'AUD' });
+          if (whole || !more.soc) A.ic(c, 268, 150, 70, 70, { label: 'SoC', sub: 'A‑12' });
           A.smdRow(c, 84, 268, 6, 18, 0, 12, 7, ['c', 'r', 'c']); A.smdRow(c, 210, 170, 3, 0, 14, 16, 8, ['c', 'l', 'c']);
           A.silk(c, 'CAM', 236, 110, 8); A.silk(c, 'BAT', 288, 232, 8);
         }
@@ -516,13 +519,15 @@
       {
         // desmontable: con café dentro hay que sacarla entera (ventilador, RAM y batería desconectados) para bañarla en la cubeta
         id: 'pcb', name: 'Placa base', kind: 'board', shape: { x: 50, y: 76, w: 500, h: 330 }, z: 5, under: ['bottom'], tool: ['hand'], locks: ['fan', 'ram', 'batPlug'],
-        draw(c) {
+        draw(c, st, env) {
           A.pcb(c, 'laptop', 50, 76, 500, 330, { color: 'green', r: 10 });
-          // disipador y tubo de calor
-          c.save(); A.shadow(c, 5, 3); c.strokeStyle = A.lg(c, 0, 140, 0, 170, [[0, '#f0a868'], [0.5, '#c8763a'], [1, '#8a4a1e']]); c.lineWidth = 24; c.lineCap = 'round';
-          c.beginPath(); c.moveTo(250, 150); c.lineTo(400, 150); c.stroke(); c.restore();
-          A.metal(c, 190, 100, 120, 100, 6, { color: '#c98a52' });
-          [[198, 108], [302, 108], [198, 192], [302, 192]].forEach((p) => A.screw(c, p[0], p[1], 6, 'ph'));
+          // disipador y tubo de calor (con js/devices7.js son una pieza desmontable; en la miniatura de la bandeja la placa se dibuja completa)
+          if ((env && env.closed) || !G.devices.laptop.byId.sink) {
+            c.save(); A.shadow(c, 5, 3); c.strokeStyle = A.lg(c, 0, 140, 0, 170, [[0, '#f0a868'], [0.5, '#c8763a'], [1, '#8a4a1e']]); c.lineWidth = 24; c.lineCap = 'round';
+            c.beginPath(); c.moveTo(250, 150); c.lineTo(400, 150); c.stroke(); c.restore();
+            A.metal(c, 190, 100, 120, 100, 6, { color: '#c98a52' });
+            [[198, 108], [302, 108], [198, 192], [302, 192]].forEach((p) => A.screw(c, p[0], p[1], 6, 'ph'));
+          }
           A.fins(c, 400, 236, 140, 22, { dir: 'v', color: '#c98a52' });
           A.ic(c, 70, 200, 52, 52, { label: 'EC', sub: 'IT55' }); A.ic(c, 330, 196, 58, 58, { label: 'PCH' });
           A.pcb(c, 'ssd', 398, 276, 146, 40, { color: 'blue', r: 3, traces: 4, buses: 0 });
@@ -649,8 +654,8 @@
           });
           // M.2
           A.pcb(c, 'm2', 300, 512, 230, 36, { color: 'blue', r: 2, traces: 5, buses: 0 }); A.sticker(c, 310, 517, 150, 26, ['NVMe 1TB', 'M.2 2280'], { size: 9 }); A.screw(c, 522, 530, 6, 'ph');
-          // chipset
-          A.fins(c, 396, 600, 124, 124, { dir: 'h', color: '#4a4f58' });
+          // chipset (con js/devices7.js su disipador es una pieza desmontable y el chip va debajo)
+          if (!G.devices.mobo.byId.pchsink) A.fins(c, 396, 600, 124, 124, { dir: 'h', color: '#4a4f58' });
           // SATA
           for (let i = 0; i < 4; i++) { c.save(); A.shadow(c, 3, 2); c.fillStyle = '#17181b'; A.rr(c, 560, 680 + i * 34, 52, 26, 3); c.fill(); c.restore(); c.fillStyle = '#c9a94e'; c.fillRect(568, 690 + i * 34, 30, 3); }
           // audio y cabeceras
@@ -776,11 +781,11 @@
   ];
   // La fama del taller decide qué te traen: nadie deja un portátil en un local desconocido.
   // Un arreglo perfecto da +2 (+3 con precio amigo): un buen técnico tarda unos 3, 6 y 11 días en subir a los niveles 3, 4 y 5.
-  G.TIERS = [0, 6, 20, 60, 130];
+  G.TIERS = [0, 6, 20, 60, 130, 260];
   G.FAME_PRICE = 0.003; // lo que cada punto de fama ayuda a que acepten el precio caro
   G.CARO_MAX = 0.8;     // ni con toda la fama del mundo lo aceptan siempre
   G.CARO_WALK = 0.25;   // de los que no lo aceptan, los que se marchan sin regatear
-  G.TIER_NAMES = ['', 'bombillas, mandos y pilas', 'portátiles y altavoces', 'consolas, móviles y baterías', 'soldadura de conectores y componentes', 'microsoldadura en placa base'];
+  G.TIER_NAMES = ['', 'bombillas, mandos, ratones y teclados', 'portátiles, torres, routers y pequeños electrodomésticos', 'consolas, móviles, tablets, relojes y drones', 'soldadura de conectores, televisores y aparatos mojados', 'microsoldadura en placas base y tarjetas gráficas', 'reballing de chips gráficos y procesadores'];
   G.tierOf = (rep) => G.TIERS.filter((v) => rep >= v).length;
   G.RENT_DAYS = 3; // el alquiler se paga cada tantos días (lo que cuesta cada local está en js/shop.js)
   G.faultById = (id) => G.faults.find((f) => f.id === id);
@@ -790,14 +795,18 @@
     { id: 'ph', name: 'Destornillador Phillips', price: 0, desc: 'Tornillos de estrella normales.' },
     { id: 'spudger', name: 'Palanca de plástico', price: 8, desc: 'Abre carcasas a presión y despega baterías sin dañarlas.' },
     { id: 'precision', name: 'Kit de precisión', price: 25, desc: 'Puntas Torx, tri‑punta y Phillips diminutas para consolas y móviles.' },
+    { id: 'security', name: 'Puntas de seguridad', price: 38, desc: 'Tornillos antimanipulación: los llevan teles, consolas antiguas y pequeños electrodomésticos.' },
     { id: 'tweezers', name: 'Pinzas', price: 10, desc: 'Conectores y componentes diminutos.' },
     { id: 'brush', name: 'Brocha e isopropílico', price: 12, desc: 'Quita polvo y suciedad pegajosa. Muchas «averías» son solo mugre.' },
     { id: 'multimeter', name: 'Multímetro', price: 35, desc: 'Mide tensión, continuidad y cortos. Imprescindible para diagnosticar.' },
     { id: 'lupa', name: 'Lupa con luz', price: 22, desc: 'Revela soldaduras agrietadas y pines dañados.' },
     { id: 'iron', name: 'Soldador', price: 65, desc: 'Desuelda y suelda componentes. Mantén pulsado y suelta en la zona verde.' },
     { id: 'hotair', name: 'Estación de aire caliente', price: 140, desc: 'Para componentes SMD y chips de placas base.' },
-    { id: 'microscope', name: 'Microscopio', price: 320, desc: 'Ve microfisuras invisibles a simple vista.' }
+    { id: 'microscope', name: 'Microscopio', price: 320, desc: 'Ve microfisuras invisibles a simple vista.' },
+    { id: 'bga', name: 'Estación de reballing', price: 520, desc: 'Levanta y vuelve a soldar los chips grandes (BGA), los que llevan las bolas de estaño debajo. La reparación más cara del taller.' }
   ];
   G.toolById = (id) => G.tools.find((t) => t.id === id);
   G._dev = { def, S, plug };
+  // textos del manual que aporta cada tanda de aparatos (js/guide.js los recoge): DEV[id], PART['dev:pieza'], FAULT[id] = { why, see }, TITLE[id]
+  G.man = { DEV: {}, PART: {}, FAULT: {}, TITLE: {} };
 })();

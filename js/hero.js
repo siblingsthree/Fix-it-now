@@ -413,6 +413,18 @@
     c.restore();
   };
 
+  // los ficheros de aparatos posteriores registran aquí su vista: G.hero.add('id', function (c) { const V = G.hero.view(c, 0.5, 0.5); … })
+  G.hero = { add: (id, fn) => { H[id] = fn; }, has: (id) => !!H[id], view, rrp, circ, fill, glare, mix };
   A.hero = function (c, id) { const fn = H[id]; if (!fn) return false; c.save(); fn(c); c.restore(); return true; };
+  // miniatura del producto para las listas de la tienda: el mismo dibujo del mostrador, en pequeño
+  const goodURLs = {};
+  A.goodURL = function (g) {
+    if (!goodURLs[g.id]) {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 132;
+      const k = cv.getContext('2d'); k.translate(66, 118); k.scale(0.72, 0.72); A.good(k, g);
+      goodURLs[g.id] = cv.toDataURL('image/png');
+    }
+    return goodURLs[g.id];
+  };
   A.heroBox = { w: 520, h: 400, ox: 260, oy: 290 }; // lienzo de caché y posición del origen
 })();

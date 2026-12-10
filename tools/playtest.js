@@ -2,13 +2,14 @@
 // 1) resuelve todas las averías con el solucionador (sin atascos, sin errores)
 // 2) juega el encargo tutorial con toques reales y hace capturas de cada aparato
 // 3) repara cada avería con toques reales; 4) encargos con segunda avería oculta; 5) tienda, local y compradores
-// 6) manual de taller, cubeta de ultrasonidos con la placa fuera y lecciones de los primeros días
+// 6) manual de taller, cubeta de ultrasonidos con la placa fuera, lecciones de los primeros días, equilibrio y duración (maestría, parte del día, decoración)
 const { chromium, devices } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const root = path.resolve(__dirname, '..'), out = process.argv[2] || path.join(root, '.shots');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html';
+  if (process.env.SKIP && new RegExp(process.env.SKIP).test(p)) { res.writeHead(200, { 'Content-Type': 'text/javascript' }); return res.end(''); } // SKIP=regex: sirve vacíos esos ficheros (aparatos en obras)
   fs.readFile(path.join(root, p), (e, d) => { if (e) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': types[path.extname(p)] || 'application/octet-stream' }); res.end(d); });
 });
 (async () => {
@@ -343,6 +344,40 @@ const server = http.createServer((req, res) => {
     return out;
   });
   bal.forEach((x) => expect(false, x));
+  // f) duración: maestría, parte del día, encargo de empresa, decoración, sucursales y el local a todas horas
+  const dur = await page.evaluate(() => {
+    const G = window.G, A = G.art, out = [], T = G.tools.map((t) => t.id), keep = G.state;
+    const mk = (o) => Object.assign(G.defaultState(), { tools: T, rep: 300, done: 30, tutorial: false, kinds: {}, mast: {} }, o);
+    const s = mk({ day: 9 }), dev = Object.keys(G.devices)[0];
+    let ups = 0, prize = 0; for (let i = 0; i < 25; i++) { const u = G.mastAdd(dev, s); if (u) { ups++; prize += u.prize; } }
+    if (ups !== 3 || G.mastLevel(dev, s) !== 3 || G.mastBonus(dev, s) !== G.MAST[2].bonus || !(prize > 0)) out.push('la maestría sube a bronce, plata y oro con 3, 10 y 25 reparaciones, con premio');
+    if (G.mastCount('bulb', { kinds: { 'bulb-led': 1, 'bulb-driver': 1 } }) !== 2) out.push('una partida antigua estrena la maestría con las averías que ya había resuelto');
+    Object.keys(G.devices).forEach((id) => { if (!G.hero.has(id)) out.push('sin vista de mostrador: ' + id); if (!G.faults.some((f) => f.dev === id)) out.push('aparato sin averías: ' + id); });
+    G.faults.forEach((f) => { f.tools.forEach((t) => { if (!G.toolById(t)) out.push(f.id + ' pide una herramienta que no existe: ' + t); }); if (!(f.lines && f.lines.length >= 2) || !f.sym || !f.diag) out.push(f.id + ': faltan frases, síntoma o diagnóstico'); if (f.tier < 1 || f.tier > G.TIERS.length) out.push(f.id + ': nivel fuera de rango'); });
+    for (let t = 1; t <= G.TIERS.length; t++) { if (G.faults.filter((f) => f.tier === t).length < 4) out.push('el nivel ' + t + ' tiene muy pocas averías'); if (!G.TIER_NAMES[t]) out.push('el nivel ' + t + ' no tiene nombre'); }
+    G.events.forEach((e) => { if (e.match && G.faults.filter(e.match).length < 3) out.push('el parte «' + e.name + '» casi no tiene averías'); });
+    if (G.evRoll(mk({ day: G.EVENT_FROM - 1 }), () => 0)) out.push('no debe haber parte antes del día ' + G.EVENT_FROM);
+    if (G.evRoll(mk({ day: 30, tutorial: true }), () => 0)) out.push('no debe haber parte durante el tutorial');
+    const s2 = mk({ day: 9 }), seen = {}; let prev = null;
+    for (let i = 0; i < 200; i++) { s2.day++; const e = G.evRoll(s2); if (e) { if (prev === e.id) out.push('el parte no se repite dos días seguidos'); seen[e.id] = 1; if (G.evToday(s2) !== e) out.push('el parte de hoy debe quedar guardado'); } prev = e && e.id; }
+    if (Object.keys(seen).length < G.events.length) out.push('con el taller completo deben salir todos los partes: ' + Object.keys(seen).join(','));
+    const novato = mk({ day: 9, tools: ['hand', 'ph'], rep: 0 }); for (let i = 0; i < 80; i++) { novato.day++; const e = G.evRoll(novato); if (e && e.tool) out.push('sin cubeta no puede salir «' + e.name + '»'); if (e && e.match && !G.faults.some((f) => f.tier <= 1 && f.tools.every((t) => novato.tools.includes(t)) && e.match(f))) out.push('parte sin averías a tu alcance: ' + e.name); }
+    const li = G.events.findIndex((e) => e.lote), q = [0, (li + 0.5) / G.events.length, 0.3]; let qi = 0; const s3 = mk({ day: 20 });
+    const lot = G.evRoll(s3, () => q[Math.min(qi++, 2)]);
+    if (!lot || !lot.lote || !G.devices[s3.ev.dev] || G.loteDev(s3) !== s3.ev.dev || s3.ev.left !== lot.lote) out.push('el encargo de empresa debe fijar aparato y número de encargos');
+    else { s3.ev.seen = s3.ev.n + 2; if (G.loteDev(s3)) out.push('si los clientes del lote se van sin acuerdo, el lote no bloquea el día'); if (!/«.+»/.test(G.evName(s3))) out.push('el parte del lote debe nombrar el aparato'); }
+    const hs = mk({ day: 20 }); hs.ev = { id: 'heat', day: 20 }; const hot = G.faults.find((f) => G.evMatch(f, hs)), cold = G.faults.find((f) => !G.evMatch(f, hs));
+    if (!hot || G.evPay(hot, hs) <= 1 || G.evPay(cold, hs) !== 1) out.push('el parte sube el precio solo de sus averías');
+    const b0 = G.branchPrice({ branches: 0 }), b1 = G.branchPrice({ branches: 1 }); if (!(b1 > b0) || G.branchIncome({ branches: 2 }) !== 2 * G.BRANCH.income) out.push('cada sucursal cuesta más que la anterior y todas rinden');
+    if (!(G.tipRate({ decor: ['plant', 'cat'] }) > G.tipRate({}))) out.push('la decoración sube la propina');
+    const cv = document.createElement('canvas'); cv.width = 390; cv.height = 664; const k = cv.getContext('2d'), deco = G.decor.map((d) => d.id);
+    try {
+      for (let lv = 0; lv < G.locals.length; lv++) for (let ph = 0; ph < 4; ph++) for (const wx of ['', 'rain', 'heat']) { A.shopLevel = lv; A.shopSky = { ph, wx }; A.shopFill = ph / 3; A.shopDecor = ph % 2 ? deco : []; A.shopScene(k, 390, 664); A.decorLife(k, 390, 664, 1234, deco, ph === 3); }
+      A.luckyCat(k, 80, 500, 50, 1234); G.goods.forEach((g) => { if (!/^data:image\/png/.test(A.goodURL(g))) out.push('sin miniatura: ' + g.id); });
+    } catch (e) { out.push('el local no se dibuja: ' + e.message); }
+    G.state = keep; return out;
+  });
+  dur.forEach((x) => expect(false, x));
   await playJob('tutorial-3', false);
   const quoteHigh = async (seq) => { // presupuesto caro con los dados trucados: seq son los próximos Math.random()
     await page.click('[data-act="nextcust"]'); await untilTalk();
@@ -362,7 +397,7 @@ const server = http.createServer((req, res) => {
   expect(!(await vis('[data-act="haggle"]')), 'precio caro rechazado: a veces se marcha sin regatear'); await shot('caro-se-marcha');
   await page.waitForTimeout(2600);
   expect((await page.evaluate(() => window.G.state.served)) === sv0 + 1, 'el cliente que se marcha gasta el turno');
-  console.log('manual: ' + man.pages + ' páginas revisadas · cubeta solo con la placa fuera · lecciones del día 1 y 2 comprobadas · equilibrio comprobado');
+  console.log('manual: ' + man.pages + ' páginas revisadas · cubeta solo con la placa fuera · lecciones del día 1 y 2 comprobadas · equilibrio y duración comprobados');
   }
 
   const ferr = await page.evaluate(() => { const e = window.G.ui.frameError(); return e ? String(e.stack || e) : null; });

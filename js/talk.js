@@ -83,7 +83,7 @@
     'con-fan': 'Ventilador roto (cambiar)', 'con-dust': 'Polvo acumulado (limpiar)', 'pad-drift': 'Joystick gastado (cambiar)', 'pad-sticky': 'Suciedad pegajosa (limpiar)', 'mouse-dirty': 'Sensor sucio (limpiar)',
     'router-dust': 'Polvo acumulado (limpiar)', 'router-ant': 'Antena interna partida', 'router-cap': 'Condensador seco', 'router-jack': 'Conector de alimentación', 'watch-wet': 'Corrosión por agua (ultrasonidos)',
     'watch-motor': 'Motor de vibración', 'drone-motor': 'Motor quemado', 'drone-battery': 'Batería de vuelo hinchada', 'drone-sand': 'Arena en la controladora (limpiar)', 'phone-wet': 'Corrosión por líquido (ultrasonidos)', 'laptop-wet': 'Corrosión por café (ultrasonidos)' };
-  G.causeName = (f) => CAUSE[f.id] || G.devices[f.dev].byId[[].concat(f.part)[0]].name;
+  G.causeName = (f) => f.cause || CAUSE[f.id] || G.devices[f.dev].byId[[].concat(f.part)[0]].name;
   G.partCost = (f) => (f.fix === 'reflow' || f.fix === 'clean' ? 0 : G.devices[f.dev].byId[[].concat(f.part)[0]].price);
   T.diagWait = ['Vale, ábrelo. Pero no me lo destroces, ¿eh?', 'Mira lo que quieras, yo espero aquí.', '¿Y eso se cobra? Bueno, mira a ver.', 'Ábrelo, ábrelo. A ver qué sorpresa hay.'];
 

@@ -25,13 +25,14 @@ ni paso de compilación. Todo el arte (placas, pistas, conectores, clientes, tie
 - **Recambios a precio real de mercado:** un disco de LED cuesta 0,80 €, un MLCC 0,10 €, una batería de portátil 38 €.
   El margen sale de la mano de obra, no de la pieza.
 - **Presupuestos proporcionales al aparato:** 6 € por una bombilla, 45–70 € por un portátil, 75–90 € por microsoldadura.
-- **Herramientas de gama profesional:** de 8 € (palancas) a 320 € (microscopio estéreo).
-- **Fama:** decide qué te traen (6 portátiles, 20 consolas y móviles, 60 soldadura, 130 microsoldadura) y cuánto
-  aguantan el precio caro. Un arreglo perfecto da +2, y +3 si además cobras precio amigo.
+- **Herramientas de gama profesional:** de 8 € (palancas) a 520 € (estación de reballing); las puntas de
+  seguridad (38 €) abren teles, cafeteras y consolas antiguas.
+- **Fama:** decide qué te traen (6 portátiles y torres, 20 consolas, móviles y tablets, 60 soldadura y televisores,
+  130 microsoldadura, 260 reballing de chips) y cuánto aguantan el precio caro. Un arreglo perfecto da +2, y +3 si además cobras precio amigo.
 - **Tres precios, tres apuestas:** «amigo» (−20 %) se acepta siempre y da fama y mejores reseñas; «justo» casi
   siempre; «caro» (+35 %) lo aceptan más cuanto más fama tienes (nunca más de 8 de cada 10) y, si no, la mayoría
   regatea hasta el justo y uno de cada cuatro se marcha. Cobrar caro deja una estrella menos en la reseña.
-- **Alquiler cada 3 días:** depende solo del local que elijas (5, 25, 60 y 130 € por día), más las cuotas de los
+- **Alquiler cada 3 días:** depende solo del local que elijas (5, 25, 60, 130 y 240 € por día), más las cuotas de los
   servicios contratados. Si no llegas, quedas en números rojos, pierdes fama y no puedes comprar herramientas
   hasta remontar.
 - **Almacén de recambios:** la pieza que pides y no montas se guarda y sale gratis en otro encargo del mismo aparato.
@@ -80,9 +81,9 @@ Pensado para quien no sabe electrónica y se pierde.
 
 ## Productos, local y objetivos
 
-- **Productos** (Tienda › Productos): compras al por mayor y vendes en el mostrador aire comprimido, pilas, cables,
-  cargadores, ratones, teclados, fundas, auriculares, baterías externas, mandos, SSD y, con vitrina, consolas,
-  móviles y portátiles nuevos. Entran **compradores** que no gastan turno de reparación y, tras un buen arreglo,
+- **Productos** (Tienda › Productos): compras al por mayor y vendes en el mostrador aire comprimido, pilas, cables
+  USB‑C y HDMI, descalcificador, cargadores, ratones, teclados, pasta térmica, recambios de robot, fundas,
+  auriculares, baterías externas, mandos, SSD y, con vitrina, consolas, móviles y portátiles nuevos. Entran **compradores** que no gastan turno de reparación y, tras un buen arreglo,
   puedes ofrecer al cliente algo que le pegue a su aparato. Si te piden algo que no tienes, puedes ir a por
   ello a la Tienda con el comprador esperando. El aire comprimido también se gasta en el taller:
   limpia el polvo en un instante.
@@ -91,17 +92,43 @@ Pensado para quien no sabe electrónica y se pierde.
   herramienta se estrena con un envase lleno y la barra del taller muestra lo que queda. Sin fungible la acción
   no empieza; se puede pedir desde Recambios a mitad de un encargo, pero como pedido urgente: un 50 % más caro y
   descontado de ese encargo.
-- **Local** (Tienda › Local): del puesto de barrio al centro técnico. Cada mudanza pide fama (20, 70, 200), cuesta un
-  traspaso (500, 2000, 4500 €) y sube el alquiler, pero trae más clientes y compradores al día y más estantería.
+- **Local** (Tienda › Local): del puesto de barrio al gran centro de reparación. Cada mudanza pide fama (20, 70, 200,
+  400), cuesta un traspaso (500, 2000, 4500, 9000 €) y sube el alquiler, pero trae más clientes y compradores al día
+  y más estantería; en el último, el aprendiz rinde el doble.
+- **Sucursales:** con el mejor local puedes abrir talleres en otros barrios. Cada una deja 25 € al día y cuesta
+  más que la anterior (6000, 9000, 13 500 €…): el destino del dinero cuando ya no queda nada que comprar.
+- **Decoración** (Tienda › Taller): planta, guirnalda de luces, gato de la suerte, trofeo y acuario. Se ven en el
+  local (las luces parpadean, el gato saluda, los peces nadan) y cada pieza sube un punto la propina.
 - **Servicios** con cuota que se suma al alquiler: recogida a domicilio (+1 cliente al día), servicio exprés (más
   urgencias y mejor pagadas), datáfono (la mitad paga con tarjeta: sin contar billetes ni cobrar de menos),
   garantía de 6 meses (aceptan precios más altos, pero las chapuzas vuelven más) y aprendiz (ingreso diario).
 - **Mejoras del taller** (Tienda › Taller): atornillador eléctrico, expositor de mostrador, cafetera para clientes,
   caja registradora y rótulo de neón.
-- **Objetivos** (Tienda › Objetivos): 24 metas encadenadas (reparaciones, perfectas, ventas, averías ocultas,
-  urgencias, habituales, tipos de avería, aparatos, herramientas, valoración, local) con premio en dinero.
+- **Objetivos** (Tienda › Objetivos): 45 metas encadenadas (reparaciones, perfectas, ventas, averías ocultas,
+  urgencias, habituales, tipos de avería, aparatos, herramientas, valoración, locales, fama, maestrías, encargos
+  de empresa, sucursales, decoración y reballing) con premio en dinero.
+
+## Para que dure: maestría, parte del día y encargos de empresa
+
+- **Maestría por aparato:** con 3, 10 y 25 reparaciones de un mismo aparato subes a bronce, plata y oro. Cada nivel
+  paga un premio y sube para siempre un 4, 8 y 12 % lo que cobras por ese aparato. El progreso sale en la hoja de
+  resultado y en la biblioteca de manuales. Lo que nunca has reparado llega más a menudo, para que toda la gama
+  pase por tu banco.
+- **Parte del día:** desde el día 5, uno de cada dos días pasa algo en el barrio: ola de calor (más polvo y
+  ventiladores, +20 %), tormenta (un cliente menos, pero aparatos mojados mejor pagados), apagón (fuentes y
+  condensadores), vuelta a clase, estreno del juego del año, día de partido (el doble de urgencias), mercadillo
+  (+2 clientes y compradores) y rebajas (+3 compradores). Se anuncia al abrir y se consulta tocando «Día N».
+- **Encargo de empresa:** tres clientes seguidos traen el mismo aparato; si entregas los tres con 4 ★ o más, cobras
+  un 25 % extra por el lote y ganas +3 de fama.
+- **Nivel 6 de fama (260): reballing.** Los chips grandes (gráficos, procesadores) van sobre bolas de estaño: se
+  calientan con la estación de reballing, se levantan y se vuelven a soldar. Son las reparaciones mejor pagadas.
 
 ## Animaciones
+
+El local vive: la luz de la calle cambia de la mañana al anochecer según avanza la jornada (con farolas y ventanas
+encendidas al final), llueve en el escaparate los días de tormenta, pasa gente por la acera y la estantería del
+fondo enseña lo que de verdad tienes a la venta.
+
 
 Al probar, los ventiladores y las hélices arrancan (o dan tirones si están averiados y levantan polvo si están
 sucios), el altavoz late y la pantalla del banco parpadea en verde o rojo. Las piezas vuelan a la bandeja al
@@ -127,37 +154,49 @@ dinero que entra o sale flota junto a la caja y el aparato se posa en el mostrad
   cuántos clientes entran al día (de 2 a 6) y cuánto aceptan pagar. Se consultan tocando la ★ del marcador.
 - **Clientes con carácter.** Majos, con prisa, tacaños, entendidos o despistados: cambian lo que dicen y lo que pagan.
 
-## Contenido del MVP
+## Contenido
+
+22 aparatos y 105 averías (130 variantes contando las piezas repetidas), en seis niveles de fama.
 
 | Aparato | Averías |
 |---|---|
 | Bombilla LED | LED fundido, driver con condensador hinchado |
 | Mando a distancia | pilas sulfatadas, contactos corroídos, LED infrarrojo |
-| Placa base de PC | pila CR2032, condensador hinchado, MOSFET en corto, MLCC en corto, chip de BIOS |
-| Portátil | RAM, batería, ventilador, polvo en el ventilador, conector de carga con soldaduras agrietadas |
+| Ratón de ordenador | cable pelado, sensor sucio, doble clic (microinterruptor), rueda (codificador) |
+| Teclado mecánico | refresco entre las teclas, cable USB partido, placa controladora, interruptor de una tecla |
+| Auriculares de diadema | almohadillas, batería, altavoz de un lado, sudor en la placa, puerto de carga |
+| Cafetera de cápsulas | posos en el grupo, bomba de agua, pulsador, fusible térmico, resistencia del termobloque |
+| PC de sobremesa | polvo, ventilador, RAM, fuente de alimentación, botón de encendido, pila de la BIOS, SSD |
+| Portátil | RAM, batería, ventilador, polvo, conector de carga, café derramado, MOSFET de carga, chip gráfico (reballing o cambio) |
+| Altavoz Bluetooth | cono rajado, batería agotada, puerto USB‑C, chip amplificador |
+| Router WiFi | polvo, antena suelta, condensador hinchado, conector de alimentación |
+| Robot aspirador | cepillo enredado, cepillo lateral, motor de rueda, sensor de desnivel, batería |
+| Consola retro de cartuchos | ranura sucia, puerto de mando, condensador seco, regulador de tensión, chip de vídeo con soldaduras frías |
 | Mando de consola | batería, puerto USB‑C, *drift* de joystick, refresco derramado |
 | Consola portátil | batería hinchada, ventilador, polvo, puerto USB‑C |
-| Smartphone | batería, placa de carga, módulo de cámara |
-| Ratón de ordenador | cable pelado, sensor sucio, doble clic (microinterruptor), rueda (codificador) |
-| Altavoz Bluetooth | cono rajado, batería agotada, puerto USB‑C |
-| Consola de sobremesa | ventilador, polvo, fuente de alimentación, puerto HDMI |
-| Router WiFi | polvo, antena suelta, condensador hinchado, conector de alimentación |
+| Consola de sobremesa | ventilador, polvo, fuente, puerto HDMI, chip de vídeo HDMI, procesador gráfico (reballing) |
+| Smartphone | batería, placa de carga, módulo de cámara, mojado, chip de carga, procesador (reballing) |
+| Tablet | pantalla rota, batería hinchada, puerto USB‑C, mojada, chip de carga en corto |
 | Reloj inteligente | batería, motor de vibración, agua dentro |
-| Dron | motor quemado (cualquiera de los cuatro), batería, arena en los motores |
+| Dron | motor quemado (cualquiera de los cuatro), batería, arena en la controladora |
+| Tarjeta gráfica | polvo en el disipador, ventilador, MOSFET en corto, memoria de vídeo, chip gráfico (reballing) |
+| Televisor | placa T‑CON, barra de LED, condensador de la fuente, puerto HDMI, procesador (reballing) |
+| Placa base de PC | pila CR2032, condensador hinchado, MOSFET en corto, MLCC en corto, chip de BIOS, chipset (reballing o cambio) |
 
-Además, móvil, portátil y reloj pueden llegar **mojados** (café, agua). La cubeta de ultrasonidos no cabe dentro del
+Móvil, tablet, portátil y reloj pueden llegar **mojados** (café, agua). La cubeta de ultrasonidos no cabe dentro del
 aparato: hay que desconectar lo que va a la placa, soltar sus tornillos, **sacarla entera a la bandeja**, bañarla allí
 y volver a montarla. Una placa seca no se deja sacar (ni penaliza intentarlo).
 
-Herramientas: manos, Phillips, palanca, kit de precisión, pinzas, brocha e isopropílico, multímetro, lupa, soldador,
-aire caliente, cubeta de ultrasonidos, cámara térmica (señala en rojo lo que falla y está a la vista) y microscopio.
+Herramientas (15): manos, Phillips, palanca, kit de precisión, puntas de seguridad, pinzas, brocha e isopropílico,
+multímetro, lupa, soldador, aire caliente, cubeta de ultrasonidos, cámara térmica (señala en rojo lo que falla y
+está a la vista), microscopio y estación de reballing.
 Los aparatos y marcas son ficticios (sin diseños ni nombres con copyright).
 
 ## Ejecutar y probar
 
 ```bash
 node tools/serve.js 8080        # http://localhost:8080
-node tools/playtest.js          # bot: 49 averías (59 variantes), 512 parejas, tienda, manuales y primeros días
+node tools/playtest.js          # bot: 105 averías (130 variantes), parejas con avería oculta, tienda, manuales, primeros días y duración
 node tools/balance.js           # simulador de economía: en qué día llega cada cosa para tres tipos de jugador
 node tools/build.js             # dist/index.html autocontenido (un solo fichero)
 node tools/make-icons.js        # regenera los iconos de la app
@@ -174,11 +213,18 @@ novato; el experto está calibrado con una partida real). Con los números actua
 
 | | Experto | Medio | Novato |
 |---|---|---|---|
-| Nivel 5 de fama (microsoldadura) | día 11 | día 16 | día 30 |
-| Todas las herramientas | día 8 | día 11 | día 22 |
-| Tienda en la avenida | día 15 | día 22 | día 46 |
-| Centro técnico (último local) | día 26 | día 40 | más de 60 |
-| Impagos de alquiler en 60 días | 0 | 0 | 0,2 |
+| Nivel 5 de fama (microsoldadura) | día 11 | día 15 | día 30 |
+| Nivel 6 de fama (reballing) | día 19 | día 28 | día 52 |
+| Tienda en la avenida | día 16 | día 22 | día 43 |
+| Centro técnico | día 26 | día 37 | día 69 |
+| Gran centro de reparación (último local) | día 35 | día 51 | más de 90 |
+| Primera maestría de oro | día 34 | día 46 | día 66 |
+| Tercera sucursal | día 62 | más de 90 | más de 90 |
+| Impagos de alquiler en 90 días | 0 | 0 | 0,1 |
+
+Con el reparto de tiempos del simulador, el experto tarda unas 10 horas de juego en llegar al último local
+(antes de ampliar la gama eran menos de 8 hasta no tener nada que comprar) y más de 20 en abrir la tercera sucursal;
+después quedan las maestrías de oro de los 22 aparatos y los objetivos de fama.
 
 Antes de cambiar un precio, un umbral de fama o un alquiler, pásalo por el simulador: las reglas de flujo están
 copiadas de `js/main.js`, así que si cambian allí hay que cambiarlas también en `tools/balance.js`.
@@ -234,7 +280,11 @@ Iconos y pantallas de arranque salen de `node tools/make-icons.js` (icono maestr
 | `js/hero.js` | vistas 3D (axonométricas) de cada aparato sobre el mostrador |
 | `js/devices2.js` | más aparatos y averías (ratón, altavoz, consola de sobremesa) |
 | `js/devices3.js` | router, reloj y dron; averías por líquido; cubeta de ultrasonidos y cámara térmica |
-| `js/shop.js` | productos en venta, locales, servicios, mejoras del taller y objetivos — **datos** |
+| `js/devices4.js` | teclado mecánico, cafetera de cápsulas y auriculares de diadema |
+| `js/devices5.js` | PC de sobremesa, robot aspirador y tablet |
+| `js/devices6.js` | consola retro de cartuchos, tarjeta gráfica y televisor |
+| `js/devices7.js` | averías de final de partida en aparatos ya existentes: chips de carga y reballing (BGA) |
+| `js/shop.js` | productos, locales, sucursales, servicios, mejoras, decoración, maestría, parte del día y objetivos — **datos** |
 | `js/talk.js` | diálogos, personalidades de cliente y textos de reseñas |
 | `js/devices.js` | aparatos (piezas, dependencias, dibujo), averías y herramientas — **datos** |
 | `js/engine.js` | `Job`: reglas de desmontaje, diagnóstico, soldadura, prueba, puntuación y solucionador |
@@ -243,8 +293,9 @@ Iconos y pantallas de arranque salen de `node tools/make-icons.js` (icono maestr
 | `js/guide.js` | manuales de taller (textos y generación de pasos), lecciones de los primeros días y consejos |
 | `js/main.js` | escenas (mostrador / taller), entrada táctil, HUD y menús |
 
-Añadir un aparato o una avería es añadir datos en `js/devices.js`; el solucionador (`Job.solve`) da
-las pistas del juego y valida automáticamente que el encargo tiene solución.
+Añadir un aparato o una avería es añadir datos: cada fichero `js/devicesN.js` trae la ficha del aparato
+(`def`), sus averías (`G.faults.push`), su vista 3D del mostrador (`G.hero.add`) y sus textos de manual (`G.man`).
+El solucionador (`Job.solve`) da las pistas del juego y valida automáticamente que el encargo tiene solución.
 
 ## Hoja de ruta tras el MVP
 

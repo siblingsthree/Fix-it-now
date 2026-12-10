@@ -249,5 +249,4 @@
   const at = (id) => G.tools.findIndex((t) => t.id === id);
   G.tools.splice(at('hotair') + 1, 0, { id: 'ultra', name: 'Cubeta de ultrasonidos', price: 150, desc: 'Arranca la corrosión de las placas mojadas. Sin ella, los aparatos con líquido no tienen arreglo.' });
   G.tools.splice(at('microscope'), 0, { id: 'thermal', name: 'Cámara térmica', price: 260, desc: 'Lo que falla se calienta: señala de un vistazo la pieza averiada, también las que no esperabas.' });
-  G.TIER_NAMES = ['', 'bombillas, mandos y ratones', 'portátiles, altavoces y routers', 'consolas, móviles, relojes y drones', 'soldadura de conectores y aparatos mojados', 'microsoldadura en placa base'];
 })();

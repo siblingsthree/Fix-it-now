@@ -5,8 +5,14 @@
   const GOOD = (s) => s === 'ok' || s === 'burnt';
   // una soldadura fría conduce… de momento: el aparato pasa la prueba, pero puede volver
   const HOLDS = (s) => GOOD(s) || s === 'cold';
-  const DRIVER = { ph: 'ph', ph0: 'precision', torx: 'precision', tri: 'precision' };
-  const HEADNAME = { ph: 'Phillips', ph0: 'Phillips de precisión', torx: 'Torx', tri: 'tri‑punta' };
+  const DRIVER = { ph: 'ph', ph0: 'precision', torx: 'precision', tri: 'precision', sec: 'security' };
+  const HEADNAME = { ph: 'Phillips', ph0: 'Phillips de precisión', torx: 'Torx', tri: 'tri‑punta', sec: 'de seguridad' };
+  // cómo va soldada cada pieza: con qué se calienta y qué se le dice a quien se equivoca de herramienta
+  const HEAT = {
+    iron: { name: 'soldador', wrong: 'Esto se trabaja con el soldador, punto a punto.', stuck: 'Desuelda todos sus puntos con el soldador.', off: 850 },
+    hotair: { name: 'aire caliente', wrong: 'Componente SMD: necesita aire caliente.', stuck: 'Caliéntalo con aire caliente.', off: 1300 },
+    bga: { name: 'estación de reballing', wrong: 'Es un chip BGA: las bolas de estaño van debajo. Necesita la estación de reballing.', stuck: 'Caliéntalo con la estación de reballing.', off: 2100 }
+  };
   const toolName = (id) => (G.toolById(id) || { name: id }).name;
   const plugTools = (p) => (p.tiny ? ['tweezers', 'spudger'] : ['hand', 'tweezers', 'spudger']);
   G.SOLDER = { lo: 0.5, hi: 0.8, dur: 1700, max: 1.2 };
@@ -125,7 +131,7 @@
       }
       if (p.kind === 'screw') {
         const need = DRIVER[p.head];
-        if (tool !== 'ph' && tool !== 'precision') return { ok: false, msg: 'Es un tornillo ' + HEADNAME[p.head] + ': usa un destornillador.' };
+        if (tool !== 'ph' && tool !== 'precision' && tool !== 'security') return { ok: false, msg: 'Es un tornillo ' + HEADNAME[p.head] + ': usa un destornillador.' };
         if (tool !== need) return { ok: false, msg: 'Esta punta no encaja: es un tornillo ' + HEADNAME[p.head] + ' (' + toolName(need) + ').' };
         return { hold: { dur: (G.hasPerk('mat') ? 370 : 620) * (G.hasUp('edriver') ? 0.5 : 1), mode: 'auto', sfx: 'screw', spin: s.on ? -1 : 1, commit() { s.on = !s.on; return { ok: true, sfx: 'tap', screw: id }; } } };
       }
@@ -148,13 +154,13 @@
           commit() { s.dirty = false; J.touch(); return { ok: true, sfx: 'blip', consumed: uses, msg: p.name + ': como nuevo. Pruébalo.' }; } } };
       }
       // soldador / aire caliente sobre pads
-      if (tool === 'iron' || tool === 'hotair') {
+      if (HEAT[tool]) {
         if (!p.pads) return { ok: false, msg: 'Esto no va soldado.' };
-        if (p.heat !== tool) return { ok: false, msg: p.heat === 'hotair' ? 'Componente SMD: necesita aire caliente.' : 'Esto se trabaja con el soldador, punto a punto.' };
+        if (p.heat !== tool) return { ok: false, msg: HEAT[p.heat].wrong };
         const i = padIdx == null ? 0 : padIdx, state = s.pads[i];
-        const air = tool === 'hotair';
+        const air = tool !== 'iron';
         if (s.on && GOOD(state)) {
-          return { hold: { dur: air ? 1300 : 850, mode: 'auto', sfx: air ? 'air' : 'sizzle', heat: true, commit() { s.pads[i] = 'open'; J.touch(); return { ok: true, sfx: 'lift', msg: air ? 'Estaño fundido: ya puedes levantarlo con las pinzas.' : 'Punto desoldado.' }; } } };
+          return { hold: { dur: HEAT[tool].off, mode: 'auto', sfx: air ? 'air' : 'sizzle', heat: true, commit() { s.pads[i] = 'open'; J.touch(); return { ok: true, sfx: 'lift', msg: air ? 'Estaño fundido: ya puedes levantarlo con las pinzas.' : 'Punto desoldado.' }; } } };
         }
         if (!s.on) return { ok: false, msg: 'No hay componente que soldar. Coloca la pieza primero.' };
         return {
@@ -184,7 +190,7 @@
         if (lp.kind === 'plug') { this.mistake('pull:' + id, 'Tiraste de ' + p.name + ' sin desconectar'); return { ok: false, sfx: 'crack', msg: '¡Cuidado! Sigue conectado: ' + lp.name + '.' }; }
         return { ok: false, msg: 'Antes retira: ' + lp.name + '.' };
       }
-      if (s.pads && s.pads.some((x) => x !== 'open')) return { ok: false, msg: 'Sigue soldado. ' + (p.heat === 'hotair' ? 'Caliéntalo con aire caliente.' : 'Desuelda todos sus puntos con el soldador.') };
+      if (s.pads && s.pads.some((x) => x !== 'open')) return { ok: false, msg: 'Sigue soldado. ' + HEAT[p.heat].stuck };
       const wet = s.dirty === 'wet';
       s.on = false; this.tray.push({ part: id, faulty: s.faulty, isNew: !!s.isNew, dirty: s.dirty || false }); s.faulty = false; s.isNew = false; s.dirty = false; this.touch();
       return { ok: true, sfx: p.kind === 'cover' ? 'pop' : 'lift', removed: id, msg: p.name + (wet ? ': fuera. Ahora tócala en la bandeja para meterla en la cubeta.' : ': retirado.') };
@@ -246,7 +252,7 @@
       stars = Math.max(1, stars);
       if (!works) stars = 1;
       const pay = !works ? 0 : stars <= 2 ? Math.round(this.quote * 0.6) : this.quote;
-      const tip = works && stars === 5 && !this.hints ? Math.max(1, Math.round(this.quote * 0.15)) : 0;
+      const tip = works && stars === 5 && !this.hints ? Math.max(1, Math.round(this.quote * (G.tipRate ? G.tipRate() : 0.15))) : 0;
       const ex = this.extra, second = ex ? { state: ex.state, name: G.causeName(ex.fault), paid: ex.paid, fault: ex.fault.id } : null;
       return { works, stars, missingScrews: miss, mistakes, forgiven, hinted: this.hints > 0, risk: this.risks(), pay, tip, spent: this.spent, net: G.cents(pay + tip - this.spent), rep: !works ? -2 : stars - 3, second };
     }
@@ -324,7 +330,7 @@
         case 'unplug': return 'Desconecta «' + n + '» con: ' + t + '.';
         case 'plug': return 'Conecta «' + n + '» con: ' + t + '.';
         case 'remove': return 'Retira «' + n + '» con: ' + t + '.';
-        case 'desolder': return (st.tool === 'hotair' ? 'Calienta «' : 'Desuelda el punto marcado de «') + n + '» con: ' + t + ' (mantén pulsado).';
+        case 'desolder': return (st.tool !== 'iron' ? 'Calienta «' : 'Desuelda el punto marcado de «') + n + '» con: ' + t + ' (mantén pulsado).';
         case 'solder': return 'Suelda «' + n + '» con: ' + t + '. Mantén pulsado y suelta en la zona verde.';
         case 'clean': return 'Limpia «' + n + '» con: ' + t + ' (mantén pulsado).';
         case 'bath': return 'Mete «' + n + '» en la cubeta de ultrasonidos: tócala en la bandeja.';
@@ -339,7 +345,7 @@
   }
   G.Job = Job;
   G.plugTools = plugTools;
-  G.DRIVER = DRIVER; G.HEADNAME = HEADNAME;
+  G.DRIVER = DRIVER; G.HEADNAME = HEADNAME; G.HEAT = HEAT;
 
   /* Ejecuta un paso del solucionador (para pruebas automáticas) */
   G.runStep = function (job, st) {

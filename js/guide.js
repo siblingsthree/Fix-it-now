@@ -140,18 +140,20 @@
   };
   const TITLE = { 'mobo-mlcc': 'Condensador cerámico en corto', 'mouse-click': 'Microinterruptor gastado', 'mobo-cmos': 'Pila de la placa agotada', 'laptop-ram': 'Memoria RAM averiada' };
 
+  if (G.man) { Object.assign(DEV, G.man.DEV); Object.assign(PART, G.man.PART); Object.assign(FAULT, G.man.FAULT); Object.assign(TITLE, G.man.TITLE); }
+
   /* ---------- despiece ---------- */
   function heldBy(dev, p) {
     const out = [], heads = {};
     dev.parts.filter((q) => q.kind === 'screw' && q.holds === p.id).forEach((q) => { heads[q.head] = (heads[q.head] || 0) + 1; });
-    Object.keys(heads).forEach((h) => out.push(plural(heads[h], 'un tornillo', 'tornillos') + ' ' + G.HEADNAME[h] + (G.DRIVER[h] === 'precision' ? ' (kit de precisión)' : '')));
+    Object.keys(heads).forEach((h) => out.push(plural(heads[h], 'un tornillo', 'tornillos') + ' ' + G.HEADNAME[h] + (G.DRIVER[h] === 'precision' ? ' (kit de precisión)' : G.DRIVER[h] === 'security' ? ' (puntas de seguridad)' : '')));
     const locks = (p.locks || []).map((id) => dev.byId[id]).filter((q) => q.kind !== 'screw'), mods = locks.filter((q) => q.kind !== 'plug');
     locks.filter((q) => q.kind === 'plug').forEach((q) => out.push('«' + q.name + '»'));
     if (mods.length) out.push('antes hay que retirar ' + mods.map((q) => '«' + q.name + '»').join(' y '));
-    if (p.pads) out.push(plural(p.pads.length, 'un punto', 'puntos') + ' de soldadura (' + (p.heat === 'hotair' ? 'aire caliente' : 'soldador') + ')');
+    if (p.pads) out.push(plural(p.pads.length, 'un punto', 'puntos') + ' de soldadura (' + G.HEAT[p.heat].name + ')');
     return out;
   }
-  const toolList = (list) => { const n = list.map((t) => low(toolName(t))); return n.length > 1 ? n.slice(0, -1).join(', ') + ' o ' + n[n.length - 1] : n[0]; };
+  const toolList = (list) => { const n = (list || ['hand']).map((t) => low(toolName(t))); return n.length > 1 ? n.slice(0, -1).join(', ') + ' o ' + n[n.length - 1] : n[0]; };
 
   /* ---------- reparación paso a paso: la dicta el mismo solucionador que da las pistas ---------- */
   const stepCache = {};
@@ -172,12 +174,12 @@
       const p = s.part ? P[s.part] : null, nm = p ? '«' + p.name + '»' : '';
       let t;
       switch (s.a) {
-        case 'unscrew': t = 'Quita ' + (n === 1 ? 'el tornillo' : 'los ' + n + ' tornillos') + ' de «' + P[p.holds].name + '» con: ' + low(toolName(s.tool)) + (s.tool === 'precision' ? ' (son ' + G.HEADNAME[p.head] + ')' : '') + '.'; break;
+        case 'unscrew': t = 'Quita ' + (n === 1 ? 'el tornillo' : 'los ' + n + ' tornillos') + ' de «' + P[p.holds].name + '» con: ' + low(toolName(s.tool)) + (s.tool === 'precision' || s.tool === 'security' ? ' (son ' + G.HEADNAME[p.head] + ')' : '') + '.'; break;
         case 'screw': t = 'Vuelve a poner ' + (n === 1 ? 'el tornillo' : 'los ' + n + ' tornillos') + ' de «' + P[p.holds].name + '».'; break;
         case 'unplug': t = 'Desconecta ' + nm + ' (' + toolList(G.plugTools(p)) + ').'; break;
         case 'plug': t = 'Vuelve a conectar ' + nm + '.'; break;
         case 'remove': t = (p.kind === 'cover' ? 'Retira ' : 'Saca ') + nm + ' con: ' + toolList(p.tool) + '.' + (s.part !== job.target ? '' : f.fix === 'clean' ? ' Va entera a la bandeja.' : ' Es la pieza averiada.'); break;
-        case 'desolder': t = s.tool === 'hotair' ? 'Calienta ' + nm + ' con el aire caliente hasta fundir el estaño (mantén pulsado).' : 'Desuelda ' + (n === 1 ? 'el punto' : 'los ' + n + ' puntos') + ' de ' + nm + ' con el soldador (mantén pulsado en cada uno).'; break;
+        case 'desolder': t = s.tool === 'bga' ? 'Calienta ' + nm + ' con la estación de reballing hasta que las bolas de estaño se fundan (mantén pulsado).' : s.tool === 'hotair' ? 'Calienta ' + nm + ' con el aire caliente hasta fundir el estaño (mantén pulsado).' : 'Desuelda ' + (n === 1 ? 'el punto' : 'los ' + n + ' puntos') + ' de ' + nm + ' con el soldador (mantén pulsado en cada uno).'; break;
         case 'solder': t = (n === 1 ? 'Suelda ' + nm : 'Suelda los ' + n + ' puntos de ' + nm) + ' con: ' + low(toolName(s.tool)) + '. Mantén pulsado y suelta cuando la aguja esté en la zona verde.'; break;
         case 'clean': t = 'Limpia ' + nm + ' con la brocha y el isopropílico (mantén pulsado). Con un bote de aire comprimido va más rápido.'; break;
         case 'bath': t = 'Toca ' + nm + ' en la bandeja para meterla en la cubeta de ultrasonidos. La cubeta no cabe dentro del aparato: por eso había que sacar la pieza entera.'; break;
@@ -197,7 +199,7 @@
     if (ids.length > 1) out.push('Puede ser cualquiera de estas piezas: ' + ids.map((id) => '«' + dev.byId[id].name + '»').join(', ') + '. Solo una está mal: compruébalas una a una.');
     if (f.fix === 'clean' && f.cleanTool === 'ultra') out.push('A simple vista, al abrir: manchas blanquecinas y verdosas sobre «' + p.name + '». Eso es corrosión.');
     else if (f.fix === 'clean') out.push('A simple vista, al abrir: ' + (d.see || 'la pieza está sucia') + '.');
-    else if (f.fix === 'reflow') out.push('Con la lupa: las soldaduras de «' + p.name + '» tienen una grieta alrededor de la pata. A simple vista no se aprecia.');
+    else if (f.fix === 'reflow') out.push(p.heat === 'bga' ? 'Con la lupa, mirando el chip de canto: algunas de las bolas de estaño que hay bajo «' + p.name + '» están agrietadas. Desde arriba no se ve nada.' : 'Con la lupa: las soldaduras de «' + p.name + '» tienen una grieta alrededor de la pata. A simple vista no se aprecia.');
     else if (p.defectLevel === 0) out.push('A simple vista, al abrir: ' + (d.see || 'la pieza tiene un daño evidente') + '.');
     else if (p.defectLevel === 1) out.push('Con la lupa (mantén el dedo sobre la pieza): ' + (d.see || 'se ve el daño') + '. A simple vista parece sana.');
     else if (p.defectLevel === 2) out.push('Solo al microscopio: ' + (d.see || 'se ve el daño') + '. Ni a simple vista ni con la lupa se aprecia.');
@@ -215,7 +217,7 @@
     const eye = p.defectLevel === 0 ? 'se ve al abrir' : p.defectLevel === 1 ? 'lupa' : p.defectLevel === 2 ? 'microscopio' : '';
     return eye && p.meter && p.defectLevel > 0 ? eye + ' o multímetro' : eye || (p.meter ? 'multímetro' : 'por el síntoma');
   }
-  const fixName = (f) => (f.fix === 'clean' ? (f.cleanTool === 'ultra' ? 'Baño de ultrasonidos' : 'Limpieza') : f.fix === 'reflow' ? 'Resoldar' : 'Cambiar la pieza');
+  const fixName = (f) => (f.fix === 'clean' ? (f.cleanTool === 'ultra' ? 'Baño de ultrasonidos' : 'Limpieza') : f.fix === 'reflow' ? (G.devices[f.dev].byId[partsOf(f)[0]].heat === 'bga' ? 'Reballing' : 'Resoldar') : 'Cambiar la pieza');
 
   G.guide = {
     devs: () => Object.keys(G.devices).map((id) => G.devices[id]).sort((a, b) => G.guide.tier(a) - G.guide.tier(b)),
@@ -251,6 +253,8 @@
     ph: 'Los tornillos de cruz de toda la vida.',
     spudger: 'Abre carcasas sin marcarlas y levanta baterías y conectores. Nunca se hace palanca con un destornillador.',
     precision: 'Tornillos pequeños: Phillips fino, Torx (estrella de seis puntas) y tri‑punta.',
+    security: 'Tornillos antimanipulación, los que llevan un pivote en el centro para que no entre una punta normal. Los montan teles, consolas antiguas y pequeños electrodomésticos.',
+    bga: 'Los chips grandes (gráficos, procesadores) no tienen patillas: van sobre cientos de bolitas de estaño. Cuando se agrietan, se levanta el chip, se rehacen las bolas y se vuelve a soldar. Gasta pasta de soldar.',
     tweezers: 'Conectores diminutos y piezas que no caben entre los dedos.',
     brush: 'Quita polvo, pelusa y suciedad pegajosa. Gasta alcohol isopropílico.',
     multimeter: 'Mide sin desmontar: toca una pieza y te dice si está bien. Con él dejas de cambiar piezas «por si acaso».',

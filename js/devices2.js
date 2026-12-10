@@ -110,7 +110,8 @@
         id: 'pcb', name: 'Placa del amplificador', kind: 'board', fixed: true, shape: { x: 330, y: 280, w: 210, h: 130 }, z: 5, under: ['grille'],
         draw(c) {
           A.pcb(c, 'spk', 330, 280, 210, 130, { color: 'blue', r: 10 });
-          A.ic(c, 350, 300, 56, 44, { pins: 'dual', n: 6, label: 'AMP', sub: 'D‑15W' }); A.ic(c, 470, 296, 44, 44, { label: 'BT' });
+          if (!G.devices.speaker.byId.amp) A.ic(c, 350, 300, 56, 44, { pins: 'dual', n: 6, label: 'AMP', sub: 'D‑15W' }); // con js/devices7.js el amplificador es una pieza
+          A.ic(c, 470, 296, 44, 44, { label: 'BT' });
           A.elcap(c, 438, 318, 13, {}); A.smdRow(c, 352, 362, 4, 20, 0, 14, 8, ['c', 'r', 'c', 'r']);
           A.silk(c, 'SPK', 350, 400, 9, 'left'); A.silk(c, 'BAT', 520, 356, 9, 'right'); A.silk(c, 'USB', 468, 364, 9);
         }
@@ -163,9 +164,11 @@
         id: 'pcb', name: 'Placa base', kind: 'board', fixed: true, shape: { x: 290, y: 70, w: 420, h: 500 }, z: 5, under: ['top'],
         draw(c) {
           A.pcb(c, 'console', 290, 70, 420, 500, { color: 'green', r: 12 });
-          A.fins(c, 470, 330, 220, 220, {}); A.metal(c, 540, 400, 80, 80, 6, { color: '#b98a4a' });
+          const more = G.devices.console.byId; // js/devices7.js convierte el disipador y el chip HDMI en piezas desmontables
+          if (!more.sink) { A.fins(c, 470, 330, 220, 220, {}); A.metal(c, 540, 400, 80, 80, 6, { color: '#b98a4a' }); }
           A.ic(c, 320, 420, 70, 70, { label: 'SSD', sub: 'CTRL' }); A.ic(c, 320, 510, 96, 40, { pins: 'dual', n: 10, label: 'NAND 512G' });
-          A.ic(c, 610, 190, 56, 56, { label: 'HDMI', sub: 'TX' }); A.smdRow(c, 600, 110, 5, 0, 15, 16, 8, ['c', 'r', 'c']);
+          if (!more.vid) A.ic(c, 610, 190, 56, 56, { label: 'HDMI', sub: 'TX' });
+          A.smdRow(c, 600, 110, 5, 0, 15, 16, 8, ['c', 'r', 'c']);
           [0, 1, 2].forEach((i) => A.elcap(c, 322 + i * 34, 380, 13, {}));
           A.silk(c, 'NOVA‑MB 1.3', 380, 96, 11, 'left'); A.silk(c, 'FAN', 322, 300, 9, 'left'); A.silk(c, 'PWR', 304, 196, 9, 'left'); A.silk(c, 'HDMI OUT', 560, 150, 9);
         }
