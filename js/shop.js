@@ -102,10 +102,10 @@
      tool: herramienta que lo usa · uses: usos por envase · price: precio en la Tienda.
      Pedido desde el banco, a mitad de un encargo, cuesta RUSH_CONS veces más. */
   G.cons = [
-    { id: 'iso', tool: 'brush', name: 'Alcohol isopropílico', unit: 'limpiezas', uses: 8, price: 4, ico: '🧴', desc: 'La brocha lo gasta en cada limpieza.' },
-    { id: 'tin', tool: 'iron', name: 'Estaño', unit: 'soldaduras', uses: 20, price: 5, ico: '🧵', desc: 'Cada punto que sueldas gasta hilo, salga bien o mal.' },
-    { id: 'paste', tool: 'hotair', also: ['bga'], name: 'Pasta de soldar', unit: 'soldaduras', uses: 10, price: 7, ico: '💉', desc: 'El aire caliente y la estación de reballing la necesitan para soldar.' },
-    { id: 'bath', tool: 'ultra', name: 'Líquido de ultrasonidos', unit: 'baños', uses: 5, price: 6, ico: '🫧', desc: 'El líquido de la cubeta se ensucia con cada placa.' }
+    { id: 'iso', tool: 'brush', name: 'Alcohol isopropílico', short: 'alcohol', unit: 'limpiezas', uses: 8, price: 4, ico: '🧴', desc: 'La brocha lo gasta en cada limpieza.' },
+    { id: 'tin', tool: 'iron', name: 'Estaño', short: 'estaño', unit: 'soldaduras', uses: 20, price: 5, ico: '🧵', desc: 'Cada punto que sueldas gasta hilo, salga bien o mal.' },
+    { id: 'paste', tool: 'hotair', also: ['bga'], name: 'Pasta de soldar', short: 'pasta de soldar', unit: 'soldaduras', uses: 10, price: 7, ico: '💉', desc: 'El aire caliente y la estación de reballing la necesitan para soldar.' },
+    { id: 'bath', tool: 'ultra', name: 'Líquido de ultrasonidos', short: 'líquido de la cubeta', unit: 'baños', uses: 5, price: 6, ico: '🫧', desc: 'El líquido de la cubeta se ensucia con cada placa.' }
   ];
   G.CONS_MAX = 3;    // envases que caben en el cajón
   G.RUSH_CONS = 1.5; // recargo del pedido urgente desde el banco
@@ -115,6 +115,25 @@
   G.consLeft = (id, s) => { const v = (S(s).cons || {})[id]; return v == null ? G.consById(id).uses : v; }; // sin estrenar: envase lleno
   G.consFull = (id, s) => G.consLeft(id, s) + G.consById(id).uses > G.consById(id).uses * G.CONS_MAX;
   G.consAdd = (id, s) => { s = S(s); s.cons = s.cons || {}; s.cons[id] = G.consLeft(id, s) + G.consById(id).uses; };
+  /* ---------- lo que cuesta de verdad un arreglo ----------
+     Cada uso de un fungible vale lo que cuesta el envase entre sus usos; el bote de aire, lo que pagaste por él. */
+  G.consUnit = (id) => (id === 'air' ? G.goodById('air').cost : G.cents(G.consById(id).price / G.consById(id).uses));
+  G.consValue = (used) => G.cents(Object.keys(used || {}).reduce((t, id) => t + used[id] * G.consUnit(id), 0));
+  G.consText = (used) => Object.keys(used || {}).filter((id) => used[id] > 0).map((id) => (id === 'air' ? 'aire comprimido' : G.consById(id).short) + ' ×' + used[id]).join(' · ');
+  // fungibles de un arreglo bien hecho: lo juega el solucionador sobre un aparato de prueba (no toca la partida)
+  const estCache = {};
+  G.consEstimate = (f, own) => {
+    own = own || S().tools; const key = f.id + '|' + own.join(',');
+    if (!estCache[key]) {
+      const job = new G.Job(f, { rnd: () => 0 });
+      for (let n = 0; n < 400; n++) { const r = G.runStep(job, job.solve(own)); if (r.consumed) job.useCons(r.consumed); if (r.done) break; }
+      estCache[key] = job.used;
+    }
+    return estCache[key];
+  };
+  // qué clase de trabajo se cobra en la mano de obra
+  G.workKind = (f) => (f.tools.includes('bga') ? 'reballing' : f.tools.includes('hotair') ? 'microsoldadura' : f.fix === 'reflow' ? 'repaso de soldaduras'
+    : f.fix === 'clean' ? (f.cleanTool === 'ultra' ? 'limpieza en cubeta' : 'limpieza') : f.tools.includes('iron') ? 'soldadura' : 'cambio de pieza');
   G.shelfCap = (s) => G.localOf(s).shelf + ((S(s).ups || []).includes('rack') ? 4 : 0);
   G.buyersCap = (s) => G.localOf(s).buyers + ((S(s).ups || []).includes('neon') ? 1 : 0);
 

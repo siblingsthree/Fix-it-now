@@ -37,7 +37,8 @@
       this.st = {};
       this.dev.parts.forEach((p) => { this.st[p.id] = { on: true, plugged: true, faulty: false, pads: p.pads ? p.pads.map(() => 'ok') : null }; });
       this.inflict(fault, this.target);
-      this.tray = []; this.mistakes = []; this.spent = 0; this.testedOk = false; this.tests = 0; this.hints = 0; this.forced = {}; this.bought = [];
+      this.tray = []; this.mistakes = []; this.spent = 0; this.testedOk = false; this.tests = 0; this.hints = 0; this.forced = {};
+      this.bought = []; this.used = {}; this.rushLeft = {}; this.rush = []; // para el desglose de costes
       this.extra = null;
       if (opts.extra) { const ex = opts.extra, part = Array.isArray(ex.part) ? G.pick(ex.part, opts.rnd) : ex.part; this.inflict(ex, part); this.extra = { fault: ex, part, state: 'hidden', skip: false, paid: 0 }; }
     }
@@ -200,8 +201,25 @@
     buy(id, free) { // free: sale del almacén del taller
       const p = this.P[id];
       if (!free) this.spent = G.cents(this.spent + p.price);
+      this.bought.push({ part: id, price: free ? 0 : p.price, free: !!free });
       this.tray.push({ part: id, faulty: false, isNew: true });
       return { ok: true, sfx: 'buy', msg: free ? 'Del almacén: ' + p.name + '.' : 'Recambio pedido: ' + p.name + ' (' + G.eur(p.price) + ').' };
+    }
+    /* Fungibles: lo pedido con urgencia en este encargo ya se ha cobrado entero, así que se gasta primero
+       y no se vuelve a contar; lo demás sale del cajón (pagado antes en la Tienda). */
+    useCons(id) { if (this.rushLeft[id] > 0) this.rushLeft[id]--; else this.used[id] = (this.used[id] || 0) + 1; }
+    rushCons(id, units, cost) { this.rushLeft[id] = (this.rushLeft[id] || 0) + units; this.rush.push({ id, cost }); this.spent = G.cents(this.spent + cost); }
+    /* Desglose de lo que ha costado el encargo. partsVal + rushVal = spent (lo que se descuenta del cobro);
+       consVal es lo gastado del cajón, que ya se pagó en la Tienda. */
+    costs() {
+      const parts = [], stock = [];
+      this.bought.forEach((b) => {
+        const list = b.free ? stock : parts, name = this.P[b.part].name, g = list.find((x) => x.name === name);
+        if (g) { g.n++; g.price = G.cents(g.price + b.price); } else list.push({ name, n: 1, price: b.price });
+      });
+      const rush = this.rush.map((x) => ({ name: G.consById(x.id).name, cost: x.cost }));
+      const sum = (a, k) => G.cents(a.reduce((t, x) => t + x[k], 0));
+      return { parts, stock, rush, partsVal: sum(parts, 'price'), rushVal: sum(rush, 'cost'), used: Object.assign({}, this.used), consVal: G.consValue(this.used) };
     }
     leftovers() { return this.tray.filter((it) => it.isNew).map((it) => it.part); }
     install(idx) {

@@ -92,6 +92,12 @@ Pensado para quien no sabe electrónica y se pierde.
   herramienta se estrena con un envase lleno y la barra del taller muestra lo que queda. Sin fungible la acción
   no empieza; se puede pedir desde Recambios a mitad de un encargo, pero como pedido urgente: un 50 % más caro y
   descontado de ese encargo.
+- **Desglose de costes:** el presupuesto separa el precio justo en recambio, fungibles (estimados con un arreglo
+  bien hecho) y mano de obra, con el tipo de trabajo y su dificultad: por eso un puerto USB‑C soldado (1,20 € de
+  pieza) vale más que una batería que solo se enchufa. El resumen de cada encargo lista cada recambio, los pedidos
+  urgentes, lo que salió del almacén (ya pagado) y los fungibles del cajón valorados a precio de Tienda: «Entra en
+  caja» es el dinero que se mueve hoy y «Beneficio real» descuenta también lo gastado del cajón. El fin del día
+  resume los recambios descontados y los fungibles gastados.
 - **Local** (Tienda › Local): del puesto de barrio al gran centro de reparación. Cada mudanza pide fama (20, 70, 200,
   400), cuesta un traspaso (500, 2000, 4500, 9000 €) y sube el alquiler, pero trae más clientes y compradores al día
   y más estantería; en el último, el aprendiz rinde el doble.

@@ -136,7 +136,20 @@ const server = http.createServer((req, res) => {
     }
     const res = await page.evaluate(() => window.G.ui.C.result);
     if (!res || !res.works || res.stars !== 5) { fail++; console.log('FALLO UI resultado', label, JSON.stringify(res)); }
-    else console.log('UI ok: ' + label + ' en ' + n + ' pasos, beneficio ' + res.net + ' €');
+    else console.log('UI ok: ' + label + ' en ' + n + ' pasos, beneficio ' + res.net + ' €' + (res.cost && res.cost.consVal ? ' (real ' + res.real + ' €)' : ''));
+    // desglose de costes del resumen: cuadra con lo cobrado y se enseña
+    const ck = await page.evaluate(() => {
+      const G = window.G, r = G.ui.C.result, k = r && r.cost, h = document.querySelector('#sheet').innerHTML;
+      if (!k) return 'el resultado no trae desglose de costes';
+      if (G.cents(k.partsVal + k.rushVal) !== G.cents(r.spent)) return 'recambios ' + G.cents(k.partsVal + k.rushVal) + ' € ≠ descontados ' + r.spent + ' €';
+      if (r.real !== G.cents(r.net - k.consVal)) return 'beneficio real ' + r.real + ' € ≠ ' + r.net + ' − ' + k.consVal;
+      if (k.consVal && !(/Beneficio real/.test(h) && /Fungibles del cajón/.test(h))) return 'gastó fungibles y el resumen no los enseña';
+      if (k.parts.some((x) => h.indexOf('Recambio: ' + x.name) < 0)) return 'el resumen no nombra el recambio';
+      const f = G.ui.B.job && G.ui.B.job.fault, est = f && G.consValue(G.consEstimate(f, G.tools.map((t) => t.id)));
+      if (f && !G.ui.B.job.extra && est && !k.consVal) return 'el presupuesto estimaba ' + est + ' € de fungibles y no se ha gastado nada';
+      return '';
+    });
+    if (ck) { fail++; console.log('FALLO costes', label + ':', ck); }
     if (shots) await shot(label + '-resultado');
   }
   await playJob('05-tutorial', true);
@@ -448,8 +461,19 @@ const server = http.createServer((req, res) => {
     if (!/Pantalla \d/.test(await page.locator('#sheet .ver').textContent())) { fail++; console.log('FALLO diagnóstico: tocar la versión no enseña las medidas de pantalla'); }
     await page.evaluate(() => window.G.ui.ACT.close());
   }
-  await page.evaluate(() => { window.G.state.tools = window.__tools; });
-  console.log('acciones: ' + Object.keys(acts).length + ' nombres únicos · diagnóstico desde el presupuesto comprobado');
+  // j) el presupuesto desglosa el precio justo: recambio + fungibles + mano de obra = precio
+  await page.evaluate(() => { const G = window.G, C = G.ui.C; G.ui.ACT.close(); C.fault = G.faultById('pad-usb'); C.shown = C.fault; C.extra = null; C.urgent = false; C.guess = 'pad-usb'; C.diag = false; C.job = null; C.phase = 'quote'; G.ui.ACT.examine(); });
+  await page.waitForTimeout(200);
+  const qc = await page.evaluate(() => {
+    const G = window.G, box = document.querySelector('#sheet .cost'); if (!box) return 'no hay desglose del precio';
+    const rows = [...box.querySelectorAll('.sum')].map((e) => e.lastElementChild.textContent), num = (x) => Number(x.replace(/[^\d,]/g, '').replace(',', '.'));
+    if (!/Puerto|USB/i.test(box.textContent) || !/estaño/.test(box.textContent) || !/mano de obra/.test(box.textContent)) return 'faltan partes: ' + box.textContent;
+    const fair = num(rows[rows.length - 1]), sum = G.cents(rows.slice(0, -1).reduce((t, x) => t + num(x), 0));
+    return Math.abs(sum - fair) > 0.011 ? 'no cuadra: ' + rows.join(' | ') : '';
+  });
+  if (qc) { fail++; console.log('FALLO presupuesto:', qc); }
+  await page.evaluate(() => { window.G.ui.ACT.close(); window.G.state.tools = window.__tools; });
+  console.log('acciones: ' + Object.keys(acts).length + ' nombres únicos · diagnóstico desde el presupuesto comprobado · desglose del precio comprobado');
 
   const ferr = await page.evaluate(() => { const e = window.G.ui.frameError(); return e ? String(e.stack || e) : null; });
   if (ferr) { fail++; console.log('ERROR de dibujo:', ferr); }

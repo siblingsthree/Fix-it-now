@@ -337,7 +337,8 @@
       const rent = s.dayRent || 0, sales = s.daySales || 0, helper = s.dayHelper || 0, branch = s.dayBranch || 0, jobs = G.cents(s.dayEarned - sales), earned = G.cents(s.dayEarned + helper + branch - rent);
       const rentName = 'Alquiler de «' + G.localOf(s).name + '»' + (R.fees ? ' y servicios' : '');
       sheet('<h2>Fin del día ' + s.day + '</h2><p>Has atendido a ' + s.dayServed + ' clientes' + (s.dayBuyers ? ' y a ' + s.dayBuyers + ' comprador' + (s.dayBuyers > 1 ? 'es' : '') : '') + '.</p>' +
-        '<div class="sum"><span>Beneficio de los encargos</span><span class="' + (jobs >= 0 ? 'pos' : 'neg') + '">' + G.eur(jobs) + '</span></div>' +
+        '<div class="sum"><span>Beneficio de los encargos' + (s.dayParts ? '<small>ya descontados ' + G.eur(s.dayParts) + ' de recambios</small>' : '') + '</span><span class="' + (jobs >= 0 ? 'pos' : 'neg') + '">' + G.eur(jobs) + '</span></div>' +
+        (s.dayCons ? '<div class="sum"><span>Fungibles gastados<small>ya pagados en la Tienda: no tocan la caja de hoy</small></span><span class="muted">' + G.eur(s.dayCons) + '</span></div>' : '') +
         (sales ? '<div class="sum"><span>Venta de productos</span><span class="pos">+' + G.eur(sales) + '</span></div>' : '') +
         (helper ? '<div class="sum"><span>Encargos del aprendiz</span><span class="pos">+' + G.eur(helper) + '</span></div>' : '') +
         (branch ? '<div class="sum"><span>Sucursales (' + s.branches + ')</span><span class="pos">+' + G.eur(branch) + '</span></div>' : '') +
@@ -353,7 +354,7 @@
     }
     if (buyerDue()) startBuyer(); else startCustomer();
   }
-  ACT.newday = () => { const s = st(); s.day++; s.dayServed = 0; s.dayEarned = 0; s.daySales = 0; s.dayBuyers = 0; s.dayHelper = 0; s.dayBranch = 0; const ev = G.evRoll(s); s.dayCap = Math.max(2, G.dayCapFor(s) + ((ev && ev.cap) || 0)); G.saveState(); G.cloud.touch(); closeSheet(); A.dropCache('shop:'); hud();
+  ACT.newday = () => { const s = st(); s.day++; s.dayServed = 0; s.dayEarned = 0; s.daySales = 0; s.dayBuyers = 0; s.dayHelper = 0; s.dayBranch = 0; s.dayParts = 0; s.dayCons = 0; const ev = G.evRoll(s); s.dayCap = Math.max(2, G.dayCapFor(s) + ((ev && ev.cap) || 0)); G.saveState(); G.cloud.touch(); closeSheet(); A.dropCache('shop:'); hud();
     // las primeras mañanas, la lección del día antes de abrir
     if (TU.on() && s.day <= G.lessons.length && !TU.get().paid[s.day - 1]) tutMorning(s.day - 1); else if (ev) todaySheet(true); else startCustomer(); };
   // el parte del día: qué pasa hoy en el barrio y cómo va la jornada
@@ -463,7 +464,7 @@
       (miss.length ? '<p class="neg">Te falta: ' + miss.map((t) => esc(G.toolById(t).name) + ' (' + G.eur(G.toolById(t).price) + ')').join(', ') + '. Cómprala o rechaza el encargo.</p>' : '') +
       '<h3>Presupuesto</h3>' + (C.urgent ? '<p class="pos">⏱ Urgente: paga un ' + Math.round((G.rushMul() - 1) * 100) + ' % más si lo entregas a tiempo.</p>' : '') +
       (G.mastBonus(g.dev) ? '<p class="pos">' + medal(G.mastLevel(g.dev)) + ' Especialista en este aparato: +' + Math.round(G.mastBonus(g.dev) * 100) + ' % (ya incluido).</p>' : '') +
-      (G.evPay(g) > 1 ? '<p class="pos">' + G.evToday().ico + ' ' + esc(G.evToday().name) + ': hoy esto se paga un ' + Math.round((G.evPay(g) - 1) * 100) + ' % mejor (ya incluido).</p>' : '') + '<p class="muted">Recambio estimado: ' + G.eur(G.cents(G.partCost(g) + (two ? G.partCost(two) : 0))) + ' (sale de tu bolsillo).</p>' +
+      (G.evPay(g) > 1 ? '<p class="pos">' + G.evToday().ico + ' ' + esc(G.evToday().name) + ': hoy esto se paga un ' + Math.round((G.evPay(g) - 1) * 100) + ' % mejor (ya incluido).</p>' : '') + priceParts(g, two, fair) +
       '<div class="prices">' +
       '<button class="price" data-act="quote" data-arg="low"' + dis + '><b>' + low + ' €</b><span>Precio amigo</span></button>' +
       '<button class="price mid" data-act="quote" data-arg="fair"' + dis + '><b>' + fair + ' €</b><span>Justo</span></button>' +
@@ -471,6 +472,18 @@
       (miss.length ? '<button class="big" data-act="store">Ir a la tienda</button>' : '') +
       (cands.length > 1 ? '<button class="big alt" data-act="reguess">Cambiar de avería</button>' : '') + MANBTN +
       '<button class="big alt" data-act="decline">No puedo repararlo</button>');
+  }
+  /* qué hay dentro del precio justo: recambio, fungibles (estimados con un arreglo bien hecho) y lo que queda, tu mano de obra */
+  function priceParts(g, two, fair) {
+    const list = [g].concat(two ? [two] : []), all = G.tools.map((t) => t.id), used = {};
+    list.forEach((x) => { const u = G.consEstimate(x, all); Object.keys(u).forEach((id) => { used[id] = (used[id] || 0) + u[id]; }); });
+    const names = list.filter((x) => G.partCost(x) > 0).map((x) => G.devices[x.dev].byId[[].concat(x.part)[0]].name);
+    const part = G.cents(list.reduce((t, x) => t + G.partCost(x), 0)), cons = G.consValue(used), work = G.cents(fair - part - cons);
+    const row = (label, val, cls) => '<div class="sum' + (cls || '') + '"><span>' + label + '</span><span>' + val + '</span></div>';
+    return '<div class="cost">' + row(names.length ? 'Recambio: ' + esc(names.join(' + ')) + '<small>lo pagas tú al pedirlo</small>' : 'Recambio<small>no hace falta</small>', G.eur(part)) +
+      (cons ? row('Fungibles<small>' + esc(G.consText(used)) + ' · salen de tu cajón</small>', '≈ ' + G.eur(cons)) : '') +
+      row('Tu mano de obra<small>' + esc(G.workKind(g)) + ' · dificultad ' + g.tier + ' de 6</small>', '<b class="' + (work >= 0 ? 'pos' : 'neg') + '">' + G.eur(work) + '</b>') +
+      row('Precio justo', fair + ' €', ' total') + '</div>';
   }
   ACT.guess = (id) => { C.guess = id; quoteSheet(); };
   ACT.reguess = () => { C.guess = null; quoteSheet(); };
@@ -604,6 +617,8 @@
     const sec = r.second;
     if (sec && sec.state === 'gift' && r.works) { P.revAdj += 1; r.rep += 1; } // el detalle de la casa se agradece
     r.net = G.cents(r.pay + r.tip - r.spent - (r.refund || 0)); r.dev = job.fault.dev;
+    r.cost = job.costs(); r.real = G.cents(r.net - r.cost.consVal); // beneficio real: también cuenta lo gastado del cajón
+    s.dayParts = G.cents((s.dayParts || 0) + r.cost.partsVal + r.cost.rushVal); s.dayCons = G.cents((s.dayCons || 0) + r.cost.consVal);
     s.stock = s.stock || {}; r.stocked = job.leftovers().map((id) => { const k = job.dev.id + ':' + id; s.stock[k] = (s.stock[k] || 0) + 1; return job.P[id].name; });
     if (job.guess && job.guess !== job.fault.id) r.misdiag = [G.causeName(G.faultById(job.guess)), G.causeName(job.fault)];
     if (r.warranty) r.review = addReview(r.works ? 3 : 1, G.pick(r.works ? TK.review.back3 : TK.review.back1));
@@ -671,8 +686,7 @@
       (r.falseClaim ? '<p class="neg">El dinero estaba justo: se ha ofendido.</p>' : '') +
       (r.refund ? '<div class="sum"><span>Dinero devuelto al cliente</span><span class="neg">−' + G.eur(r.refund) + '</span></div>' : '') +
       (r.tip ? '<div class="sum"><span>Propina</span><span class="pos">+' + G.eur(r.tip) + '</span></div>' : r.works && r.stars === 5 && r.hinted ? '<div class="sum"><span>Propina</span><span class="muted">no: usaste la pista</span></div>' : '') +
-      '<div class="sum"><span>Recambios</span><span class="' + (r.spent ? 'neg">−' : 'muted">') + G.eur(r.spent) + '</span></div>' +
-      '<div class="sum total"><span>Beneficio</span><span class="' + (r.net >= 0 ? 'pos' : 'neg') + '">' + G.eur(r.net) + '</span></div>' +
+      costRows(r) +
       '<div class="sum"><span>Fama</span><span class="' + (r.rep >= 0 ? 'pos' : 'neg') + '">' + (r.rep >= 0 ? '+' : '−') + Math.abs(r.rep) + '</span></div>';
     if (r.rush) h += '<p class="pos">⏱ Entregado a tiempo: plus de urgencia de ' + G.eur(r.rush) + ' (ya incluido).</p>';
     if (r.late) h += '<p class="neg">⏱ Entregado tarde: sin plus de urgencia ni propina.</p>';
@@ -699,6 +713,22 @@
     if (firstWin) h += '<h3>¡Hito conseguido!</h3><p>Has reparado una placa base a nivel de componente. Ya eres técnico de microsoldadura: el taller no tiene techo.</p>';
     h += '<button class="big" data-act="nextcust">Siguiente cliente</button>';
     sheet(h);
+  }
+  /* desglose de costes del resumen: recambios uno a uno, pedidos urgentes, lo que sale del almacén
+     y los fungibles del cajón (ya pagados en la Tienda: no tocan la caja, pero son coste del arreglo) */
+  function costRows(r) {
+    const k = r.cost || { parts: [], stock: [], rush: [], used: {}, consVal: 0 }, real = r.real != null ? r.real : r.net;
+    const row = (label, val, cls) => '<div class="sum' + (cls || '') + '"><span>' + label + '</span>' + val + '</div>';
+    const neg = (v) => '<span class="neg">−' + G.eur(v) + '</span>', n = (x) => esc(x.name) + (x.n > 1 ? ' ×' + x.n : '');
+    let h = k.parts.map((x) => row('Recambio: ' + n(x), neg(x.price))).join('') + k.rush.map((x) => row('Pedido urgente: ' + esc(x.name), neg(x.cost))).join('');
+    if (!h) h = row('Recambios', '<span class="muted">' + G.eur(0) + '</span>');
+    h += k.stock.map((x) => row('Del almacén: ' + n(x), '<span class="muted">ya pagado</span>')).join('');
+    if (k.consVal) {
+      h += row('Entra en caja', '<span>' + G.eur(G.cents(r.net + (r.debtPaid || 0))) + '</span>', ' sub') +
+        row('Fungibles del cajón<small>' + esc(G.consText(k.used)) + ' · ya pagados en la Tienda</small>', neg(k.consVal));
+    }
+    return h + row((k.consVal ? 'Beneficio real' : 'Beneficio') + (k.consVal && r.debtPaid ? '<small>sin la deuda cobrada, que era de otro encargo</small>' : ''),
+      '<span class="' + (real >= 0 ? 'pos' : 'neg') + '">' + G.eur(real) + '</span>', ' total');
   }
   // progreso de maestría del aparato recién reparado
   function mastHTML(dev, up) {
@@ -913,7 +943,7 @@
   const rushPrice = (c) => G.cents(c.price * G.RUSH_CONS);
   ACT.rushcons = (id) => {
     const s = st(), c = G.consById(id), job = B.job; if (!c || !job || G.consFull(id, s)) return;
-    job.spent = G.cents(job.spent + rushPrice(c)); G.consAdd(id, s); G.saveState(); closeSheet(); renderToolbar(); refreshGuide();
+    job.rushCons(id, c.uses, rushPrice(c)); G.consAdd(id, s); G.saveState(); closeSheet(); renderToolbar(); refreshGuide();
     G.sfx('buy'); toast('Pedido urgente: ' + c.name + ' (' + G.eur(rushPrice(c)) + '). En la Tienda cuesta ' + G.eur(c.price) + '.');
   };
   function consRows(rush) {
@@ -1331,6 +1361,7 @@
   // gasta una unidad de un fungible (o un bote de aire de la estantería) y avisa cuando queda poco
   function useUp(id) {
     const s = st(); let note = '';
+    if (B.job && B.job.useCons) B.job.useCons(id); // para el desglose de costes del resumen
     if (id === 'air') { if (s.goods && s.goods.air) { s.goods.air--; if (!s.goods.air) delete s.goods.air; } }
     else {
       const c = G.consById(id), n = Math.max(0, G.consLeft(id, s) - 1); s.cons = s.cons || {}; s.cons[id] = n;

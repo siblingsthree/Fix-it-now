@@ -335,7 +335,7 @@
   };
   G.tips = {
     hello: 'Así empieza cada encargo: el cliente te cuenta qué le pasa. Pulsa «Examinar y presupuestar».',
-    quote: 'El precio «Justo» es lo que vale el arreglo. El recambio lo pagas tú de lo que cobres, así que tu ganancia es la diferencia.',
+    quote: 'El precio «Justo» es lo que vale el arreglo. Debajo ves qué parte es recambio (lo pagas tú de lo que cobres), qué parte fungibles y cuánto te queda de mano de obra: soldar se paga más que cambiar una pieza.',
     doubt: 'Este síntoma tiene más de una causa posible. Puedes jugártela, abrirlo para verlo antes de dar precio, o mirar el manual para saber cómo distinguirlas.',
     cash: 'Suma lo que ha dejado en el mostrador. Si falta, reclámalo; pero si reclamas y estaba justo, se ofende y te baja la reseña.',
     result: 'Las estrellas miden la limpieza del trabajo: cada error quita una. Con 5 estrellas y sin pistas hay propina. La fama sube con 4 o 5 y baja con 1 o 2.',
