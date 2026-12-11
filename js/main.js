@@ -980,12 +980,13 @@
       '<button class="big alt" data-act="howto">Cómo se juega</button>' +
       '<button class="big alt" data-act="legal">Privacidad y ayuda</button>' +
       '<button class="big danger" data-act="reset">Borrar partida</button><button class="big" data-act="close">Volver</button>' +
-      '<p class="muted ver" data-act="diag">Fix It Now ' + esc(G.config.version || '') + '</p>');
+      '<p class="muted ver" data-act="screen">Fix It Now ' + esc(G.config.version || '') + '</p>');
     $('#sheet').dataset.dismiss = '1';
   }
   ACT.menu = () => menuSheet();
   // datos de pantalla para diagnosticar recortes: solo salen si se toca el número de versión
-  ACT.diag = (a, el) => { el.textContent = 'Fix It Now ' + (G.config.version || '') + ' · ' + screenInfo(); };
+  // (se llama «screen»: «diag» es el botón «Abrir y diagnosticar primero» del presupuesto)
+  ACT.screen = (a, el) => { el.textContent = 'Fix It Now ' + (G.config.version || '') + ' · ' + screenInfo(); };
   /* ---------- privacidad y ayuda: enlaces públicos que piden las tiendas ---------- */
   const webPage = (k) => esc(G.config.apiBase + G.config.pages[k]);
   const extLink = (k, label, cls) => '<a class="' + (cls || 'big alt') + '" href="' + webPage(k) + '" target="_blank" rel="noopener">' + label + '</a>';

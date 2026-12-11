@@ -427,6 +427,30 @@ const server = http.createServer((req, res) => {
     if (!t || !/lang="en"/.test(t) || (f === 'privacy.html' && !(/AdMob/.test(t) && /delete-account\.html/.test(t))) || (f === 'delete-account.html' && !/\/api\/delete/.test(t))) { fail++; console.log('FALLO tienda: página pública incompleta', f); }
   }
 
+  // h) nombres de acción únicos: si dos botones comparten nombre, el segundo deja sin función al primero
+  const acts = {};
+  for (const f of fs.readdirSync(path.join(root, 'js')).filter((x) => x.endsWith('.js'))) {
+    for (const m of fs.readFileSync(path.join(root, 'js', f), 'utf8').matchAll(/\bACT\.(\w+)\s*=(?!=)/g)) (acts[m[1]] = acts[m[1]] || []).push(f);
+  }
+  Object.keys(acts).filter((k) => acts[k].length > 1).forEach((k) => { fail++; console.log('FALLO acciones: ACT.' + k + ' está definida ' + acts[k].length + ' veces (' + acts[k].join(', ') + ')'); });
+  // i) «Abrir y diagnosticar primero» con dos averías posibles: lleva al banco en modo diagnóstico; el número de versión del menú enseña las medidas
+  // (solo se ofrece si tienes las herramientas de todas las averías posibles: se prestan todas para la prueba)
+  await page.evaluate(() => { const G = window.G, C = G.ui.C; window.__tools = G.state.tools.slice(); G.state.tools = G.tools.map((t) => t.id); G.ui.ACT.close(); C.fault = G.faultById('tower-dust'); C.shown = C.fault; C.extra = null; C.urgent = false; C.guess = null; C.diag = false; C.job = null;
+    C.cust = C.cust || { id: 999, name: 'Prueba', look: {}, pers: Object.keys(G.talk.pers)[0], gen: 0 }; C.phase = 'quote'; G.ui.ACT.examine(); });
+  await page.waitForTimeout(200);
+  if (!(await page.locator('[data-act="diag"]').first().isVisible().catch(() => false))) { fail++; console.log('FALLO diagnóstico: con dos averías posibles no aparece «Abrir y diagnosticar primero»'); }
+  else {
+    await page.click('[data-act="diag"]'); await page.waitForTimeout(400);
+    const dg = await page.evaluate(() => ({ scene: window.G.ui.view().scene, diag: window.G.ui.C.diag, btn: document.querySelector('#btnDeliver').textContent }));
+    if (dg.scene !== 'bench' || !dg.diag || dg.btn !== 'Presupuestar') { fail++; console.log('FALLO diagnóstico: «Abrir y diagnosticar primero» no abre el aparato ' + JSON.stringify(dg)); }
+    await page.evaluate(() => { const G = window.G; G.ui.ACT.menu(); }); await page.waitForTimeout(150);
+    await page.click('#sheet .ver'); await page.waitForTimeout(150);
+    if (!/Pantalla \d/.test(await page.locator('#sheet .ver').textContent())) { fail++; console.log('FALLO diagnóstico: tocar la versión no enseña las medidas de pantalla'); }
+    await page.evaluate(() => window.G.ui.ACT.close());
+  }
+  await page.evaluate(() => { window.G.state.tools = window.__tools; });
+  console.log('acciones: ' + Object.keys(acts).length + ' nombres únicos · diagnóstico desde el presupuesto comprobado');
+
   const ferr = await page.evaluate(() => { const e = window.G.ui.frameError(); return e ? String(e.stack || e) : null; });
   if (ferr) { fail++; console.log('ERROR de dibujo:', ferr); }
   if (errors.length) { fail += errors.length; console.log(errors.join('\n')); }
