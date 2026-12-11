@@ -145,8 +145,10 @@ const server = http.createServer((req, res) => {
       if (r.real !== G.cents(r.net - k.consVal)) return 'beneficio real ' + r.real + ' € ≠ ' + r.net + ' − ' + k.consVal;
       if (k.consVal && !(/Beneficio real/.test(h) && /Fungibles del cajón/.test(h))) return 'gastó fungibles y el resumen no los enseña';
       if (k.parts.some((x) => h.indexOf('Recambio: ' + x.name) < 0)) return 'el resumen no nombra el recambio';
+      if (k.rush.some((x) => h.indexOf('Pedido urgente: ' + x.name) < 0)) return 'el resumen no enseña el pedido urgente de fungibles';
+      // lo pedido con urgencia en el encargo ya va entero en «Pedido urgente»: lo que se gasta de ahí no vuelve a contar como del cajón
       const f = G.ui.B.job && G.ui.B.job.fault, est = f && G.consValue(G.consEstimate(f, G.tools.map((t) => t.id)));
-      if (f && !G.ui.B.job.extra && est && !k.consVal) return 'el presupuesto estimaba ' + est + ' € de fungibles y no se ha gastado nada';
+      if (f && !G.ui.B.job.extra && !k.rush.length && est && !k.consVal) return 'el presupuesto estimaba ' + est + ' € de fungibles y no se ha gastado nada';
       return '';
     });
     if (ck) { fail++; console.log('FALLO costes', label + ':', ck); }
@@ -215,6 +217,8 @@ const server = http.createServer((req, res) => {
   let c2 = await J(); expect(c2.iso === 8 && c2.spent === 6, 'pedido urgente de alcohol: 8 usos y 6 € al encargo ' + JSON.stringify(c2));
   await scrub(); let c3 = await J(); expect(!c3.dirty && c3.iso === 7, 'con alcohol limpia y gasta un uso ' + JSON.stringify(c3));
   await playJob('fungibles', false);
+  const rk = await page.evaluate(() => window.G.ui.C.result && window.G.ui.C.result.cost);
+  expect(rk && rk.rushVal === 6 && rk.consVal === 0, 'el resumen cuenta el pedido urgente (6 €) y no vuelve a cobrar el alcohol que salió de él ' + JSON.stringify(rk));
   await page.evaluate(() => { const G = window.G, s = G.state; document.querySelector('#modal').classList.add('hidden'); s.money = 5000; s.rep = 40; s.done = Math.max(s.done || 0, 12); s.goods = {}; G.ui.storeSheet('goods'); });
   let a0 = await S();
   await page.click('[data-act="buygood"][data-arg="air"]'); await page.click('[data-act="buygood"][data-arg="cable"]');
