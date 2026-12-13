@@ -275,14 +275,14 @@
     if (!C.debt) return;
     C.debt = null; C.mood = 'angry'; bubble(C.cust.name, G.pick(TK.debtLeaves)); btns([]);
     if (Math.random() < 0.5) addReview(2, G.pick(TK.review.debtout));
-    G.saveState(); hud(); setTimeout(() => endVisit(), 1700);
+    G.saveState(); hud(); C.phase = 'bye'; byeLater(1700);
   };
   ACT.warranty = () => enterBench(new G.Job(C.fault, { quote: 0 }));
   ACT.refund = () => {
     const s = st(), p = C.ret; if (!p) return;
     s.money = G.cents(s.money - p.paid); s.dayEarned = G.cents(s.dayEarned - p.paid); s.rep = Math.max(0, s.rep - 2);
     addReview(1, G.pick(TK.review.back1)); C.ret = null; G.saveState(); hud(); G.sfx('fail');
-    bubble(C.cust.name, G.pick(TK.backRefund)); btns([]); setTimeout(() => endVisit(), 1700);
+    bubble(C.cust.name, G.pick(TK.backRefund)); btns([]); C.phase = 'bye'; byeLater(1700);
   };
   function startCustomer() {
     const s0 = st(), pi = (s0.pending || []).findIndex((p) => s0.served >= p.due);
@@ -323,9 +323,11 @@
     return 'Fama ' + s.rep + ': te traen ' + G.TIER_NAMES[T] + (next != null ? '. Con fama ' + next + ' llegarán ' + G.TIER_NAMES[T + 1] + '.'
       : N && s.rep < N.fame ? '. Con fama ' + N.fame + ' podrás mudarte a «' + N.name + '».' : '. Ya te confían lo más difícil.');
   }
+  const dayOver = () => st().dayServed >= (st().dayCap || 4);
   function nextOrDay() {
     const s = st();
-    if (s.dayServed >= (s.dayCap || 4)) {
+    if ((C.cust && C.phase !== 'idle') || scene === 'bench') return; // primero se termina con el cliente que está
+    if (dayOver()) {
       const avg = G.rating(s), cap = G.dayCapFor(s), R = G.rentFor(s);
       const rentDue = s.day % G.RENT_DAYS === 0, rentAmt = R.total, left = G.RENT_DAYS - (s.day % G.RENT_DAYS);
       if (s.rentDay !== s.day) {
@@ -498,6 +500,7 @@
   }
   ACT.examine = () => { C.phase = 'quote'; quoteSheet(); };
   ACT.quote = (level) => {
+    if (!C.cust || C.phase !== 'quote') return;
     const f = G.faultById(C.guess) || C.fault, s = st();
     const base = quoteBase(f), price = level === 'low' ? Math.round(base * 0.8) : level === 'high' ? Math.round(base * 1.35) : base;
     C.fairPrice = base;
@@ -514,19 +517,25 @@
       btns([{ label: 'Vale, ' + base + ' €', act: 'haggle', arg: 'yes' }, { label: 'No bajo el precio', act: 'haggle', arg: 'no', alt: true }]);
     } else {
       C.mood = 'angry'; bubble(C.cust.name, level === 'high' ? TK.say(TK.tooMuch, { p: price }) : G.pick(TK.think)); btns([]);
-      setTimeout(() => endVisit(), 1500);
+      C.phase = 'bye'; byeLater(1500);
     }
   };
   ACT.haggle = (a) => {
+    if (!C.cust || C.phase !== 'haggle') return;
     if (a === 'yes') { C.quote = C.fairPrice || C.fault.price; C.mood = 'neutral'; C.phase = 'accepted'; bubble(C.cust.name, G.pick(TK.haggleOk)); btns([{ label: 'Ir al taller', act: 'bench' }]); }
-    else { bubble(C.cust.name, G.pick(TK.walk)); btns([]); setTimeout(() => endVisit(), 1400); }
+    else { C.phase = 'bye'; bubble(C.cust.name, G.pick(TK.walk)); btns([]); byeLater(1400); }
   };
   ACT.decline = () => {
-    sheetBack = null; closeSheet(); C.mood = 'neutral';
+    if (!C.cust || C.phase !== 'quote') return;
+    sheetBack = null; closeSheet(); C.mood = 'neutral'; C.phase = 'bye';
     bubble(C.cust.name, G.pick(TK.declined)); btns([]);
-    setTimeout(() => endVisit(), 1500);
+    byeLater(1500);
   };
+  /* Una visita se cierra una sola vez, y una despedida con retraso solo cierra la visita de quien se despidió:
+     si llega tarde (doble toque, otro cliente ya en el mostrador) no se lleva por delante al siguiente ni adelanta el fin del día. */
+  function byeLater(ms) { const id = C.cust && C.cust.id; setTimeout(() => { if (C.cust && C.cust.id === id) endVisit(); }, ms); }
   function endVisit() {
+    if (!C.cust || C.phase === 'leave' || C.phase === 'idle') return;
     const s = st(); s.served++; s.dayServed++;
     if (C.debt) { C.debt.due = s.served + 3; s.pending = (s.pending || []).concat([C.debt]); C.debt = null; } // sigue debiendo: ya volverá
     G.saveState();
@@ -1747,7 +1756,7 @@
   $('#btnParts').dataset.act = 'parts'; $('#btnTest').dataset.act = 'test'; $('#btnDeliver').dataset.act = 'deliver';
 
   resize(); hud();
-  if (S0.served === 0 && S0.done === 0) introSheet(); else startCustomer();
+  if (S0.served === 0 && S0.done === 0) introSheet(); else if (dayOver()) nextOrDay(); else startCustomer();
   requestAnimationFrame(frame);
 
   // ganchos para pruebas automáticas

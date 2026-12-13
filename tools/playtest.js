@@ -479,6 +479,26 @@ const server = http.createServer((req, res) => {
   await page.evaluate(() => { window.G.ui.ACT.close(); window.G.state.tools = window.__tools; });
   console.log('acciones: ' + Object.keys(acts).length + ' nombres únicos · diagnóstico desde el presupuesto comprobado · desglose del precio comprobado');
 
+  // k) fin del día: nunca corta al cliente que está en el mostrador
+  const dayFail = (m) => { fail++; console.log('FALLO fin del día:', m); };
+  const dayView = () => page.evaluate(() => { const G = window.G, s = G.state, C = G.ui.C; return { served: s.dayServed, cap: s.dayCap, phase: C.phase, cust: C.cust ? C.cust.id : null, endday: !document.querySelector('#modal').classList.contains('hidden') && /Fin del día/.test(document.querySelector('#sheet').textContent) }; });
+  await page.evaluate(() => { const G = window.G, C = G.ui.C; if (G.ui.view().scene === 'bench') { C.diag = true; C.phase = 'quote'; G.ui.ACT.deliver(); } G.ui.ACT.close(); }); // la prueba i) dejó el aparato en el banco
+  const lastOfDay = () => page.evaluate(() => { const G = window.G, s = G.state, C = G.ui.C; G.ui.ACT.close(); s.tutorial = false; s.pending = []; s.dayCap = 4; s.dayServed = 3;
+    C.cust = null; C.phase = 'idle'; G.ui.startCustomer(); C.phase = 'quote'; G.ui.ACT.examine(); return C.cust.id; });
+  // k1) «No puedo repararlo» tocado dos veces: cuenta una sola visita y el día se cierra cuando el cliente se ha ido
+  await lastOfDay(); await page.evaluate(() => { window.G.ui.ACT.decline(); window.G.ui.ACT.decline(); }); await page.waitForTimeout(2600);
+  let dv = await dayView(); if (dv.served !== 4 || !dv.endday || dv.cust) dayFail('rechazar dos veces el último encargo ' + JSON.stringify(dv));
+  // k2) una despedida con retraso no se lleva por delante al cliente siguiente
+  const a1 = await lastOfDay();
+  const b1 = await page.evaluate(() => { const G = window.G, C = G.ui.C; G.ui.ACT.decline(); G.state.dayServed = 0; C.cust = null; C.phase = 'idle'; G.ui.startCustomer(); return C.cust.id; });
+  await page.waitForTimeout(2300); dv = await dayView();
+  if (a1 === b1 || dv.cust !== b1 || dv.phase === 'leave' || dv.phase === 'idle' || dv.served !== 0) dayFail('la despedida del cliente anterior ha echado al siguiente ' + JSON.stringify(dv));
+  // k3) con el día cerrado no entra nadie más: al abrir la app sale el resumen del día
+  await page.evaluate(() => { const G = window.G, s = G.state; G.ui.ACT.close(); G.ui.C.cust = null; G.ui.C.phase = 'idle'; s.dayServed = s.dayCap = 4; s.served = Math.max(s.served, 5); s.done = Math.max(s.done, 3); G.saveState(); });
+  await page.reload(); await page.waitForTimeout(1600); dv = await dayView();
+  if (!dv.endday || dv.cust) dayFail('al abrir la app con el día terminado entra un cliente ' + JSON.stringify(dv));
+  console.log('fin del día: ni dobles toques ni despedidas tardías cortan al cliente; con el día cerrado no entra nadie');
+
   const ferr = await page.evaluate(() => { const e = window.G.ui.frameError(); return e ? String(e.stack || e) : null; });
   if (ferr) { fail++; console.log('ERROR de dibujo:', ferr); }
   if (errors.length) { fail += errors.length; console.log(errors.join('\n')); }
