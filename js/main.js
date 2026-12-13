@@ -214,6 +214,7 @@
     const x = Math.random() * tot; return pool[w.findIndex((v) => x <= v)] || pool[0];
   }
   const C = { cust: null, fault: null, phase: 'idle', t0: 0, mood: 'neutral', quote: 0, level: '', result: null };
+  const MOODS = ['neutral', 'happy', 'angry'];
   function bubble(name, text, tipId) {
     const b = $('#bubble'), tip = tipId && text ? TU.tip(tipId) : '';
     $('#bubTip').textContent = tip; $('#bubTip').classList.toggle('hidden', !tip);
@@ -812,8 +813,10 @@
       const sc = (H * 0.46) / 420;
       ctx.save(); ctx.globalAlpha = G.clamp(k * 1.4, 0, 1);
       ctx.translate(x, cy + H * 0.05 + Math.sin(t / 900) * 1.5);
-      const pv = A.cache('person:' + C.cust.id + ':' + C.mood, 480, 490, (k) => { k.translate(240, 450); A.person(k, C.cust.look, C.mood); });
-      ctx.drawImage(pv, -240 * sc, -450 * sc, 480 * sc, 490 * sc); ctx.restore();
+      const face = (m) => A.cache('person:' + C.cust.id + ':' + m, 480, 490, (k) => { k.translate(240, 450); A.person(k, C.cust.look, m); });
+      ctx.drawImage(face(C.mood), -240 * sc, -450 * sc, 480 * sc, 490 * sc); ctx.restore();
+      // las otras caras del cliente se dibujan ya, una por fotograma y con él en el mostrador: cambiar de ánimo luego no da tirón
+      if (C.phase !== 'enter' && C.phase !== 'leave') { const m = MOODS.find((x) => !A.hasCache('person:' + C.cust.id + ':' + x)); if (m) face(m); }
     }
     A.counter(ctx, W, H);
     if (G.hasDecor('cat')) A.luckyCat(ctx, W * 0.21, cy + (H - cy) * 0.16, H * 0.075, t);
