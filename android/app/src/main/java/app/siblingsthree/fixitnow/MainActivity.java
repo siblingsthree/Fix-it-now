@@ -1,4 +1,4 @@
-package net.siblingsthree.fixitnow;
+package app.siblingsthree.fixitnow;
 
 import com.getcapacitor.BridgeActivity;
 
