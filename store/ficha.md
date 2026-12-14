@@ -90,7 +90,7 @@ Todos los aparatos y marcas del juego son inventados.
 | URL de soporte | `https://fix-it-now.tiny-field-1173.workers.dev/support` |
 | URL para borrar la cuenta (Google Play la pide) | `https://fix-it-now.tiny-field-1173.workers.dev/delete-account` |
 | Copyright | `© 2026` + el titular que pusiste con `node tools/release.js --owner` |
-| Identificador | `app.siblingsthree.fixitnow` (iOS y Android) |
+| Identificador | `net.siblingsthree.fixitnow` (iOS y Android) |
 | Dispositivos | iPhone y iPad (vertical) · teléfonos y tabletas Android 7.0 o posterior |
 
 Antes de pegar las tres URL en las consolas, ábrelas en el navegador: tienen que cargar y mostrar tu nombre y tu correo, no `[[TITULAR]]` ni `[[CORREO]]`.

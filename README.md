@@ -287,7 +287,7 @@ npm run sync           # lleva los cambios a ios/ y android/
 node tools/release.js --version 1.0.1 --build 2   # en cada actualización
 ```
 
-1. **Identificador de la app.** Es `app.siblingsthree.fixitnow`. Si registras otro, cámbialo en
+1. **Identificador de la app.** Es `net.siblingsthree.fixitnow`. Si registras otro, cámbialo en
    `capacitor.config.json`, en Xcode (*Signing & Capabilities*, donde también se elige el equipo) y en
    `android/app/build.gradle` (`applicationId` y `namespace`).
 2. **AdMob.** El proyecto lleva los identificadores de **prueba** de Google. Crea en AdMob una app por plataforma

@@ -1,10 +1,10 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace = "app.siblingsthree.fixitnow"
+    namespace = "net.siblingsthree.fixitnow"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "app.siblingsthree.fixitnow"
+        applicationId "net.siblingsthree.fixitnow"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
