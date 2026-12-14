@@ -795,9 +795,8 @@
       c.fillStyle = A.lg(c, 0, g.jy - 16, 0, g.cy, [[0, rgba(INK, 0)], [1, rgba(INK, 0.16)]]); c.fillRect(-100, g.jy - 16, 200, 80); // la mandíbula se apaga
       blob(c, -3, g.cy + 13, 12, 6, WHITE, hiA * 0.8);                                         // barbilla
       if (mood === 'happy') { blob(c, -40, -242, 16, 10, WHITE, hiA * 0.7); blob(c, 40, -242, 16, 10, WHITE, hiA * 0.4); }
-      if (mood === 'angry') [-1, 1].forEach((s) => curve(c, [[s * 5, -302], [s * 6.5, -294], [s * 4.5, -286]], INK, L.old ? 0.3 : 0.18, 1.3)); // entrecejo fruncido
+      if (mood === 'angry') [-1, 1].forEach((s) => curve(c, [[s * 5, -302], [s * 6.5, -294], [s * 4.5, -286]], INK, L.old ? 0.3 : 0.06, 1.3)); // entrecejo fruncido (sin surcos en caras jóvenes)
       if (L.old) age(c, g);
-      else if (mood === 'happy') [-1, 1].forEach((s) => curve(c, [[s * 51, -274], [s * 58, -274], [s * 63, -271]], INK, 0.07, 1.1));
     });
   }
   function age(c, g) { // arrugas suaves: sombra ancha más línea fina, nada de cuarteado
@@ -846,7 +845,7 @@
     curve(c, [[ix0 + s * 3, ey - up * 0.55 - 3.5], [ex, ey - up - 6.5], [ox - s, ey + tilt - 4.5]], INK, L.old ? 0.38 : 0.3, L.old ? 1.8 : 1.3); // pliegue del párpado
     c.strokeStyle = 'rgba(80,40,28,.3)'; c.lineWidth = 1.1; c.beginPath(); c.moveTo(ox, ey + tilt); c.bezierCurveTo(ox - s * 7, ey + lo, ix0 + s * 6, ey + lo + 0.5, ix0, ey + 1); c.stroke();
     c.fillStyle = 'rgba(214,140,132,.85)'; c.beginPath(); c.ellipse(ix0 + s * 1.6, ey + 1.2, 1.8, 1.4, 0, 0, TAU); c.fill(); // lagrimal
-    if (mood === 'happy') curve(c, [[ex - s * 10, ey + 9], [ex, ey + 12.5], [ex + s * 12, ey + 8]], INK, L.old ? 0.16 : 0.08, 1.3);
+    if (mood === 'happy' && L.old) curve(c, [[ex - s * 10, ey + 9], [ex, ey + 12.5], [ex + s * 12, ey + 8]], INK, 0.16, 1.3); // bolsa al sonreír, solo con la edad
   }
   function brow(c, s, L, mood, hair) {
     const ex = s * 32, ey = -276, bi = mood === 'angry' ? 7 : mood === 'happy' ? -3 : 0;
@@ -897,9 +896,9 @@
       c.fillStyle = bot; c.beginPath(); c.moveTo(-cw, cy); c.quadraticCurveTo(0, my + 25, cw, cy); c.quadraticCurveTo(0, my + 36, -cw, cy); c.fill();
       blob(c, -3, my + 14, 7, 2.4, WHITE, f ? 0.32 : 0.2);
       [-1, 1].forEach((s) => {
-        curve(c, [[s * (cw - 1), cy - 2], [s * (cw + 3), cy], [s * (cw + 1), cy + 3]], INK, 0.3, 1.3);                   // hoyuelos de la sonrisa
-        curve(c, [[s * 16, -242], [s * (cw + 12), -226], [s * (cw + 8), -196]], INK, 0.05, 6);                          // surcos al sonreír
-        curve(c, [[s * 16, -242], [s * (cw + 12), -226], [s * (cw + 8), -196]], INK, L.old ? 0.14 : 0.08, 1.5);
+        curve(c, [[s * (cw - 1), cy - 2], [s * (cw + 3), cy], [s * (cw + 1), cy + 3]], INK, L.old ? 0.3 : 0.2, 1.3);    // hoyuelos de la sonrisa
+        // surcos al sonreír, solo con la edad: en una cara joven la sonrisa la dan la boca, los pómulos y los ojos
+        if (L.old) { curve(c, [[s * 16, -242], [s * (cw + 12), -226], [s * (cw + 8), -196]], INK, 0.05, 6); curve(c, [[s * 16, -242], [s * (cw + 12), -226], [s * (cw + 8), -196]], INK, 0.14, 1.5); }
       });
     } else {
       const ang = mood === 'angry', cy = ang ? my + 4 : my + 0.5, cw = ang ? w - 1.5 : w, mid = ang ? my - 0.5 : my + 1.2;
@@ -915,7 +914,7 @@
       c.strokeStyle = rgba(line, 0.8); c.lineWidth = 1.6; c.beginPath(); c.moveTo(-cw - 1, cy + 0.3); c.quadraticCurveTo(0, ctl, cw + 1, cy + 0.3); c.stroke();
       [-1, 1].forEach((s) => blob(c, s * cw, cy, 2.6, 2.6, line, 0.5));
       if (ang) {
-        [-1, 1].forEach((s) => curve(c, [[s * (cw + 2), cy - 1], [s * (cw + 5), cy + 3], [s * (cw + 4), cy + 7]], INK, 0.2, 1.3));
+        [-1, 1].forEach((s) => curve(c, [[s * (cw + 2), cy - 1], [s * (cw + 5), cy + 3], [s * (cw + 4), cy + 7]], INK, L.old ? 0.2 : 0.06, 1.3));
         blob(c, 0, mid + lb + 10, 10, 4, WHITE, 0.1);
       }
     }
