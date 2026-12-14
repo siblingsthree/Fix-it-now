@@ -118,6 +118,8 @@
     $('#sheet').innerHTML = html; $('#sheet').dataset.dismiss = '0'; $('#modal').classList.remove('hidden'); $('#sheet').scrollTop = 0; sheetBack = back || null;
   }
   function closeSheet() { $('#modal').classList.add('hidden'); const b = sheetBack; sheetBack = null; if (b) b(); }
+  // redibuja la hoja abierta sin perder por dónde ibas (comprar en la Tienda no debe devolverte arriba)
+  const stay = (fn) => { const y = $('#sheet').scrollTop; fn(); $('#sheet').scrollTop = y; };
   const ACT = {};
   let toastT = 0;
   function toast(msg, cls, ms) {
@@ -166,7 +168,7 @@
     $('#sheet').dataset.dismiss = '1';
   }
   ACT.tut = () => tutSheet();
-  ACT.tuttoggle = () => { const t = TU.get(); t.off = !t.off; G.saveState(); hud(); tutSheet(); };
+  ACT.tuttoggle = () => { const t = TU.get(); t.off = !t.off; G.saveState(); hud(); stay(tutSheet); };
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-act]'); if (!el || el.disabled) return;
     G.audioUnlock(); const fn = ACT[el.dataset.act]; if (fn) { G.sfx('tap'); fn(el.dataset.arg, el); }
@@ -937,7 +939,7 @@
     if (!open.length) h += '<p class="pos">Has completado todos los objetivos. El taller es tuyo.</p>';
     return h;
   }
-  const again = () => { const b = sheetBack; storeSheet(); sheetBack = b; };
+  const again = () => stay(() => { const b = sheetBack; storeSheet(); sheetBack = b; });
   ACT.store = () => { svcAsk = ''; storeSheet(); };
   ACT.stab = (t) => { const b = sheetBack; svcAsk = ''; storeSheet(t); sheetBack = b; };
   ACT.buydecor = (id) => { const s = st(), u = G.decorById(id); if (!u || G.hasDecor(id) || s.money < u.price) return; s.money = G.cents(s.money - u.price); s.decor = (s.decor || []).concat([id]); G.sfx('buy'); G.saveState(); G.cloud.touch(); hud(); storeNote = '¡' + u.name + ', ya en el local!'; storeSheet(); };
@@ -1089,8 +1091,8 @@
   ACT.delaccount = () => { const c = creds(); busy(); G.cloud.remove(c.p).then((r) => accountSheet(r.ok ? 'Cuenta borrada del servidor.' : G.cloud.ERR[r.error] || G.cloud.ERR.server, !r.ok)); };
   ACT.adprivacy = () => { G.ads.privacy(); };
   ACT.logout = () => { G.cloud.logout(); accountSheet('Sesión cerrada. La partida sigue en este dispositivo.'); };
-  ACT.sound = () => { st().sound = !st().sound; G.saveState(); menuSheet(); };
-  ACT.haptic = () => { st().haptic = st().haptic === false; G.saveState(); menuSheet(); if (st().haptic) G.native.feel('pop'); };
+  ACT.sound = () => { st().sound = !st().sound; G.saveState(); stay(menuSheet); };
+  ACT.haptic = () => { st().haptic = st().haptic === false; G.saveState(); stay(menuSheet); if (st().haptic) G.native.feel('pop'); };
   ACT.reset = () => sheet('<h2>¿Borrar la partida?</h2><p>Perderás el dinero, las herramientas, la fama y las reseñas.</p><button class="big danger" data-act="reset2">Sí, empezar de cero</button><button class="big alt" data-act="menu">Cancelar</button>');
   ACT.reset2 = () => { G.resetState(); G.applyPerks(); sheetBack = null; closeSheet(); if (scene === 'bench') { scene = 'counter'; $('#benchUI').classList.add('hidden'); $('#counterUI').classList.remove('hidden'); $('#hud').classList.remove('hidden'); } hud(); C.cust = null; introSheet(); };
   const HOWTO = '<ul class="how"><li><b>Mostrador:</b> escucha al cliente, examina el aparato y da un presupuesto.</li>' +
