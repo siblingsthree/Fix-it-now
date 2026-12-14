@@ -1408,6 +1408,15 @@
     const c = G.consById(id); G.sfx('err'); toast('Te has quedado sin «' + c.name + '». Pídelo en Recambios.', 'bad');
     $('#btnParts').classList.add('ping');
   }
+  /* Dónde va el círculo de progreso al mantener pulsado (tornillos, soldar): encima del dedo si cabe
+     entre la bandeja y los avisos de abajo; si no, a un lado del dedo (debajo lo taparía la propia mano). */
+  function holdSpot(hx, hy, rr) {
+    const ar = B.area || { top: 60, bot: H - 200 }, a = cv.getBoundingClientRect(), n = $('#notes').getBoundingClientRect();
+    const top = ar.top + 6 + rr, bot = Math.min(ar.bot, n.height ? (n.top - a.top) / K : ar.bot) - 6 - rr;
+    let x = G.clamp(hx, rr + 6, W - rr - 6), y = hy - 78;
+    if (y < top || y > bot) { y = G.clamp(hy, top, Math.max(top, bot)); x = G.clamp(hx > W / 2 ? hx - 88 : hx + 88, rr + 6, W - rr - 6); }
+    return { x, y };
+  }
   // dónde cae lo que se retira: el centro de su hueco en la bandeja, en coordenadas del aparato
   function trayPoint(el) {
     const r = (el || $('#tray')).getBoundingClientRect(), a = cv.getBoundingClientRect(), v = B.view;
@@ -1716,8 +1725,7 @@
     if (B.bath) drawBath(t);
     // indicador de pulsación
     if (B.hold) {
-      const h = B.hold, frac = (t - h.t0) / h.h.dur, R = 30;
-      let x = G.clamp(h.x, R + 8, W - R - 8), y = h.y - 78; if (y < 110) y = h.y + 86;
+      const h = B.hold, frac = (t - h.t0) / h.h.dur, R = 30, { x, y } = holdSpot(h.x, h.y, R + 9);
       ctx.save(); ctx.lineCap = 'butt';
       ctx.fillStyle = 'rgba(12,13,16,.85)'; A.circle(ctx, x, y, R + 9); ctx.fill();
       const a0 = -Math.PI / 2, full = TAU;
