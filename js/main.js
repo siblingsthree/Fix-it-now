@@ -1097,6 +1097,7 @@
   ACT.reset2 = () => { G.resetState(); G.applyPerks(); sheetBack = null; closeSheet(); if (scene === 'bench') { scene = 'counter'; $('#benchUI').classList.add('hidden'); $('#counterUI').classList.remove('hidden'); $('#hud').classList.remove('hidden'); } hud(); C.cust = null; introSheet(); };
   const HOWTO = '<ul class="how"><li><b>Mostrador:</b> escucha al cliente, examina el aparato y da un presupuesto.</li>' +
     '<li><b>Taller:</b> elige una herramienta abajo y toca la pieza. Los tornillos y las soldaduras se hacen manteniendo pulsado.</li>' +
+    '<li><b>Bandeja:</b> arriba queda lo que retiras, cada pieza en su hueco con sus tornillos y numerada por orden. Tócala para volver a montarla: se monta al revés de como salió.</li>' +
     '<li><b>Diagnóstico:</b> mira, mide con el multímetro y usa la lupa. Pide solo el recambio que haga falta: lo pagas tú.</li>' +
     '<li><b>Manual:</b> el libro del taller explica cada aparato por dentro y cada avería, paso a paso. Consultarlo es gratis.</li>' +
     '<li><b>Aparatos mojados:</b> la corrosión solo sale en la cubeta de ultrasonidos, y la cubeta no cabe dentro del aparato: saca la placa entera, báñala y vuelve a montarla.</li>' +
@@ -1257,6 +1258,7 @@
   }
   function enterBench(job) {
     B.job = job; B.tool = 'hand'; B.hold = null; B.lens = null; B.ghosts = []; B.smoke = []; B.hint = null; B.test = null; B.bath = null;
+    B.steps = new WeakMap(); B.stepN = 0; B.seen = new WeakSet(); B.trayFresh = true; // la bandeja numera los pasos de este encargo
     scene = 'bench'; $('#counterUI').classList.add('hidden'); $('#hud').classList.add('hidden'); $('#benchUI').classList.remove('hidden');
     benchTitle();
     $('#btnDeliver').textContent = inDiag() ? 'Presupuestar' : 'Entregar';
@@ -1302,11 +1304,11 @@
   };
   function layoutBench() {
     if (!B.job) return;
-    const top = $('#benchTop').offsetHeight + 66, bot = $('#benchBottom').offsetHeight + 6, dev = B.job.dev;
+    const tr = $('#tray'), top = tr.offsetTop + tr.offsetHeight + 10, bot = $('#benchBottom').offsetHeight + 6, dev = B.job.dev;
     const aw = W - 14, ah = Math.max(120, H - top - bot);
     const dz = DEPTH[dev.id] || dev.depth || 0, s = Math.min(aw / dev.w, ah / (dev.h + dz));
     B.view = { s, ox: (W - dev.w * s) / 2, oy: top + (ah - (dev.h + dz) * s) / 2 };
-    B.area = { top: top - 60, bot: H - bot };
+    B.area = { top: top - 8, bot: H - bot };
   }
   function renderToolbar() {
     const own = st().tools, air = stockOf('air');
@@ -1339,29 +1341,47 @@
     const cv = document.createElement('canvas'); cv.width = cv.height = 44; A.screw(cv.getContext('2d'), 22, 22, 15, head, 0.4);
     const url = cv.toDataURL(); thumbs.set(key, url); return url;
   }
-  function renderTray() {
-    const job = B.job, n = job.screwsOut(); let h = '';
-    if (job.tray.length || n) h += '<button class="chip traybtn" data-act="tray">Bandeja<small>' + (job.tray.length + n) + '</small></button>';
-    job.tray.forEach((it, i) => {
-      const wet = it.dirty === 'wet';
-      h += '<button class="chip pic' + (it.isNew ? ' new' : '') + (wet ? ' wet' : '') + '" data-act="install" data-arg="' + i + '" data-part="' + it.part + '"><img alt="" src="' + partThumb(job.dev, job.P[it.part], it.faulty) + '">' + esc(job.P[it.part].name) + '<small>' + (wet ? 'mojada · a la cubeta' : it.isNew ? 'nuevo' : 'retirado') + '</small></button>';
-    });
-    if (n) h += '<span class="chip info">Tornillos fuera: ' + n + '</span>';
-    if (!h) h = '<span class="chip info">Bandeja vacía: aquí irán las piezas que retires</span>';
-    $('#tray').innerHTML = h;
+  /* Bandeja por pasos, arriba: un hueco por pieza retirada, numerado en el orden en que salió y con los tornillos que la sujetaban.
+     Los tornillos fuera cuya pieza sigue montada (o ya ha vuelto) tienen su propio hueco; los recambios nuevos van al final. */
+  function stepNo(it) { if (!B.steps.has(it)) B.steps.set(it, ++B.stepN); return B.steps.get(it); }
+  function screwPile(list) {
+    let h = '<span class="scw">';
+    list.slice(0, 6).forEach((sc, k) => { const row = Math.floor(k / 3);
+      h += '<img alt="" src="' + screwThumb(sc.head) + '" style="left:' + ((k % 3) * 30 + (row % 2) * 10) + '%;top:' + row * 42 + '%;transform:rotate(' + (G.hash(sc.id) % 360) + 'deg)">'; });
+    return h + '</span><b class="cnt">' + list.length + '</b>';
   }
-  ACT.tray = () => {
-    const job = B.job, out = job.dev.parts.filter((p) => p.kind === 'screw' && !job.st[p.id].on);
-    let h = '<h2>Bandeja de piezas</h2><div class="traybox">';
-    job.tray.forEach((it, i) => {
-      h += '<button class="tcard' + (it.isNew ? ' new' : '') + '" data-act="trayput" data-arg="' + i + '"><img alt="" src="' + partThumb(job.dev, job.P[it.part], it.faulty) + '"><b>' + esc(job.P[it.part].name) + '</b><small>' + (it.dirty === 'wet' ? 'Mojada: tócala para bañarla' : it.isNew ? 'Recambio nuevo' : 'Pieza retirada') + '</small></button>';
+  function renderTray() {
+    const job = B.job, P = job.P, fresh = B.trayFresh; B.trayFresh = false;
+    const items = job.tray.map((it, i) => ({ it, i, scr: [] })), loose = [];
+    job.dev.parts.forEach((sc) => {
+      if (sc.kind !== 'screw' || job.st[sc.id].on) return;
+      const own = items.find((x) => !x.it.isNew && !job.st[x.it.part].on && P[x.it.part].locks.includes(sc.id));
+      if (own) { own.scr.push(sc); return; }
+      const p = job.dev.parts.find((q) => q.locks && q.locks.includes(sc.id)), k = p ? p.id : '';
+      let g = loose.find((x) => x.owner === k); if (!g) loose.push(g = { owner: k, scr: [] }); g.scr.push(sc);
     });
-    if (!job.tray.length) h += '<p class="muted">No hay piezas sueltas.</p>';
-    h += '</div>';
-    if (out.length) h += '<h3>Tornillos (' + out.length + ')</h3><div class="screwbox">' + out.map((p) => '<img alt="" src="' + screwThumb(p.head) + '">').join('') + '</div><p class="muted">Vuelven a su sitio tocando su agujero con el destornillador.</p>';
-    sheet(h + '<p class="muted">Toca una pieza para colocarla en el aparato.</p><button class="big alt" data-act="close">Cerrar</button>'); $('#sheet').dataset.dismiss = '1';
-  };
-  ACT.trayput = (i) => { closeSheet(); ACT.install(i); };
+    const ids = (list) => list.map((sc) => sc.id).join(' ');
+    // pieza vieja ya sustituida: su hueco en el aparato lo ocupa el recambio, así que no es un paso que montar
+    const spent = (it) => !it.isNew && job.st[it.part].on;
+    const cell = (x) => {
+      const it = x.it, p = P[it.part], wet = it.dirty === 'wet', n = it.isNew || spent(it) ? 0 : stepNo(it), land = !fresh && !B.seen.has(it); B.seen.add(it);
+      return '<button class="cell' + (it.isNew ? ' new' : spent(it) ? ' spent' : '') + (wet ? ' wet' : '') + (land ? ' land' : '') + '" data-act="install" data-arg="' + x.i + '" data-part="' + it.part + '" data-scr="' + ids(x.scr) + '">' +
+        (n ? '<i>' + n + '</i>' : '') + (wet ? '<span class="tag wet">MOJADA</span>' : it.isNew ? '<span class="tag new">NUEVA</span>' : spent(it) ? '<span class="tag old">VIEJA</span>' : '') +
+        '<img class="pi" alt="" src="' + partThumb(job.dev, p, it.faulty) + '">' + (x.scr.length ? screwPile(x.scr) : '') + '<span class="nm">' + esc(p.name) + '</span></button>';
+    };
+    const old = items.filter((x) => !x.it.isNew && !spent(x.it)), nums = old.map((x) => stepNo(x.it)).sort((a, b) => b - a);
+    let h = old.map(cell).join('');
+    loose.forEach((g) => { h += '<button class="cell loose" data-act="screwhint" data-scr="' + ids(g.scr) + '">' + screwPile(g.scr) + '<span class="nm">' + (g.owner ? 'Tornillos de ' + esc(P[g.owner].name) : 'Tornillos') + '</span></button>'; });
+    h += items.filter((x) => x.it.isNew).map(cell).join('') + items.filter((x) => spent(x.it)).map(cell).join('');
+    const n = items.length + loose.length;
+    for (let k = n; k < 4; k++) h += '<span class="cell empty"></span>';
+    if (!n) h += '<span class="hint">Aquí irán las piezas que retires, cada una con sus tornillos</span>';
+    const m0 = $('#tray .mat'), sl = m0 ? m0.scrollLeft : 0;
+    $('#tray').innerHTML = '<span class="lbl">Bandeja' + (nums.length > 1 ? ' · se monta al revés: ' + nums.join(' → ') : '') + '</span><div class="mat">' + h + '</div>';
+    const m = $('#tray .mat'), nw = m.querySelector('.land'); m.scrollLeft = sl;
+    if (nw && nw.scrollIntoView) nw.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  ACT.screwhint = () => toast('Estos tornillos vuelven a su sitio tocando su agujero con el destornillador.');
   function applyResult(r) {
     if (!r) return;
     if (r.sfx) G.sfx(r.sfx);
@@ -1369,8 +1389,9 @@
     const note = r.consumed ? useUp(r.consumed) : '';
     if (r.msg) toast(r.msg + note, r.ok ? '' : 'bad');
     if (r.installed) B.ghosts.push({ type: 'in', id: r.installed, t0: now(), dur: 260 });
-    if (r.screw) { if (!B.job.st[r.screw].on) B.ghosts.push(Object.assign({ type: 'screw', id: r.screw, t0: now(), dur: 420, rot: 9 }, trayPoint())); else B.ghosts.push({ type: 'ring', id: r.screw, t0: now(), dur: 260 }); }
-    renderTray(); refreshGuide(); checkExtra();
+    renderTray(); // antes de los vuelos: el tornillo va a su hueco de la bandeja
+    if (r.screw) { if (!B.job.st[r.screw].on) B.ghosts.push(Object.assign({ type: 'screw', id: r.screw, t0: now(), dur: 420, rot: 9 }, trayPoint(document.querySelector('#tray [data-scr~="' + r.screw + '"]')))); else B.ghosts.push({ type: 'ring', id: r.screw, t0: now(), dur: 260 }); }
+    refreshGuide(); checkExtra();
   }
   // gasta una unidad de un fungible (o un bote de aire de la estantería) y avisa cuando queda poco
   function useUp(id) {
@@ -1387,10 +1408,10 @@
     const c = G.consById(id); G.sfx('err'); toast('Te has quedado sin «' + c.name + '». Pídelo en Recambios.', 'bad');
     $('#btnParts').classList.add('ping');
   }
-  // dónde cae lo que se retira: el botón de la bandeja, en coordenadas del aparato
-  function trayPoint() {
-    const r = $('#tray').getBoundingClientRect(), a = cv.getBoundingClientRect(), v = B.view;
-    return { tx: ((r.left - a.left) / K + 46 - v.ox) / v.s, ty: ((r.top - a.top) / K + 24 - v.oy) / v.s };
+  // dónde cae lo que se retira: el centro de su hueco en la bandeja, en coordenadas del aparato
+  function trayPoint(el) {
+    const r = (el || $('#tray')).getBoundingClientRect(), a = cv.getBoundingClientRect(), v = B.view;
+    return { tx: ((r.left + r.width / 2 - a.left) / K - v.ox) / v.s, ty: ((r.top + r.height / 2 - a.top) / K - v.oy) / v.s };
   }
   ACT.install = (i) => {
     const job = B.job, it = job.tray[+i]; if (!it || B.bath) return;
@@ -1475,7 +1496,10 @@
     const h = B.hint; if (!h || h.until < now()) return;
     const s = h.step;
     if (s.tool && s.tool !== B.tool && s.a !== 'bath') { const el = document.querySelector('.tool[data-arg="' + s.tool + '"]'); if (el) { el.classList.add('ping'); el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } }
-    if (s.a === 'install' || s.a === 'bath') { const el = document.querySelector('.chip[data-arg="' + s.item + '"]'); if (el) el.classList.add('ping'); }
+    if (s.a === 'install' || s.a === 'bath') {
+      const el = document.querySelector('#tray [data-act="install"][data-arg="' + s.item + '"]'); if (el) { el.classList.add('ping'); el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+      if (B.tool === 'multimeter' || B.tool === 'thermal') { const h = document.querySelector('.tool[data-arg="hand"]'); if (h) h.classList.add('ping'); } // la pantalla del multímetro tapa la bandeja: con las manos se ve
+    }
     if (s.a === 'buy') $('#btnParts').classList.add('ping');
     if (s.a === 'test') $('#btnTest').classList.add('ping');
     if (s.a === 'deliver') $('#btnDeliver').classList.add('ping');
@@ -1531,8 +1555,8 @@
     const r = B.job.act(tool, hit.id, hit.pad);
     if (r.hold && r.hold.uses && r.hold.uses !== 'air' && G.consLeft(r.hold.uses) <= 0) return outOf(r.hold.uses);
     if (r.hold) { B.hold = { h: r.hold, t0: now(), x: p.x, y: p.y, id: hit.id, pad: hit.pad }; G.sfx(r.hold.sfx); if (r.hold.mode === 'gauge') { const t = TU.tip('solder'); if (t) toast(t, 'tip', 8000); } return; }
-    if (r.removed) B.ghosts.push(Object.assign({ type: 'out', id: r.removed, t0: now(), dur: 460, faulty: B.job.tray[B.job.tray.length - 1].faulty, rot: (Math.random() - 0.5) * 0.7 }, trayPoint()));
     applyResult(r);
+    if (r.removed) { const k = B.job.tray.length - 1; B.ghosts.push(Object.assign({ type: 'out', id: r.removed, t0: now(), dur: 460, faulty: B.job.tray[k].faulty, rot: (Math.random() - 0.5) * 0.7 }, trayPoint(document.querySelector('#tray [data-arg="' + k + '"]')))); }
   });
   cv.addEventListener('pointermove', (e) => {
     if (e.pointerId !== B.pid) return;
@@ -1597,7 +1621,7 @@
   /* La cubeta de ultrasonidos sobre el banco: acero, líquido, la pieza sumergida y burbujas */
   function drawBath(t) {
     const b = B.bath, p = B.job.P[b.part], k = G.clamp((t - b.t0) / b.dur, 0, 1), ar = B.area || { top: 60, bot: H - 200 };
-    const cx = W / 2, cy = (ar.top + 60 + ar.bot) / 2, w = Math.min(W * 0.8, 340), h = w * 0.68, x = cx - w / 2, y = cy - h / 2;
+    const cx = W / 2, cy = (ar.top + 8 + ar.bot) / 2, w = Math.min(W * 0.8, 340), h = w * 0.68, x = cx - w / 2, y = cy - h / 2;
     ctx.save();
     ctx.fillStyle = 'rgba(8,10,14,.66)'; ctx.fillRect(0, 0, W, H); // el aparato espera en segundo plano
     ctx.save(); A.shadow(ctx, 26, 12, 'rgba(0,0,0,.6)');

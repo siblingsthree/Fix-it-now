@@ -112,8 +112,8 @@ const server = http.createServer((req, res) => {
       const { st, pt, text } = await stepInfo();
       if (st.tool) { const sel = '.tool[data-arg="' + st.tool + '"]'; if (!(await page.$(sel))) { console.log('FALLO UI: falta herramienta', st.tool); fail++; return; } await page.click(sel); }
       if (st.a === 'buy') { await page.click('#btnParts'); await page.waitForTimeout(150); await page.click('[data-act="buypart"][data-arg="' + st.part + '"]'); }
-      else if (st.a === 'install') await page.click('.chip[data-arg="' + st.item + '"]');
-      else if (st.a === 'bath') { await page.click('.chip[data-arg="' + st.item + '"]'); await page.waitForTimeout(2800); }
+      else if (st.a === 'install') await page.click('#tray [data-act="install"][data-arg="' + st.item + '"]');
+      else if (st.a === 'bath') { await page.click('#tray [data-act="install"][data-arg="' + st.item + '"]'); await page.waitForTimeout(2800); }
       else if (st.a === 'test') await page.click('#btnTest');
       else if (st.a === 'decide') { await page.click('[data-act="extra"][data-arg="' + (how || 'gift') + '"]'); await page.waitForTimeout(120); }
       else if (st.a === 'deliver') { if (shots) await shot(label + '-listo'); await page.click('#btnDeliver'); break; }
