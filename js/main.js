@@ -176,28 +176,64 @@
   $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal' && $('#sheet').dataset.dismiss === '1') closeSheet(); });
 
   /* ================= mostrador ================= */
-  const NAMES_F = ['Carmen', 'Lucía', 'Marta', 'Pilar', 'Noelia', 'Aitana', 'Rosa', 'Lola', 'Amparo', 'Inés', 'Nuria', 'Sonia'];
-  const NAMES_M = ['Antonio', 'Manolo', 'Javi', 'Sergio', 'Paco', 'Íker', 'Dani', 'Chema', 'Vicent', 'Raúl', 'Andrés', 'Kike'];
-  const SKINS = ['#f3d6bc', '#e9c2a0', '#d8a67e', '#bb855c', '#8f5c3c', '#6d4428'];
-  const HAIRC = ['#1c1612', '#3a2a1c', '#6b4a2a', '#a8742a', '#d8b56a', '#7a2e1c'];
-  const SHIRTS = ['#2d5d8a', '#8a2d3a', '#2f6b4a', '#4a4a55', '#c9a03a', '#7a4a8a', '#d9d4c8', '#1f2a3a', '#b85c2a', '#3a8a8a'];
-  const EYES = ['#5a3a1c', '#3b2a18', '#4a6a8a', '#4a7a4a', '#6b5a3a'];
+  /* El reparto: 20 clientes fijos del barrio, cada cara con su nombre y su carácter (una misma cara nunca llega con otro nombre).
+     pic: tiene retrato pintado en img/cast/<id>-<ánimo>.webp; el resto, y mientras carga, se dibujan por código con su «look». */
+  const CAST = [
+    ['aitana', 'Aitana', 1, 0, 'majo', 1, '#e9c2a0', '#1c1612', 'bun', null, 0, 'hoodie', '#8e8e94', '#3b2a18'],
+    ['iker', 'Íker', 0, 0, 'tecnico', 0, '#f3d6bc', '#6b4a2a', 'curly', null, 0, 'hoodie', '#1d1d22', '#5a3a1c'],
+    ['noelia', 'Noelia', 1, 0, 'prisa', 0, '#6d4428', '#1c1612', 'long', null, 0, 'shirt', '#4f6d8f', '#3b2a18'],
+    ['dani', 'Dani', 0, 0, 'despistado', 0, '#bb855c', '#1c1612', 'short', 'stubble', 0, 'tee', '#7a2430', '#3b2a18'],
+    ['ines', 'Inés', 1, 0, 'despistado', 0, '#f3d6bc', '#a8452a', 'bob', null, 1, 'tee', '#d9d4c8', '#4a7a4a'],
+    ['marta', 'Marta', 1, 0, 'prisa', 0, '#d8a67e', '#3a2a1c', 'long', null, 0, 'shirt', '#1f2a3a', '#5a3a1c'],
+    ['sergio', 'Sergio', 0, 0, 'tecnico', 0, '#e9c2a0', '#3a2a1c', 'short', 'full', 0, 'shirt', '#8a2d3a', '#5a3a1c'],
+    ['lucia', 'Lucía', 1, 0, 'majo', 0, '#f3d6bc', '#7a2e1c', 'curly', null, 1, 'shirt', '#c9a03a', '#4a7a4a'],
+    ['javi', 'Javi', 0, 0, 'prisa', 0, '#bb855c', '#1c1612', 'short', null, 0, 'shirt', '#d9d4c8', '#3b2a18'],
+    ['sonia', 'Sonia', 1, 0, 'tacano', 0, '#e9c2a0', '#d8b56a', 'long', null, 0, 'shirt', '#d9776a', '#6b5a3a'],
+    ['raul', 'Raúl', 0, 0, 'tacano', 0, '#d8a67e', '#8a8680', 'short', null, 0, 'shirt', '#2d5d8a', '#5a3a1c'],
+    ['nuria', 'Nuria', 1, 0, 'tecnico', 0, '#bb855c', '#1c1612', 'bun', null, 0, 'shirt', '#2a4a9a', '#3b2a18'],
+    ['chema', 'Chema', 0, 0, 'majo', 0, '#e9c2a0', '#3a2a1c', 'bald', 'stubble', 0, 'shirt', '#4a5a6a', '#5a3a1c'],
+    ['kike', 'Kike', 0, 0, 'despistado', 0, '#e9c2a0', '#d8b56a', 'short', null, 0, 'tee', '#3a8a8a', '#4a6a8a'],
+    ['lola', 'Lola', 1, 0, 'majo', 0, '#6d4428', '#5a5550', 'curly', null, 0, 'shirt', '#b85c2a', '#3b2a18'],
+    ['pilar', 'Pilar', 1, 1, 'tacano', 0, '#f3d6bc', '#e8e6e0', 'curly', null, 0, 'shirt', '#8a7a9a', '#4a6a8a'],
+    ['antonio', 'Antonio', 0, 1, 'tecnico', 1, '#6d4428', '#c6c6c2', 'bald', 'full', 1, 'shirt', '#1f2a4a', '#3b2a18'],
+    ['encarna', 'Encarna', 1, 1, 'despistado', 0, '#d8a67e', '#7a2e1c', 'bun', null, 1, 'shirt', '#6b5a6e', '#5a3a1c'],
+    ['eusebio', 'Eusebio', 0, 1, 'tacano', 0, '#e9c2a0', '#dcdcd8', 'short', 'stubble', 0, 'shirt', '#5a6b5a', '#6b5a3a'],
+    ['julian', 'Julián', 0, 1, 'prisa', 0, '#f3d6bc', '#e8e6e0', 'short', null, 0, 'shirt', '#7a6a55', '#4a6a8a'],
+  ].map(([id, name, fem, old, pers, pic, skin, hairC, hair, beard, glasses, top, shirt, eye]) =>
+    ({ id, name, pers, pic: !!pic, look: { fem: !!fem, old: !!old, skin, hairC, hair, beard, glasses: !!glasses, top, shirt, eye } }));
+  const CASTBY = Object.fromEntries(CAST.map((c) => [c.id, c]));
   let custSeq = 0;
-  const OLD_F = ['Carmen', 'Pilar', 'Amparo', 'Rosa', 'Lola', 'Encarna', 'Paquita', 'Mercedes', 'Remedios'];
-  const OLD_M = ['Antonio', 'Manolo', 'Paco', 'Vicent', 'Andrés', 'Eusebio', 'Julián', 'Pepe', 'Ramón'];
-  const OLD_SHIRTS = ['#7a6a55', '#5a6b5a', '#6b5a6e', '#8a7a5a', '#4f5d6e', '#8c5a4a', '#9a8f7a'];
+  const recent = []; // caras de los últimos clientes: que no se repita la misma seguida
+  const faceKey = (x) => x.cast || 'n:' + x.name, saw = (x) => { recent.push(faceKey(x)); if (recent.length > 8) recent.shift(); };
+  // la misma persona: por su ficha del reparto o, en partidas antiguas, por su nombre
+  const samePerson = (a, b) => (a.cast || b.cast ? a.cast === b.cast : a.name === b.name);
   function makeCustomer(tr) {
     tr = tr || {};
-    const r = Math.random, fem = tr.fem != null ? tr.fem : r() < 0.5, old = tr.old != null ? tr.old : r() < 0.22;
-    const look = {
-      fem, old, skin: G.pick(SKINS), hairC: old ? G.pick(['#dcdcd8', '#c6c6c2', '#b2aea6', '#e8e6e0']) : G.pick(HAIRC),
-      hair: old ? (fem ? G.pick(['bun', 'bob', 'curly', 'bob']) : G.pick(['bald', 'bald', 'short', 'short'])) : fem ? G.pick(['long', 'bob', 'bun', 'curly', 'long']) : G.pick(['short', 'short', 'curly', 'bald', 'short']),
-      beard: !fem && r() < (old ? 0.3 : 0.4) ? G.pick(old ? ['full', 'full', 'stubble'] : ['full', 'stubble']) : null, glasses: r() < (old ? 0.65 : 0.28),
-      top: old ? G.pick(['shirt', 'shirt', 'tee']) : G.pick(['tee', 'shirt', 'hoodie']), shirt: G.pick(old ? OLD_SHIRTS : SHIRTS), eye: G.pick(EYES)
-    };
-    A.dropCache('person:');
-    const pers = G.pick(Object.keys(G.talk.pers));
-    return { id: ++custSeq, name: G.pick(old ? (fem ? OLD_F : OLD_M) : fem ? NAMES_F : NAMES_M), look, pers, gen: r() * 0.3 - 0.15 + G.talk.pers[pers].gen };
+    const regs = st().regulars || [], fits = (c) => (tr.fem == null || c.look.fem === !!tr.fem) && (tr.old == null || c.look.old === !!tr.old);
+    let pool = CAST.filter((c) => fits(c) && !regs.some((x) => x.cast === c.id)); // los habituales solo vuelven como habituales
+    if (!pool.length) pool = CAST.filter(fits);
+    if (!pool.length) pool = CAST;
+    const fresh = pool.filter((c) => !recent.includes(c.id)), other = pool.filter((c) => c.id !== recent[recent.length - 1]);
+    const c = G.pick(fresh.length ? fresh : other.length ? other : pool); saw({ cast: c.id });
+    A.dropCache('person:'); if (c.pic) portrait(c.id);
+    const rg = regs.find((x) => x.cast === c.id);
+    if (rg) return { id: ++custSeq, cast: c.id, name: c.name, look: c.look, pers: c.pers, gen: rg.gen + 0.15, reg: true };
+    return { id: ++custSeq, cast: c.id, name: c.name, look: c.look, pers: c.pers, gen: Math.random() * 0.3 - 0.15 + G.talk.pers[c.pers].gen };
+  }
+  /* Retratos pintados: se piden cuando entra su cliente y se quedan en memoria (unos 60 KB cada ánimo) */
+  const PICS = {};
+  function portrait(id) {
+    let p = PICS[id];
+    if (!p) {
+      p = PICS[id] = { ok: 0, bad: false, img: {} };
+      ['neutral', 'happy', 'angry'].forEach((m) => { const im = new Image(); im.onload = () => p.ok++; im.onerror = () => { p.bad = true; }; im.src = 'img/cast/' + id + '-' + m + '.webp'; p.img[m] = im; });
+    }
+    return p;
+  }
+  // el retrato de este cliente si ya está listo; null si se dibuja por código; 'wait' si aún está cargando
+  function custPic(cu) {
+    const c = cu && cu.cast && CASTBY[cu.cast]; if (!c || !c.pic) return null;
+    const p = portrait(c.id); return p.bad ? null : p.ok === 3 ? p : 'wait';
   }
   function pickFault() {
     const s = st();
@@ -239,7 +275,7 @@
   }
   function startReturn(p) {
     A.dropCache('person:');
-    C.cust = Object.assign({}, p.cust, { id: ++custSeq }); C.ret = p; C.urgent = false; C.extra = null; C.buy = null; C.fault = (p.ret && G.faultById(p.ret)) || escalate(p); C.shown = C.fault; C.guess = null; C.job = null; C.diag = false; C.level = 'warranty'; C.quote = 0;
+    C.cust = Object.assign({}, p.cust, { id: ++custSeq }); saw(C.cust); C.ret = p; C.urgent = false; C.extra = null; C.buy = null; C.fault = (p.ret && G.faultById(p.ret)) || escalate(p); C.shown = C.fault; C.guess = null; C.job = null; C.diag = false; C.level = 'warranty'; C.quote = 0;
     C.phase = 'enter'; C.t0 = now(); C.mood = 'angry'; C.result = null;
     bubble('', ''); btns([]); G.sfx('bell'); hud(); G.saveState();
     setTimeout(() => {
@@ -251,10 +287,10 @@
         { label: 'Devolverle ' + G.eur(p.paid), act: 'refund', alt: true }]);
     }, 900);
   }
-  const custData = () => ({ name: C.cust.name, look: C.cust.look, pers: C.cust.pers, gen: C.cust.gen });
+  const custData = () => ({ cast: C.cust.cast, name: C.cust.name, look: C.cust.look, pers: C.cust.pers, gen: C.cust.gen });
   function startDebt(p) {
     A.dropCache('person:');
-    C.cust = Object.assign({}, p.cust, { id: ++custSeq }); C.debt = p; C.ret = null; C.level = ''; C.urgent = false; C.extra = null; C.buy = null; C.fault = pickFault(); C.shown = C.fault; C.guess = null; C.job = null; C.diag = false; C.line = G.pick(C.fault.lines);
+    C.cust = Object.assign({}, p.cust, { id: ++custSeq }); saw(C.cust); C.debt = p; C.ret = null; C.level = ''; C.urgent = false; C.extra = null; C.buy = null; C.fault = pickFault(); C.shown = C.fault; C.guess = null; C.job = null; C.diag = false; C.line = G.pick(C.fault.lines);
     C.phase = 'enter'; C.t0 = now(); C.mood = 'neutral'; C.result = null;
     bubble('', ''); btns([]); G.sfx('bell'); hud(); G.saveState();
     setTimeout(() => {
@@ -299,8 +335,8 @@
     C.line = G.pick(C.shown.lines); C.cust = null;
     const regs = s0.regulars || [];
     if (regs.length && Math.random() < 0.22) { // vuelve un cliente habitual (con una frase que le pegue)
-      const rg = G.pick(regs), fits = C.shown.lines.filter((l) => { const tr = TK.traits(C.shown, l); return (tr.old == null || tr.old === !!rg.look.old) && (tr.fem == null || tr.fem === !!rg.look.fem); });
-      if (fits.length) { C.line = G.pick(fits); A.dropCache('person:'); C.cust = { id: ++custSeq, name: rg.name, look: rg.look, pers: rg.pers, gen: rg.gen + 0.15, reg: true }; }
+      const notLast = regs.filter((x) => faceKey(x) !== recent[recent.length - 1]), rg = G.pick(notLast.length ? notLast : regs), fits = C.shown.lines.filter((l) => { const tr = TK.traits(C.shown, l); return (tr.old == null || tr.old === !!rg.look.old) && (tr.fem == null || tr.fem === !!rg.look.fem); });
+      if (fits.length) { C.line = G.pick(fits); A.dropCache('person:'); C.cust = { id: ++custSeq, cast: rg.cast, name: rg.name, look: rg.look, pers: rg.pers, gen: rg.gen + 0.15, reg: true }; saw(rg); }
     }
     if (!C.cust) C.cust = makeCustomer(TK.traits(C.shown, C.line));
     C.urgent = !s0.tutorial && s0.done >= 3 && !missingTools(C.fault).length && Math.random() < Math.min(0.7, (G.hasSvc('express') ? 0.3 : 0.15) * ((G.evToday(s0) || {}).rush || 1));
@@ -644,10 +680,10 @@
       if (r.falseClaim) txt = G.pick(TK.review.accused);
       const cu = C.cust; s.regulars = s.regulars || [];
       if (cu && cu.reg) {
-        if (rs <= 2) { s.regulars = s.regulars.filter((x) => x.name !== cu.name); r.lostRegular = cu.name; }
+        if (rs <= 2) { s.regulars = s.regulars.filter((x) => !samePerson(x, cu)); r.lostRegular = cu.name; }
         else if (rs === 5 && !txt) txt = G.pick(TK.review.regular);
-      } else if (cu && rs === 5 && !r.fiado && !r.shorted && s.regulars.length < 6 && !s.regulars.some((x) => x.name === cu.name) && Math.random() < 0.5) {
-        s.regulars.push({ name: cu.name, look: cu.look, pers: cu.pers, gen: G.cents(cu.gen) }); r.newRegular = cu.name;
+      } else if (cu && rs === 5 && !r.fiado && !r.shorted && s.regulars.length < 6 && !s.regulars.some((x) => samePerson(x, cu)) && Math.random() < 0.5) {
+        s.regulars.push({ cast: cu.cast, name: cu.name, look: cu.look, pers: cu.pers, gen: G.cents(cu.gen) }); r.newRegular = cu.name;
       }
       if (rs <= 2 || r.falseClaim || r.fiado || Math.random() < 0.75) r.review = addReview(rs, txt || (abandoned ? TK.review[2][2] : G.pick(TK.review[rs])));
       const k = r.risk, due = s.served + 2 + Math.floor(Math.random() * 3);
@@ -815,10 +851,17 @@
       const sc = (H * 0.46) / 420;
       ctx.save(); ctx.globalAlpha = G.clamp(k * 1.4, 0, 1);
       ctx.translate(x, cy + H * 0.05 + Math.sin(t / 900) * 1.5);
-      const face = (m) => A.cache('person:' + C.cust.id + ':' + m, 480, 490, (k) => { k.translate(240, 450); A.person(k, C.cust.look, m); });
-      ctx.drawImage(face(C.mood), -240 * sc, -450 * sc, 480 * sc, 490 * sc); ctx.restore();
-      // las otras caras del cliente se dibujan ya, una por fotograma y con él en el mostrador: cambiar de ánimo luego no da tirón
-      if (C.phase !== 'enter' && C.phase !== 'leave') { const m = MOODS.find((x) => !A.hasCache('person:' + C.cust.id + ':' + x)); if (m) face(m); }
+      const pic = custPic(C.cust), seen = C.cust.seen || (C.cust.seen = t);
+      if (pic && pic !== 'wait') { // retrato pintado (682×1010, recortado igual para todo el reparto)
+        const S = 0.477 * sc; ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(pic.img[C.mood] || pic.img.neutral, -330 * S, -164 * sc - 575 * S, 682 * S, 1010 * S); ctx.restore();
+      } else if (pic === 'wait' && t - seen < 1500) ctx.restore(); // su retrato aún carga: entra cuando llegue, sin cambiar de cara a medias
+      else {
+        const face = (m) => A.cache('person:' + C.cust.id + ':' + m, 480, 490, (k) => { k.translate(240, 450); A.person(k, C.cust.look, m); });
+        ctx.drawImage(face(C.mood), -240 * sc, -450 * sc, 480 * sc, 490 * sc); ctx.restore();
+        // las otras caras del cliente se dibujan ya, una por fotograma y con él en el mostrador: cambiar de ánimo luego no da tirón
+        if (C.phase !== 'enter' && C.phase !== 'leave') { const m = MOODS.find((x) => !A.hasCache('person:' + C.cust.id + ':' + x)); if (m) face(m); }
+      }
     }
     A.counter(ctx, W, H);
     if (G.hasDecor('cat')) A.luckyCat(ctx, W * 0.21, cy + (H - cy) * 0.16, H * 0.075, t);
@@ -1816,7 +1859,7 @@
     if (hiddenAt && B.job && B.job.urgent && !B.job.urgent.late) B.job.urgent.t0 += now() - hiddenAt;
     hiddenAt = 0;
   });
-  G.ui = { B, C, ACT, enterBench, hitTest, drawDevice, startCustomer, startBuyer, storeSheet, goBack, view: () => ({ W, H, scene, K }), frameError: () => frame.err || null };
+  G.ui = { B, C, ACT, CAST, enterBench, hitTest, drawDevice, startCustomer, startBuyer, storeSheet, goBack, view: () => ({ W, H, scene, K }), frameError: () => frame.err || null };
 })();
 
 /* PWA: caché sin conexión cuando se sirve por HTTPS (en un visor incrustado se ignora) */
