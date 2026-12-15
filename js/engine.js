@@ -40,6 +40,7 @@
       this.tray = []; this.mistakes = []; this.spent = 0; this.testedOk = false; this.tests = 0; this.hints = 0; this.forced = {};
       this.bought = []; this.used = {}; this.rushLeft = {}; this.rush = []; // para el desglose de costes
       this.extra = null;
+      this.wrong = null; // presupuesto hecho para otra avería: {from, q0, state: hidden|found|accepted|declined|kept|cheaper, paid}
       if (opts.extra) { const ex = opts.extra, part = Array.isArray(ex.part) ? G.pick(ex.part, opts.rnd) : ex.part; this.inflict(ex, part); this.extra = { fault: ex, part, state: 'hidden', skip: false, paid: 0 }; }
     }
     inflict(f, part) {
@@ -55,6 +56,20 @@
       if (ex.fault.fix !== 'clean' && p.defectLevel !== 0) return false;
       // a la vista en el aparato, o en la mano al sacar la pieza
       if ((this.visible(ex.part) && this.st[ex.part].on) || this.tray.some((it) => it.part === ex.part && !it.isNew)) { ex.state = 'found'; return true; }
+      return false;
+    }
+    /* Presupuesto equivocado: ¿ya se ve cuál era la avería de verdad? (a la vista, o en la mano al sacar la pieza;
+       midiendo o con la cámara térmica lo descubre act()) */
+    spotWrong() {
+      const wr = this.wrong; if (!wr || wr.state !== 'hidden') return false;
+      const id = this.target, p = this.P[id], pd = this.st[id].pads, cracked = pd ? pd.filter((x) => x === 'cracked').length : 0;
+      if (this.fault.fix === 'reflow') { // al repasar una soldadura agrietada ya sabes que la avería era esa
+        if (wr.cracked0 == null) wr.cracked0 = cracked;
+        if (cracked < wr.cracked0) { wr.state = 'found'; return true; }
+        return false;
+      }
+      if (this.fault.fix !== 'clean' && p.defectLevel !== 0) return false;
+      if ((this.visible(id) && this.st[id].on) || this.tray.some((it) => it.part === id && !it.isNew)) { wr.state = 'found'; return true; }
       return false;
     }
     // qué se hace con ella: accepted (el cliente paga más), gift (gratis), declined / ignored (se queda como está), quoted (entra en el presupuesto)
@@ -118,7 +133,10 @@
     /* Acción con herramienta sobre una pieza. Devuelve {ok,msg,sfx} o {hold:{dur,mode,sfx,commit(frac)}} */
     act(tool, id, padIdx) {
       const p = this.P[id], s = this.st[id], J = this;
-      const ex = this.extra, reveal = (bad) => { if (bad && ex && ex.state === 'hidden' && ex.part === id) ex.state = 'found'; };
+      const ex = this.extra, wr = this.wrong, reveal = (bad) => {
+        if (bad && ex && ex.state === 'hidden' && ex.part === id) ex.state = 'found';
+        if (bad && wr && wr.state === 'hidden' && id === J.target) wr.state = 'found'; // no era lo presupuestado: aquí está la avería de verdad
+      };
       if (tool === 'multimeter') {
         const m = this.meter(id);
         if (m) reveal(m.bad);
@@ -203,6 +221,7 @@
       if (!free) this.spent = G.cents(this.spent + p.price);
       this.bought.push({ part: id, price: free ? 0 : p.price, free: !!free });
       this.tray.push({ part: id, faulty: false, isNew: true });
+      if (this.wrong && this.wrong.state === 'hidden' && id === this.target) this.wrong.state = 'found'; // pides el recambio de la avería real: ya sabes que era otra
       return { ok: true, sfx: 'buy', msg: free ? 'Del almacén: ' + p.name + '.' : 'Recambio pedido: ' + p.name + ' (' + G.eur(p.price) + ').' };
     }
     /* Fungibles: lo pedido con urgencia en este encargo ya se ha cobrado entero, así que se gasta primero

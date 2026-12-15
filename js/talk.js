@@ -89,6 +89,10 @@
 
   /* ---------- segunda avería, compradores y venta cruzada ---------- */
   T.extraYes = ['Ya que está abierto, arréglalo todo.', 'Uf… Vale, hazlo. Mejor ahora que dentro de un mes.', 'Gracias por avisar. Adelante con las dos cosas.', 'Si hay que hacerlo, se hace. Dale.'];
+  // no era la avería que presupuestaste: le llamas para cambiar el precio
+  T.wrongYes = ['Vaya… Bueno, si es eso, arréglalo.', 'Pues si no hay otra, adelante. Gracias por llamar.', 'Mejor que me lo digas antes. Hazlo.', 'Vale, pero que quede bien, ¿eh?'];
+  T.wrongNo = ['¿Ahora me dices otro precio? No, eso no lo pago.', 'Me dijiste otra cosa. Por más no me interesa.', 'Uf, no. Por ese dinero me compro otro.', 'Lo que hablamos, y si no, me lo llevo como está.'];
+  T.returned = ['Pues nada, me lo llevo así. Gracias por avisar, al menos.', 'Lo pensaré con calma. Gracias por ser claro.', 'Por ese precio prefiero dejarlo. Gracias igualmente.'];
   T.extraNo = ['No, no. Solo lo que hablamos.', 'Eso ya lo miraré otro día. Arregla lo primero.', '¿Más dinero? Ni hablar: lo acordado y ya.', 'Déjalo como está, con lo otro me vale.'];
   T.buyAsk = ['Hola, ¿tenéis {n}?', 'Buenas. Busco {n}, ¿te queda?', 'Me han dicho que aquí vendéis {n}.', 'Una pregunta rápida: ¿tienes {n}?', 'Vengo solo a por {n}, si tienes.'];
   T.buyThanks = ['¡Justo lo que buscaba! Gracias.', 'Perfecto, me lo llevo.', 'Qué bien, me ahorras ir al centro comercial.', 'Genial. Toma, cóbrate.'];

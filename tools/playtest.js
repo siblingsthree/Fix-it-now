@@ -80,6 +80,25 @@ const server = http.createServer((req, res) => {
   });
   pairs.bad.forEach((x) => { fail++; console.log('FALLO segunda avería', x); });
   console.log('segunda avería: ' + (pairs.n - pairs.bad.length) + '/' + pairs.n + ' combinaciones resueltas');
+  // presupuesto hecho para otra avería del mismo síntoma: al reparar la de verdad, el juego siempre se da cuenta (y te deja avisar)
+  const wrongs = await page.evaluate(() => {
+    const G = window.G, all = G.tools.map((t) => t.id), out = { n: 0, bad: [] }, grp = {};
+    G.faults.forEach((f) => { if (f.grp) (grp[f.grp] = grp[f.grp] || []).push(f); });
+    for (const k in grp) for (const real of grp[k]) for (const guess of grp[k]) {
+      if (real === guess) continue; out.n++;
+      const job = new G.Job(real, { quote: guess.price }); job.wrong = { from: guess, q0: guess.price, state: 'hidden', paid: 0 };
+      job.spotWrong(); let found = job.wrong.state === 'found', n = 0, done = false;
+      while (!done && n++ < 500) {
+        const st = job.solve(all), r = G.runStep(job, st); job.spotWrong();
+        if (job.wrong.state === 'found') found = true;
+        if (r.done) done = true; else if (!r.ok) break;
+      }
+      if (!found || !done) out.bad.push([real.id, 'presupuestado como', guess.id, found ? 'detectado' : 'NO detectado', done ? 'resuelto' : 'sin resolver'].join(' · '));
+    }
+    return out;
+  });
+  wrongs.bad.forEach((x) => { fail++; console.log('FALLO presupuesto equivocado', x); });
+  console.log('presupuesto equivocado: ' + (wrongs.n - wrongs.bad.length) + '/' + wrongs.n + ' casos en los que se descubre la avería real al repararla');
 
   // ---------- 2. flujo real con toques ----------
   await shot('01-intro');
@@ -108,6 +127,8 @@ const server = http.createServer((req, res) => {
     await page.evaluate(() => { window.G.ui.C.result = null; });
     while (n++ < 400) {
       // la hoja de la segunda avería salta en cuanto se ve la pieza, aunque la reparación principal siga a medias
+      // presupuestaste otra avería y ya se ve la de verdad: el bot la hace por lo pactado
+      if (await page.locator('[data-act="wrong"][data-arg="keep"]').first().isVisible().catch(() => false)) { await page.click('[data-act="wrong"][data-arg="keep"]'); await page.waitForTimeout(120); continue; }
       if (await page.locator('[data-act="extra"]').first().isVisible().catch(() => false)) { await page.click('[data-act="extra"][data-arg="' + (how || 'gift') + '"]'); await page.waitForTimeout(120); continue; }
       const { st, pt, text } = await stepInfo();
       if (st.tool) { const sel = '.tool[data-arg="' + st.tool + '"]'; if (!(await page.$(sel))) { console.log('FALLO UI: falta herramienta', st.tool); fail++; return; } await page.click(sel); }

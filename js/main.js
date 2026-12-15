@@ -486,7 +486,7 @@
     let h = '<h2>' + esc(dev.name) + '</h2><p class="muted">Síntoma: «' + esc(sh.sym) + '»</p>' + tipBox(cands.length > 1 && !g ? 'doubt' : 'quote') +
       '<h3>Tu valoración</h3><p>' + esc(C.diag ? 'Lo has abierto: presupuesta lo que has visto dentro.' : sh.diag) + '</p>';
     if (!g) {
-      h += '<h3>¿Qué avería presupuestas?</h3><p class="muted">' + (C.diag ? 'Elige la que has encontrado.' : 'Sin abrirlo no hay certeza. Si te quedas corto, la diferencia la pones tú.') + '</p>';
+      h += '<h3>¿Qué avería presupuestas?</h3><p class="muted">' + (C.diag ? 'Elige la que has encontrado.' : 'Sin abrirlo no hay certeza. Si era otra avería, tendrás que llamar al cliente (puede negarse) o poner tú la diferencia.') + '</p>';
       cands.forEach((x) => {
         const miss = missingTools(x);
         h += '<div class="row"><div class="txt"><b>' + esc(G.causeName(x)) + '</b><span>Precio justo ' + x.price + ' € · recambio ' + G.eur(G.partCost(x)) +
@@ -581,23 +581,26 @@
     leave(nextOrDay);
   }
   ACT.bench = () => { const job = C.job || new G.Job(C.fault, { extra: C.extra }); C.job = null; job.quote = C.quote; job.symShown = (C.shown || C.fault).sym; job.guess = C.guess; C.phase = 'work';
+    if (job.guess && job.guess !== job.fault.id && job.quote > 0) job.wrong = { from: G.faultById(job.guess), q0: job.quote, state: 'hidden', paid: 0 };
     if (C.urgent) { const probe = new G.Job(C.fault, {}); let n = 0; while (n < 300 && !G.runStep(probe, probe.solve(G.tools.map((t) => t.id))).done) n++; job.urgent = { limit: 35 + n * 5, t0: now(), late: false }; }
     enterBench(job); };
 
   function afterJob(job, abandoned) {
-    const s = st(), r = abandoned ? { works: false, stars: 0, mistakes: [], missingScrews: 0, pay: 0, tip: 0, spent: job.spent, net: -job.spent, rep: -1, abandoned: true } : job.result();
+    const returned = abandoned === 'returned'; if (returned) abandoned = false;
+    const s = st(), r = returned ? { works: false, stars: 0, mistakes: [], missingScrews: 0, pay: 0, tip: 0, spent: job.spent, net: -job.spent, rep: 0, returned: true }
+      : abandoned ? { works: false, stars: 0, mistakes: [], missingScrews: 0, pay: 0, tip: 0, spent: job.spent, net: -job.spent, rep: -1, abandoned: true } : job.result();
     if (r.works && C.level === 'low') r.rep += 1;
     if (job.urgent && r.pay > 0) { const plain = Math.round(r.pay / G.rushMul()); if (job.urgent.late || (now() - job.urgent.t0) / 1000 > job.urgent.limit) { r.late = true; r.pay = plain; r.tip = 0; } else r.rush = r.pay - plain; }
     const ret = C.ret, first = s.tutorial && s.done === 0;
     if (ret) { C.ret = null; r.warranty = true; r.pay = 0; r.tip = 0; if (r.works) r.rep = 0; else { r.refund = ret.paid; r.rep = -3; } } // garantía: no se cobra; si falla, se reembolsa
     scene = 'counter'; $('#benchUI').classList.add('hidden'); $('#counterUI').classList.remove('hidden'); $('#hud').classList.remove('hidden');
-    C.phase = 'deliver'; C.result = r; C.mood = r.works ? (r.stars >= 4 ? 'happy' : 'neutral') : 'angry'; btns([]);
+    C.phase = 'deliver'; C.result = r; C.mood = r.works ? (r.stars >= 4 ? 'happy' : 'neutral') : returned ? 'neutral' : 'angry'; btns([]);
     C.pay = { job, r, abandoned, first, revAdj: r.late ? -1 : 0 };
     const doneLine = () => (r.warranty ? G.pick(r.works ? TK.backFixed : TK.backRefund)
-      : G.pick(abandoned ? TK.done.abandoned : !r.works ? TK.done.broken : r.late ? TK.late : r.tip ? TK.done.perfect : r.stars >= 3 ? TK.done.good : TK.done.sloppy));
+      : G.pick(returned ? TK.returned : abandoned ? TK.done.abandoned : !r.works ? TK.done.broken : r.late ? TK.late : r.tip ? TK.done.perfect : r.stars >= 3 ? TK.done.good : TK.done.sloppy));
     const debt = C.debt, pers = C.cust.pers;
     if (!r.works || r.warranty || first || r.pay <= 0) { // nada que cobrar (o primer encargo guiado)
-      bubble(C.cust.name, doneLine()); G.sfx(r.works ? 'coin' : 'fail'); setTimeout(finishJob, 900); return;
+      bubble(C.cust.name, doneLine()); G.sfx(r.works ? 'coin' : r.returned ? 'tap' : 'fail'); setTimeout(finishJob, r.returned ? 1600 : 900); return;
     }
     if (debt) { // le fiaste y le has reparado otra cosa: ahora se ve de qué pasta está hecho
       C.debt = null;
@@ -668,9 +671,9 @@
     r.cost = job.costs(); r.real = G.cents(r.net - r.cost.consVal); // beneficio real: también cuenta lo gastado del cajón
     s.dayParts = G.cents((s.dayParts || 0) + r.cost.partsVal + r.cost.rushVal); s.dayCons = G.cents((s.dayCons || 0) + r.cost.consVal);
     s.stock = s.stock || {}; r.stocked = job.leftovers().map((id) => { const k = job.dev.id + ':' + id; s.stock[k] = (s.stock[k] || 0) + 1; return job.P[id].name; });
-    if (job.guess && job.guess !== job.fault.id) r.misdiag = [G.causeName(G.faultById(job.guess)), G.causeName(job.fault)];
+    if (job.guess && job.guess !== job.fault.id) r.misdiag = [G.causeName(G.faultById(job.guess)), G.causeName(job.fault), job.wrong ? job.wrong.state : '', job.wrong ? job.wrong.paid : 0];
     if (r.warranty) r.review = addReview(r.works ? 3 : 1, G.pick(r.works ? TK.review.back3 : TK.review.back1));
-    else if (!P.first) {
+    else if (!P.first && !r.returned) {
       let rs = abandoned ? 2 : !r.works ? 1 : r.stars >= 5 ? 5 : Math.max(2, r.stars), txt = null;
       if (r.works && C.level === 'low') { rs = Math.min(5, rs + 1); if (rs === 5 && Math.random() < 0.5) txt = G.pick(TK.review.cheap); }
       if (r.works && C.level === 'high') { rs = Math.max(1, rs - 1); if (rs >= 3 && Math.random() < 0.5) txt = G.pick(TK.review.pricey); }
@@ -720,7 +723,7 @@
   }
   function resultSheet(r, firstWin) {
     const stars = '★'.repeat(r.stars) + '<i>' + '★'.repeat(5 - r.stars) + '</i>';
-    let h = '<h2>' + (r.warranty ? (r.works ? 'Garantía resuelta' : 'Garantía fallida') : r.abandoned ? 'Encargo abandonado' : r.works ? 'Reparación entregada' : 'Reparación fallida') + '</h2><div class="stars">' + stars + '</div>' + tipBox('result');
+    let h = '<h2>' + (r.warranty ? (r.works ? 'Garantía resuelta' : 'Garantía fallida') : r.abandoned ? 'Encargo abandonado' : r.returned ? 'Devuelto sin reparar' : r.works ? 'Reparación entregada' : 'Reparación fallida') + '</h2>' + (r.returned ? '' : '<div class="stars">' + stars + '</div>' + tipBox('result'));
     if (r.mistakes.length || r.missingScrews) {
       h += '<h3>Fallos</h3>' + r.mistakes.map((m) => '<p class="neg">• ' + esc(m) + '</p>').join('') +
         (r.missingScrews ? '<p class="neg">• Te han sobrado ' + r.missingScrews + ' tornillo' + (r.missingScrews > 1 ? 's' : '') + '</p>' : '');
@@ -741,7 +744,9 @@
     if (r.forgiven) h += '<p class="muted">La pulsera antiestática te ha perdonado un error.</p>';
     if (r.newRegular) h += '<p class="pos">' + esc(r.newRegular) + ' se hace cliente habitual: volverá, regatea menos y nunca te la juega al pagar.</p>';
     if (r.lostRegular) h += '<p class="neg">Has perdido a ' + esc(r.lostRegular) + ' como cliente habitual.</p>';
-    if (r.misdiag) h += '<p class="muted">Presupuestaste «' + esc(r.misdiag[0]) + '» y era «' + esc(r.misdiag[1]) + '».</p>';
+    if (r.misdiag) h += r.misdiag[2] === 'accepted' ? '<p class="pos">Presupuestaste «' + esc(r.misdiag[0]) + '» y era «' + esc(r.misdiag[1]) + '»: avisaste y aceptó pagar ' + G.eur(r.misdiag[3]) + ' más (ya incluido).</p>'
+      : r.returned ? '<p class="muted">Presupuestaste «' + esc(r.misdiag[0]) + '» y era «' + esc(r.misdiag[1]) + '». No quiso pagar la diferencia y se lo lleva como vino: no cobras, pero tampoco pierdes fama.</p>'
+      : '<p class="muted">Presupuestaste «' + esc(r.misdiag[0]) + '» y era «' + esc(r.misdiag[1]) + '»' + (r.misdiag[2] === 'kept' ? ': lo hiciste por lo pactado.' : '.') + '</p>';
     if (r.card) h += '<p class="muted">Pagó con tarjeta: importe exacto.</p>';
     const sec = r.second;
     if (sec) h += sec.state === 'accepted' ? '<p class="pos">Segunda avería (' + esc(sec.name) + '): el cliente aceptó ampliar ' + G.eur(sec.paid) + ' (ya incluido).</p>'
@@ -1322,6 +1327,7 @@
   }
   /* ---------- segunda avería: al dar con ella, tú decides ---------- */
   function checkExtra() {
+    if (checkWrong()) return;
     const job = B.job, ex = job && job.extra; if (!ex) return;
     job.spot(); if (ex.state !== 'found') return;
     const s = st(); s.found = (s.found || 0) + 1; G.saveState(); G.sfx('bell');
@@ -1329,6 +1335,47 @@
     if (job.quote <= 0) { job.decide('gift'); toast('Además: ' + G.causeName(ex.fault) + '. En garantía, va incluida.', 'good'); return; }
     extraSheet();
   }
+  /* ---------- no era lo presupuestado: al dar con la avería de verdad, avisas o lo asumes ---------- */
+  // lo justo por la avería real, en proporción a lo que aceptó por la otra (respeta el precio amigo, el caro o el regateo)
+  function wrongPrice() {
+    const job = B.job, wr = job.wrong, base = (f) => f.price * (1 + G.mastBonus(f.dev)) * G.evPay(f);
+    return Math.max(wr.q0, Math.round(wr.q0 * base(job.fault) / base(wr.from)));
+  }
+  function checkWrong() {
+    const job = B.job, wr = job && job.wrong; if (!wr) return false;
+    job.spotWrong(); if (wr.state !== 'found' && wr.state !== 'declined') return false;
+    if (wr.state === 'found' && wrongPrice() <= wr.q0) { // la real sale igual o más barata: no hace falta llamar
+      wr.state = 'cheaper'; toast('No era «' + G.causeName(wr.from) + '»: es «' + G.causeName(job.fault) + '». Te sale por lo presupuestado.', 'good'); return false;
+    }
+    if (wr.state === 'found') { G.sfx('bell'); wrongSheet(); } else wrongNoSheet();
+    return true;
+  }
+  function wrongSheet() {
+    const job = B.job, wr = job.wrong, price = wrongPrice(), up = price - wr.q0;
+    sheet('<h2>No era lo que presupuestaste</h2><p>Presupuestaste <b>' + esc(G.causeName(wr.from)) + '</b>, pero la avería es <b>' + esc(G.causeName(job.fault)) + '</b>.</p>' +
+      '<p class="muted">Repararla vale ' + G.eur(price) + ' (recambio: ' + G.eur(G.partCost(job.fault)) + '). El cliente aceptó ' + G.eur(wr.q0) + '.</p>' +
+      '<button class="big" data-act="wrong" data-arg="call">Avisar al cliente: subir a ' + G.eur(job.quote + up) + '</button>' +
+      '<button class="big alt" data-act="wrong" data-arg="keep">Repararla por lo pactado (la diferencia la pones tú)</button>' +
+      '<p class="muted">Si avisas, puede decir que no: entonces eliges entre hacerlo por lo pactado o devolvérselo sin reparar.</p>');
+  }
+  function wrongNoSheet() {
+    sheet('<h2>No quiere pagar más</h2><p>«' + esc(B.job.wrong.no) + '»</p>' +
+      '<button class="big" data-act="wrong" data-arg="keep">Repararla por lo pactado (' + G.eur(B.job.wrong.q0) + ')</button>' +
+      '<button class="big alt" data-act="wrong" data-arg="return">Devolvérselo sin reparar</button>' +
+      '<p class="muted">Si se lo devuelves, no cobras nada pero tampoco pierdes fama. Los recambios que no hayas montado van al almacén.</p>');
+  }
+  ACT.wrong = (how) => {
+    const job = B.job, wr = job && job.wrong; if (!wr || (wr.state !== 'found' && wr.state !== 'declined')) return;
+    sheetBack = null; closeSheet();
+    if (how === 'call' && wr.state === 'found') {
+      const cu = C.cust || {}, up = wrongPrice() - wr.q0;
+      const p = G.clamp(0.66 + (cu.gen || 0) + (cu.reg ? 0.15 : 0) + (C.level === 'low' ? 0.1 : C.level === 'high' ? -0.2 : 0), 0.25, 0.95);
+      if (Math.random() < p) { wr.state = 'accepted'; wr.paid = up; job.quote = G.cents(job.quote + up); G.sfx('coin'); toast('«' + G.pick(TK.wrongYes) + '» +' + G.eur(up), 'good'); }
+      else { wr.state = 'declined'; wr.no = G.pick(TK.wrongNo); G.sfx('err'); wrongNoSheet(); return; }
+    } else if (how === 'return' && wr.state === 'declined') { afterJob(job, 'returned'); return; }
+    else { wr.state = 'kept'; toast('Lo reparas por lo pactado: la diferencia corre de tu cuenta.'); }
+    benchTitle(); renderTray(); refreshGuide(); checkExtra();
+  };
   const extraPrice = () => Math.round(B.job.extra.fault.price * (B.job.urgent ? G.rushMul() : 1));
   function extraSheet() {
     const job = B.job, f = job.extra.fault, price = extraPrice();
