@@ -43,6 +43,7 @@
     extra: ['Me lo diste por bueno y a los tres días: «{sym}». En otro sitio me dicen que eso ya estaba así cuando lo abriste. ¿No lo viste?', 'Arreglaste una cosa y te callaste otra. Ahora: «{sym}». Eso se avisa.', 'Dos días. Dos. Y ahora «{sym}». Me dicen que se veía a simple vista al abrirlo.'],
     damage: ['Desde que me lo devolviste hacía cosas raras, y ahora: «{sym}». Aquí dentro hay algo chamuscado.', 'Me lo diste "arreglado" y con una pieza marcada. Ha acabado de romperse: «{sym}».', 'Ya me pareció que algo crujía. Pues se ha roto del todo: «{sym}».']
   };
+  T.back.helper = ['Me lo arregló tu aprendiz y ha durado dos días. Otra vez: «{sym}».', 'Lo que hizo el chaval no ha aguantado: «{sym}». Esta vez lo quiero hecho por ti.', 'Pagué un arreglo y me llevé una chapuza del aprendiz. Otra vez lo mismo: «{sym}».'];
   T.backFixed = ['Bueno. Esta vez parece que sí. Gracias por dar la cara.', 'Vale, ahora funciona. Pero me has hecho venir dos veces.', 'Al menos lo has arreglado sin cobrarme. Algo es algo.'];
   T.backRefund = ['Es lo mínimo. No pienso volver.', 'Pues el dinero y adiós muy buenas.', 'Gracias por nada. Que conste que lo voy a contar.'];
 
@@ -122,6 +123,16 @@
     pricey: ['Buen arreglo, pero se sube a la parra con los precios.', 'Funciona, sí. Pero menudo sablazo.'],
     shop: ['Tenían justo lo que buscaba y sin tener que ir al centro.', 'Además de arreglar, venden cosas útiles. Muy apañado.', 'Entré a por un cable y salí encantado con el trato.'],
     honest: ['Encontró otro fallo, me avisó y no me cobró de más. Honradez de la buena.', 'Me arregló una segunda cosa sin cobrarla. Así se gana a un cliente.']
+  };
+  T.review.helperOk = ['Me lo arregló el aprendiz, y bien. Buen equipo.', 'Lo hizo el chico nuevo y sin pegas. Se nota que le enseñan.'];
+  T.review.helperBad = ['Se lo dejaron al aprendiz y me lo devolvió roto. No vuelvo.', 'El dueño ni lo miró: lo hizo el chaval y lo ha dejado peor.', 'Lo llevé a arreglar y practicaron con él. Roto del todo.'];
+  /* ---------- el aprendiz ---------- */
+  T.helperLeave = ['Vale, pues se lo dejo al chaval. Luego me paso a por él.', '¿El aprendiz? Bueno… mientras funcione. Vuelvo más tarde.', 'Sin problema. Lo recojo cuando esté.'];
+  T.helperSay = {
+    ok: ['Hecho, jefe. Ha pagado y se ha ido tan contento.', 'Listo. Este ya me lo sé de memoria.', 'Entregado. Lo he probado dos veces antes de cerrarlo.', 'Ya está, jefe. Sin un tornillo de más.'],
+    wrong: ['Jefe, el parte decía “{was}” y no es eso: es “{is}”. No me he atrevido a tocarlo.', 'No era “{was}”, era “{is}”. Eso no estaba presupuestado, así que se lo he devuelto tal cual.'],
+    fixed: ['El parte decía “{was}”, pero era “{is}”. Lo he arreglado por lo pactado.', 'No era “{was}”, jefe: “{is}”. Ya está hecho, al precio que le dijiste.'],
+    broken: ['Jefe… se me ha ido la mano y ya no tiene arreglo.', 'Lo he montado y no enciende. Antes al menos hacía algo. Lo siento.', 'Algo ha hecho «crac» al abrirlo. Se lo he tenido que devolver roto.']
   };
   T.review.regular = ['Vuelvo siempre. Por algo será.', 'Mi taller de confianza desde hace tiempo.', 'Ya ni pregunto precio en otro sitio.'];
   G.rating = (s) => { const r = (s.reviews || []).slice(-10); return r.length ? r.reduce((a, x) => a + x.s, 0) / r.length : null; };

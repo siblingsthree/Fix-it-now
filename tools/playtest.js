@@ -2,6 +2,7 @@
 // 1) resuelve todas las averías con el solucionador (sin atascos, sin errores)
 // 2) juega el encargo tutorial con toques reales y hace capturas de cada aparato
 // 3) repara cada avería con toques reales; 4) encargos con segunda avería oculta; 5) tienda, local y compradores
+// 7) el aprendiz: pasarle un encargo, que no gaste turno, entrega, rotura y chapuza que vuelve en garantía
 // 6) manual de taller, cubeta de ultrasonidos con la placa fuera, lecciones de los primeros días, equilibrio y duración (maestría, parte del día, decoración)
 const { chromium, devices } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -99,6 +100,23 @@ const server = http.createServer((req, res) => {
   });
   wrongs.bad.forEach((x) => { fail++; console.log('FALLO presupuesto equivocado', x); });
   console.log('presupuesto equivocado: ' + (wrongs.n - wrongs.bad.length) + '/' + wrongs.n + ' casos en los que se descubre la avería real al repararla');
+
+  // el aprendiz: resuelve con sus recambios todo lo que se le puede pasar, nunca pierde dinero en una entrega buena y con oficio falla menos
+  const helperChk = await page.evaluate(() => {
+    const G = window.G, all = G.tools.map((t) => t.id), out = { n: 0, bad: [] }, at = (n) => ({ tools: all, helperOk: n, local: 2 });
+    G.faults.forEach((f) => {
+      const lv = [0, 4, 12].map((n) => G.helperCan(f, at(n))), rk = [0, 4, 12].map((n) => G.helperRisk(f, at(n)));
+      if (f.tier > 3) { if (lv.some(Boolean)) out.bad.push(f.id + ': nivel ' + f.tier + ' y se le puede pasar'); return; }
+      out.n++;
+      if (!lv[2] || (f.tier <= 2 && !lv[0]) || (f.tier === 3 && lv[0])) out.bad.push(f.id + ': niveles ' + lv);
+      if (!(rk[0] > rk[1] && rk[1] > rk[2] && rk[2] > 0 && rk[0] < 0.5)) out.bad.push(f.id + ': riesgos ' + rk);
+      const j = new G.Job(f, {}); let n = 0, done = false; while (n++ < 300 && !(done = G.runStep(j, j.solve(all)).done));
+      if (!done) out.bad.push(f.id + ': no lo termina'); else if (j.spent >= Math.round(f.price * 0.8)) out.bad.push(f.id + ': los recambios (' + j.spent + ') se comen el precio de amigo');
+    });
+    return out;
+  });
+  helperChk.bad.forEach((x) => { fail++; console.log('FALLO aprendiz', x); });
+  console.log('aprendiz: ' + (helperChk.n - helperChk.bad.length) + '/' + helperChk.n + ' averías que se le pueden pasar las resuelve con margen; las de soldadura, nunca');
 
   // ---------- 2. flujo real con toques ----------
   await shot('01-intro');
@@ -519,6 +537,78 @@ const server = http.createServer((req, res) => {
   await page.reload(); await page.waitForTimeout(1600); dv = await dayView();
   if (!dv.endday || dv.cust) dayFail('al abrir la app con el día terminado entra un cliente ' + JSON.stringify(dv));
   console.log('fin del día: ni dobles toques ni despedidas tardías cortan al cliente; con el día cerrado no entra nadie');
+
+  // l) el aprendiz, en el mostrador: pasarle un encargo no gasta turno; entrega dos clientes después; a veces lo rompe o hace una chapuza que vuelve
+  const hFail = (m) => { fail++; console.log('FALLO aprendiz:', m); };
+  const hv = () => page.evaluate(() => { const G = window.G, s = G.state, C = G.ui.C, open = !document.querySelector('#modal').classList.contains('hidden');
+    return { money: s.money, rep: s.rep, served: s.served, day: s.dayServed, jobs: (s.helperJobs || []).length, ok: s.helperOk || 0, bad: s.helperBad || 0, sum: s.dayHelper || 0, reviews: (s.reviews || []).length, pend: (s.pending || []).map((p) => p.cause), phase: C.phase,
+      btns: [...document.querySelectorAll('#counterBtns button')].map((e) => e.dataset.act + (e.disabled ? ':off' : '')), chip: (document.querySelector('#counterBtns .hchip') || {}).textContent || '', h2: open ? (document.querySelector('#sheet h2') || {}).textContent : '', sheet: open ? document.querySelector('#sheet').innerText : '' }; });
+  // un cliente con esa avería y el presupuesto justo ya aceptado
+  const hCust = (id, more) => page.evaluate(([id, more]) => { const G = window.G, C = G.ui.C; G.ui.ACT.close(); C.cust = null; C.phase = 'idle'; G.ui.startCustomer();
+    C.fault = G.faultById(id); C.shown = C.fault; C.extra = null; C.urgent = !!more.urgent; C.debt = null; C.ret = null; C.guess = id; C.job = null; C.diag = false; C.phase = 'quote';
+    const r = Math.random; Math.random = () => 0; G.ui.ACT.quote('fair'); Math.random = r; }, [id, more || {}]);
+  const hSheet = () => page.waitForFunction(() => /aprendiz/i.test((document.querySelector('#sheet h2') || {}).textContent || '') && !document.querySelector('#modal').classList.contains('hidden'), null, { timeout: 9000 }).catch(() => hFail('no sale el parte del aprendiz'));
+  await page.evaluate(() => { const G = window.G, s = G.state; G.ui.ACT.close(); s.tutorial = false; s.tools = G.tools.map((t) => t.id); s.local = 2; s.rep = 90; s.money = 500; s.svc = []; s.pending = []; s.regulars = []; s.reviews = [];
+    s.helperJobs = []; s.helperOk = 0; s.helperBad = 0; s.dayCap = 40; s.dayServed = 0; s.dayBuyers = 99; s.dayHelper = 0; s.dayHelperN = 0; s.ev = null; });
+  await hCust('tower-fan'); let h0 = await hv();
+  if (h0.btns.join() !== 'bench') hFail('sin aprendiz contratado sale otro botón: ' + h0.btns);
+  await page.click('#btnStore'); await page.click('.tab[data-arg="local"]'); await page.waitForTimeout(150); const hm = (await hv()).money;
+  await page.click('#sheet [data-act="svc"][data-arg="helper"]'); await page.waitForTimeout(200); h0 = await hv(); await shot('aprendiz-contratado');
+  if (!/Aprendiz contratado/.test(h0.h2) || Math.abs(hm - h0.money - 150) > 0.01) hFail('contratarlo no abre su ficha o no cobra 150 € ' + JSON.stringify([h0.h2, hm, h0.money]));
+  await page.click('#sheet [data-act="close"]'); await page.waitForTimeout(150); h0 = await hv();
+  if (!/Tienda/.test(h0.h2) || !/Aprendiz novato · 0 entregas/.test(h0.sheet)) hFail('tras la ficha no vuelve a la Tienda con su estado');
+  // l1) encargo sencillo: aparece el botón con su riesgo; se lo paso con un toque y el cliente no gasta turno
+  await hCust('tower-fan'); h0 = await hv(); await shot('aprendiz-boton');
+  if (h0.btns.join() !== 'helperinfo,bench,helper' || !/libre/.test(h0.chip)) hFail('botones con el aprendiz libre: ' + h0.btns + ' · ' + h0.chip);
+  await page.click('#counterBtns [data-act="helper"]'); await page.waitForFunction((n) => window.G.state.served > n, h0.served, { timeout: 6000 }); let h1 = await hv();
+  if (h1.jobs !== 1 || h1.served !== h0.served + 1 || h1.day !== h0.day) hFail('pasarle el encargo: ' + JSON.stringify([h1.jobs, h1.served - h0.served, h1.day - h0.day]));
+  // l2) ocupado: el botón sale apagado; lo que no es para él (nivel 3 de novato, urgencias) no se ofrece
+  await hCust('laptop-dust'); h1 = await hv(); await shot('aprendiz-ocupado');
+  if (!h1.btns.includes('helper:off') || !/en 2 clientes/.test(h1.chip)) hFail('con un encargo entre manos: ' + h1.btns + ' · ' + h1.chip);
+  await page.click('#counterBtns [data-act="helperinfo"]'); await page.waitForTimeout(150); let hi = await hv(); await shot('aprendiz-ficha');
+  if (!/Tu aprendiz/.test(hi.h2) || !/en 2 clientes/.test(hi.sheet)) hFail('su ficha no enseña el encargo en curso');
+  await hCust('phone-battery'); hi = await hv(); if (hi.btns.some((x) => /^helper(:|$)/.test(x))) hFail('de novato se le puede pasar un móvil');
+  await page.evaluate(() => { window.G.state.helperJobs[0].due += 50; }); // que no entregue mientras se comprueban los botones
+  await page.evaluate(() => { const s = window.G.state, j = s.helperJobs; s.helperJobs = []; window.__hj = j; });
+  await hCust('tower-fan', { urgent: true }); hi = await hv(); if (hi.btns.some((x) => /^helper(:|$)/.test(x))) hFail('se le puede pasar una urgencia');
+  await page.evaluate(() => { const s = window.G.state; s.helperJobs = window.__hj; s.helperJobs[0].due = s.served; });
+  // l3) entrega buena: presupuesto (el que tocase: la maestría del aparato lo sube) menos recambio, sin propina, y cuenta en el resumen del día
+  const hq = await page.evaluate(() => window.G.state.helperJobs[0].quote - 8);
+  h0 = await hv(); await page.evaluate(() => { const G = window.G, C = G.ui.C; window.__r = Math.random; Math.random = () => 0.99; C.phase = 'quote'; G.ui.ACT.decline(); });
+  await hSheet(); await page.evaluate(() => { Math.random = window.__r; }); h1 = await hv(); await shot('aprendiz-entrega');
+  if (h1.jobs !== 0 || h1.ok !== 1 || Math.abs(h1.money - h0.money - hq) > 0.01 || h1.sum !== hq || !h1.sheet.includes('+' + hq + ' €')) hFail('entrega buena: presupuesto menos 8 € de recambio = ' + hq + ' → ' + JSON.stringify([h1.jobs, h1.ok, h1.money - h0.money, h1.sum]));
+  await page.click('#sheet [data-act="helperok"]'); await page.waitForTimeout(150);
+  // l4) lo rompe: no se cobra, se pierde el recambio, −1 de fama y reseña de 1 ★
+  const hRoll = (id, x) => page.evaluate(([id, x]) => { const G = window.G, s = G.state, f = G.faultById(id); s.helperJobs = [{ cust: { name: 'Prueba', look: G.ui.CAST[0].look, pers: 'majo', gen: 0 }, dev: f.dev, fault: f.id, quote: f.price, level: 'fair', due: s.served }];
+    const r = Math.random; Math.random = () => x; const rows = G.ui.helperDone(false); Math.random = r; return rows.map((q) => [q.out, q.net]); }, [id, x]);
+  h0 = await hv(); let hr = await hRoll('tower-fan', 0.01); h1 = await hv();
+  if (hr.join() !== 'broken,-8' || h1.bad !== 1 || h1.rep !== h0.rep - 1 || h1.reviews !== h0.reviews + 1 || Math.abs(h0.money - h1.money - 8) > 0.01) hFail('rotura: ' + JSON.stringify([hr, h1.bad, h1.rep - h0.rep, h1.reviews - h0.reviews, h1.money - h0.money]));
+  // l5) chapuza: se cobra como buena y el cliente vuelve en garantía culpando al aprendiz
+  h0 = await hv(); hr = await hRoll('laptop-dust', 0.2); h1 = await hv();
+  if (hr.join() !== 'sloppy,24' || !h1.pend.includes('helper') || h1.reviews !== h0.reviews) hFail('chapuza: ' + JSON.stringify([hr, h1.pend]));
+  await page.evaluate(() => { const G = window.G, s = G.state, C = G.ui.C; s.pending.forEach((p) => { p.due = 0; }); C.cust = null; C.phase = 'idle'; G.ui.startCustomer(); });
+  await page.waitForFunction(() => window.G.ui.C.phase === 'return', null, { timeout: 5000 }).catch(() => hFail('la chapuza no vuelve')); h1 = await hv(); await shot('aprendiz-vuelve');
+  const hb = await page.evaluate(() => document.querySelector('#bubText').textContent);
+  if (!/aprendiz|chaval/i.test(hb) || h1.bad !== 2 || !h1.btns.includes('warranty') || !h1.btns.includes('refund')) hFail('la vuelta de la chapuza: ' + hb + ' ' + h1.btns);
+  // l7) parte equivocado: el botón no delata el fallo; de novato lo devuelve sin tocar y con oficio arregla la de verdad por lo pactado (si sabe y no pierde)
+  const hOffer = await page.evaluate(() => { const G = window.G, s = G.state, C = G.ui.C; s.pending = []; s.helperJobs = []; G.ui.ACT.close(); C.cust = null; C.phase = 'idle'; G.ui.startCustomer();
+    C.fault = G.faultById('kb-switch'); C.shown = G.faultById('kb-sticky'); C.extra = null; C.urgent = false; C.debt = null; C.ret = null; C.guess = 'kb-sticky'; C.job = null; C.diag = false; C.phase = 'quote';
+    const r = Math.random; Math.random = () => 0; G.ui.ACT.quote('fair'); Math.random = r; return [...document.querySelectorAll('#counterBtns button')].map((e) => e.dataset.act + (e.disabled ? ':off' : '')).join(); });
+  if (hOffer !== 'helperinfo,bench,helper') hFail('con el parte de una avería sencilla (aunque dentro sea soldadura) no sale el botón: ' + hOffer);
+  const hWrong = (real, guess, quote, okN) => page.evaluate(([real, guess, quote, okN]) => { const G = window.G, s = G.state, f = G.faultById(real); s.helperOk = okN;
+    s.helperJobs = [{ cust: { name: 'Prueba', look: G.ui.CAST[0].look, pers: 'majo', gen: 0 }, dev: f.dev, fault: real, guess, quote, level: 'fair', due: s.served }];
+    const m = s.money, rp = s.rep, rv = s.reviews.length, r = Math.random; Math.random = () => 0.99; const q = G.ui.helperDone(false)[0]; Math.random = r; return [q.out, q.net, G.cents(s.money - m), s.rep - rp, s.reviews.length - rv, s.helperOk - okN].join(); }, [real, guess, quote, okN]);
+  const hw = [await hWrong('tower-fan', 'tower-dust', 22, 0), await hWrong('tower-fan', 'tower-dust', 22, 4), await hWrong('tower-psu', 'tower-btn', 24, 4), await hWrong('kb-switch', 'kb-sticky', 12, 12)];
+  if (hw.join(' ') !== 'wrong,0,0,0,0,0 ok,14,14,0,0,1 wrong,0,0,0,0,0 wrong,0,0,0,0,0') hFail('parte equivocado: ' + hw.join(' '));
+  await page.evaluate(() => { const s = window.G.state; s.helperOk = 2; s.dayHelperN = 3; });
+  // l6) al cerrar el día entrega lo que tenga y sale en el resumen; con cuatro entregas ya se atreve con móviles
+  await page.evaluate(() => { const G = window.G, s = G.state, C = G.ui.C, f = G.faultById('router-dust'); s.pending = []; s.helperJobs = [{ cust: { name: 'Prueba', look: G.ui.CAST[0].look, pers: 'majo', gen: 0 }, dev: f.dev, fault: f.id, quote: f.price, level: 'fair', due: s.served + 9 }];
+    window.__r = Math.random; Math.random = () => 0.99; s.dayCap = s.dayServed + 1; C.phase = 'quote'; G.ui.ACT.decline(); });
+  await hSheet(); await page.evaluate(() => { Math.random = window.__r; }); await page.click('#sheet [data-act="helperok"]'); await page.waitForSelector('[data-act="newday"]'); h1 = await hv(); await shot('aprendiz-fin-de-dia');
+  if (h1.jobs !== 0 || !/Encargos del aprendiz \(4\)/.test(h1.sheet)) hFail('el resumen del día no cuenta sus encargos: ' + h1.sheet.replace(/\n/g, ' | ').slice(0, 200));
+  const hl = await page.evaluate(() => { const G = window.G, s = G.state; s.helperOk = 4; return [G.helperLevel(s), G.helperCan(G.faultById('phone-battery'), s), G.helperCan(G.faultById('pad-usb'), s)]; });
+  if (hl.join() !== '1,true,false') hFail('con cuatro entregas: ' + hl);
+  console.log('aprendiz: se contrata y se explica; pasarle un encargo no gasta turno; entrega, rotura, chapuza que vuelve y cierre del día, comprobados');
 
   const ferr = await page.evaluate(() => { const e = window.G.ui.frameError(); return e ? String(e.stack || e) : null; });
   if (ferr) { fail++; console.log('ERROR de dibujo:', ferr); }

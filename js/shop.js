@@ -47,7 +47,7 @@
     { name: 'Local a pie de calle', price: 500, fame: 20, rent: 25, cap: 1, shelf: 12, buyers: 3, desc: 'Pasa más gente por delante: +1 cliente al día, más compradores y sitio para 12 productos.' },
     { name: 'Tienda en la avenida', price: 2000, fame: 70, rent: 60, cap: 2, shelf: 20, buyers: 4, desc: '+2 clientes al día y vitrina con llave: puedes vender móviles y consolas nuevos.' },
     { name: 'Centro técnico', price: 4500, fame: 200, rent: 130, cap: 3, shelf: 32, buyers: 6, desc: '+3 clientes al día, muchos más compradores y venta de portátiles.' },
-    { name: 'Gran centro de reparación', price: 9000, fame: 400, rent: 240, cap: 4, shelf: 44, buyers: 8, helper: 2, desc: '+4 clientes al día, escaparate doble y un segundo puesto de trabajo: el aprendiz rinde el doble.' }
+    { name: 'Gran centro de reparación', price: 9000, fame: 400, rent: 240, cap: 4, shelf: 44, buyers: 8, helper: 2, desc: '+4 clientes al día, escaparate doble y un segundo puesto de trabajo: el aprendiz lleva dos encargos a la vez.' }
   ];
   G.localRent = (L) => Math.round(L.rent * G.RENT_DAYS); // recibo del local cada G.RENT_DAYS días
   G.localOf = (s) => G.locals[Math.min(G.locals.length - 1, S(s).local || 0)];
@@ -58,10 +58,19 @@
     { id: 'express', name: 'Servicio exprés', price: 30, fee: 6, local: 1, desc: 'Atraes a la gente con prisa: el doble de urgencias, y pagan un 40 % más en vez de un 30 %.' },
     { id: 'card', name: 'Datáfono', price: 60, fee: 5, local: 1, desc: 'La mitad de los clientes paga con tarjeta: cobro exacto, sin billetes que contar ni fiados.' },
     { id: 'warranty', name: 'Garantía de 6 meses', price: 80, fee: 10, local: 1, desc: 'Aceptan mejor los precios caros. A cambio, una chapuza vuelve casi seguro.' },
-    { id: 'helper', name: 'Aprendiz', price: 150, fee: 30, local: 2, desc: 'Resuelve encargos sencillos por su cuenta: entre 18 y 30 € al día (el doble en el Gran centro). Cobra su sueldo con el alquiler.' }
+    { id: 'helper', name: 'Aprendiz', price: 150, fee: 30, local: 2, desc: 'Con el presupuesto aceptado, le pasas el encargo en el mostrador: lo hace por su cuenta y ese cliente no gasta uno de tus turnos. Cobra sin propina y a veces la lía; con cada encargo aprende.' }
   ];
   G.svcById = (id) => G.services.find((v) => v.id === id);
   G.hasSvc = (id, s) => (S(s).svc || []).includes(id);
+  /* El aprendiz: le pasas encargos con el presupuesto ya aceptado. Empieza con lo fácil y, con cada entrega,
+     se atreve con más y falla menos. base: riesgo de liarla según el nivel del encargo; mult: lo que baja con el oficio.
+     time: clientes que tarda en entregar. */
+  G.HELPER = { time: 2, base: [0, 0.15, 0.28, 0.42], mult: [1, 0.68, 0.42],
+    levels: [{ name: 'novato', at: 0, tier: 2 }, { name: 'con soltura', at: 3, tier: 3 }, { name: 'oficial', at: 10, tier: 3 }] };
+  G.helperLevel = (s) => { const n = S(s).helperOk || 0; return G.HELPER.levels.reduce((a, l, i) => (n >= l.at ? i : a), 0); };
+  G.helperCap = (s) => G.localOf(s).helper || 1; // encargos que lleva a la vez
+  G.helperCan = (f, s) => f.tier <= G.HELPER.levels[G.helperLevel(s)].tier && f.tools.every((t) => S(s).tools.includes(t));
+  G.helperRisk = (f, s) => G.cents(G.HELPER.base[Math.min(3, f.tier)] * G.HELPER.mult[G.helperLevel(s)]);
   G.rushMul = () => (G.hasSvc('express') ? 1.4 : 1.3);
   // lo que toca pagar cada G.RENT_DAYS días
   G.rentFor = (s) => {
@@ -230,6 +239,7 @@
     chain('bronze', 'Aprendiz de todo', 'Consigue la maestría de bronce en {n} aparatos.', (s) => G.mastTotal(1, s), [[4, 40], [12, 150], [Object.keys(G.devices).length, 400]]),
     chain('gold', 'Maestro de taller', 'Consigue la maestría de oro en {n} aparato{s}.', (s) => G.mastTotal(3, s), [[1, 60], [5, 250], [12, 700], [Object.keys(G.devices).length, 2000]]),
     chain('lote', 'Proveedor de confianza', 'Completa {n} encargo{s} de empresa sin un fallo.', (s) => s.lotes || 0, [[1, 40], [5, 180], [15, 500]]),
+    chain('helper', 'Buen maestro', 'Tu aprendiz entrega {n} encargo{s}.', (s) => s.helperOk || 0, [[5, 30], [25, 120], [80, 400]]),
     chain('branch', 'Franquicia', 'Ten {n} sucursal{es} abierta{s}.', (s) => s.branches || 0, [[1, 300], [3, 1000], [6, 3000]]),
     one('decor', 'Con mucho gusto', 'Compra toda la decoración del local.', (s) => (s.decor || []).length, G.decor.length, 300),
     one('bga', 'Cirugía mayor', 'Completa una reparación de reballing (nivel 6).', (s) => s.bgaDone || 0, 1, 250)

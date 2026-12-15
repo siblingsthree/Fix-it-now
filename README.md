@@ -100,14 +100,15 @@ Pensado para quien no sabe electrónica y se pierde.
   resume los recambios descontados y los fungibles gastados.
 - **Local** (Tienda › Local): del puesto de barrio al gran centro de reparación. Cada mudanza pide fama (20, 70, 200,
   400), cuesta un traspaso (500, 2000, 4500, 9000 €) y sube el alquiler, pero trae más clientes y compradores al día
-  y más estantería; en el último, el aprendiz rinde el doble.
+  y más estantería; en el último, el aprendiz lleva dos encargos a la vez.
 - **Sucursales:** con el mejor local puedes abrir talleres en otros barrios. Cada una deja 25 € al día y cuesta
   más que la anterior (6000, 9000, 13 500 €…): el destino del dinero cuando ya no queda nada que comprar.
 - **Decoración** (Tienda › Taller): planta, guirnalda de luces, gato de la suerte, trofeo y acuario. Se ven en el
   local (las luces parpadean, el gato saluda, los peces nadan) y cada pieza sube un punto la propina.
 - **Servicios** con cuota que se suma al alquiler: recogida a domicilio (+1 cliente al día), servicio exprés (más
   urgencias y mejor pagadas), datáfono (la mitad paga con tarjeta: sin contar billetes ni cobrar de menos),
-  garantía de 6 meses (aceptan precios más altos, pero las chapuzas vuelven más) y aprendiz (ingreso diario).
+  garantía de 6 meses (aceptan precios más altos, pero las chapuzas vuelven más) y aprendiz (le pasas encargos sencillos en el
+  mostrador: no gastan turno, cobra sin propina, a veces la lía y con cada entrega aprende).
 - **Mejoras del taller** (Tienda › Taller): atornillador eléctrico, expositor de mostrador, cafetera para clientes,
   caja registradora y rótulo de neón.
 - **Objetivos** (Tienda › Objetivos): 45 metas encadenadas (reparaciones, perfectas, ventas, averías ocultas,
