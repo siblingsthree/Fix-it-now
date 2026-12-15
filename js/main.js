@@ -1094,7 +1094,8 @@
     const u = G.cloud.user, note = msg ? '<p class="' + (bad ? 'neg' : 'pos') + '">' + esc(msg) + '</p>' : '';
     if (u) {
       sheet('<h2>Tu cuenta</h2><p>Has entrado como <b>' + esc(u) + '</b>.</p><p class="muted">Última subida: ' + when(G.cloud.lastSync) + '. La partida se sube sola al terminar cada encargo.</p>' + note +
-        '<button class="big" data-act="cloudsave">Guardar ahora</button><button class="big alt" data-act="logout">Cerrar sesión</button><button class="big alt" data-act="menu">Volver</button>' +
+        (acctFrom === 'intro' ? '<button class="big" data-act="start">Abrir el taller</button><button class="big alt" data-act="logout">Cerrar sesión</button>'
+          : '<button class="big" data-act="cloudsave">Guardar ahora</button><button class="big alt" data-act="logout">Cerrar sesión</button><button class="big alt" data-act="menu">Volver</button>') +
         '<h3>Borrar la cuenta</h3><p class="muted">Elimina del servidor tu apodo y la partida guardada. La partida de este dispositivo no se toca.</p>' +
         '<input class="field" id="acPass" type="password" placeholder="Tu contraseña, para confirmar" autocomplete="current-password" maxlength="64">' +
         '<button class="big danger" data-act="delaccount">Borrar mi cuenta</button>');
@@ -1102,15 +1103,16 @@
       sheet('<h2>Guardar en la nube</h2><p class="muted">Crea una cuenta con un apodo y una contraseña para seguir tu partida en otro dispositivo. No pedimos correo: si olvidas la contraseña no se puede recuperar.</p>' + note +
         '<input class="field" id="acUser" placeholder="Apodo" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20">' +
         '<input class="field" id="acPass" type="password" placeholder="Contraseña (mínimo 6)" autocomplete="current-password" maxlength="64">' +
-        '<button class="big" data-act="login">Entrar</button><button class="big alt" data-act="register">Crear cuenta nueva</button><button class="big alt" data-act="menu">Volver</button>' +
+        '<button class="big" data-act="login">Entrar</button><button class="big alt" data-act="register">Crear cuenta nueva</button>' +
+        (acctFrom === 'intro' ? '<button class="big alt" data-act="intro">Volver</button>' : '<button class="big alt" data-act="menu">Volver</button>') +
         '<p class="muted fine">Al crear la cuenta aceptas la ' + extLink('privacy', 'política de privacidad', 'lnk') + '. Puedes borrarla cuando quieras desde aquí o desde ' + extLink('remove', 'la web', 'lnk') + '.</p>');
     }
     $('#sheet').dataset.dismiss = '1'; if ($('#acUser')) $('#acUser').value = lastUser;
   }
-  let lastUser = '';
+  let lastUser = '', acctFrom = null;
   const creds = () => { const c = { u: ($('#acUser') || {}).value || '', p: ($('#acPass') || {}).value || '' }; lastUser = c.u.trim(); return c; };
   const busy = () => { $('#sheet').querySelectorAll('button').forEach((b) => { b.disabled = true; }); };
-  ACT.account = () => accountSheet();
+  ACT.account = () => { acctFrom = null; accountSheet(); };
   ACT.register = () => { const c = creds(); busy(); G.cloud.register(c.u.trim(), c.p).then((r) => accountSheet(r.ok ? 'Cuenta creada. Tu partida ya está en la nube.' : G.cloud.ERR[r.error] || G.cloud.ERR.server, !r.ok)); };
   let cloudSave = null;
   ACT.login = () => {
@@ -1119,6 +1121,7 @@
       if (!r.ok) return accountSheet(G.cloud.ERR[r.error] || G.cloud.ERR.server, true);
       cloudSave = r.save; const me = st();
       if (!cloudSave) return ACT.cloudsave();
+      if (me.served === 0 && me.done === 0) return ACT.cloudload(); // aquí aún no se ha jugado: elegir solo serviría para perder la partida buena
       sheet('<h2>Hola, ' + esc(r.user) + '</h2><p>Hay dos partidas. ¿Con cuál sigues?</p>' +
         '<div class="sum"><span>En la nube</span><span>Día ' + (cloudSave.day | 0) + ' · ' + G.eur(Number(cloudSave.money) || 0) + ' · ' + ((cloudSave.tools || []).length) + ' herr.</span></div>' +
         '<div class="sum"><span>En este dispositivo</span><span>Día ' + me.day + ' · ' + G.eur(me.money) + ' · ' + me.tools.length + ' herr.</span></div>' +
@@ -1126,7 +1129,7 @@
     });
   };
   ACT.cloudload = () => {
-    if (!cloudSave) return; G.cloud.adopt(cloudSave); cloudSave = null; sheetBack = null; closeSheet();
+    if (!cloudSave) return; G.cloud.adopt(cloudSave); cloudSave = null; acctFrom = null; sheetBack = null; closeSheet();
     if (scene === 'bench') { scene = 'counter'; $('#benchUI').classList.add('hidden'); $('#counterUI').classList.remove('hidden'); $('#hud').classList.remove('hidden'); }
     C.cust = null; C.phase = 'idle'; bubble('', ''); btns([]); hud(); nextOrDay();
   };
@@ -1155,9 +1158,14 @@
     sheet('<div class="hero"><div class="logo">FIX IT NOW</div><div class="tagline">Tu taller de reparaciones</div></div>' +
       '<p>Acabas de abrir un pequeño taller con un destornillador y muchas ganas. Empieza por lo sencillo, compra herramientas y llega a reparar placas base a nivel de componente.</p>' +
       (TU.on() ? '<h3>Tus primeros días</h3><p class="muted">Cada mañana, una lección corta: tres tareas y un pequeño premio. La de hoy:</p>' + lessonHTML(0, true) + '<p class="pos">' + esc(G.lessons[0].extra) + '</p>' : HOWTO) +
+      (G.cloud.user ? '' : '<h3>¿Tienes cuenta?</h3><p class="muted">Si ya jugabas en otro dispositivo, entra y sigues tu partida. Si no, puedes crearla ahora o más tarde desde el menú.</p>' +
+        '<button class="big alt" data-act="introacct">Iniciar sesión o crear cuenta</button>') +
       '<button class="big" data-act="start">Abrir el taller</button>');
   }
-  ACT.start = () => { sheetBack = null; closeSheet(); startCustomer(); };
+  ACT.intro = () => { acctFrom = null; introSheet(); };
+  // cuenta abierta desde la portada: «Volver» regresa a la portada y, con sesión, se abre el taller desde ahí
+  ACT.introacct = () => { acctFrom = 'intro'; accountSheet(); };
+  ACT.start = () => { acctFrom = null; sheetBack = null; closeSheet(); startCustomer(); };
 
   /* ================= manual de taller: un libro por aparato, por páginas =================
      1 por dentro · 2 abrir y desmontar · 3 síntomas · 4… una página por avería. El contenido lo da guide.js. */
