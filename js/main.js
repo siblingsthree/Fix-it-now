@@ -180,7 +180,7 @@
      pic: tiene retrato pintado en img/cast/<id>-<ánimo>.webp; el resto, y mientras carga, se dibujan por código con su «look». */
   const CAST = [
     ['aitana', 'Aitana', 1, 0, 'majo', 1, '#e9c2a0', '#1c1612', 'bun', null, 0, 'hoodie', '#8e8e94', '#3b2a18'],
-    ['iker', 'Íker', 0, 0, 'tecnico', 0, '#f3d6bc', '#6b4a2a', 'curly', null, 0, 'hoodie', '#1d1d22', '#5a3a1c'],
+    ['iker', 'Íker', 0, 0, 'tecnico', 1, '#f3d6bc', '#6b4a2a', 'curly', null, 0, 'hoodie', '#1d1d22', '#5a3a1c'],
     ['noelia', 'Noelia', 1, 0, 'prisa', 0, '#6d4428', '#1c1612', 'long', null, 0, 'shirt', '#4f6d8f', '#3b2a18'],
     ['dani', 'Dani', 0, 0, 'despistado', 0, '#bb855c', '#1c1612', 'short', 'stubble', 0, 'tee', '#7a2430', '#3b2a18'],
     ['ines', 'Inés', 1, 0, 'despistado', 0, '#f3d6bc', '#a8452a', 'bob', null, 1, 'tee', '#d9d4c8', '#4a7a4a'],
@@ -207,6 +207,26 @@
   const faceKey = (x) => x.cast || 'n:' + x.name, saw = (x) => { recent.push(faceKey(x)); if (recent.length > 8) recent.shift(); };
   // la misma persona: por su ficha del reparto o, en partidas antiguas, por su nombre
   const samePerson = (a, b) => (a.cast || b.cast ? a.cast === b.cast : a.name === b.name);
+  /* Partidas de antes del reparto: sus habituales, y quien tenga una vuelta, una deuda o un encargo del aprendiz pendiente,
+     pasan a ser vecinos del reparto (cara, nombre y carácter de la ficha que más se les parece). Conservan lo generosos que eran. */
+  function adoptCast(s) {
+    const regs = s.regulars || [], rest = (s.pending || []).concat(s.helperJobs || []).map((x) => x && x.cust);
+    const old = (x) => x && !CASTBY[x.cast];
+    if (!regs.some(old) && !rest.some(old)) return;
+    const used = new Set(regs.filter((x) => !old(x)).map((x) => x.cast)), byName = {};
+    const put = (x, keep) => {
+      if (!old(x)) return;
+      let c = byName[x.name];
+      if (!c) {
+        const lk = x.look || {}, score = (k) => (k.look.fem === !!lk.fem ? 4 : 0) + (k.look.old === !!lk.old ? 2 : 0) + (k.pers === x.pers ? 1 : 0);
+        c = byName[x.name] = CAST.filter((k) => !used.has(k.id)).sort((p, q) => score(q) - score(p))[0] || CAST[0];
+        if (keep) used.add(c.id);
+      }
+      x.cast = c.id; x.name = c.name; x.look = c.look; x.pers = c.pers;
+    };
+    regs.forEach((x) => put(x, true)); rest.forEach((x) => put(x, false));
+    G.saveState();
+  }
   function makeCustomer(tr) {
     tr = tr || {};
     const regs = st().regulars || [], fits = (c) => (tr.fem == null || c.look.fem === !!tr.fem) && (tr.old == null || c.look.old === !!tr.old);
@@ -327,6 +347,7 @@
     bubble(C.cust.name, G.pick(TK.backRefund)); btns([]); C.phase = 'bye'; byeLater(1700);
   };
   function startCustomer() {
+    adoptCast(st());
     const s0 = st(), pi = (s0.pending || []).findIndex((p) => s0.served >= p.due);
     if (pi >= 0) { const p = s0.pending.splice(pi, 1)[0]; return p.type === 'debt' ? startDebt(p) : startReturn(p); }
     C.ret = null; C.debt = null; C.level = ''; C.buy = null; C.extra = null;
