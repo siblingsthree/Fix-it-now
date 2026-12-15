@@ -1,8 +1,8 @@
 // Fix It Now — sirve el juego y sus páginas públicas desde la rama pública de GitHub y guarda partidas en KV (enlace SAVES).
 // Esta es la copia del Worker «fix-it-now» desplegado en Cloudflare: si cambias una, cambia la otra.
 const BASE = 'https://raw.githubusercontent.com/siblingsthree/Fix-it-now/claude/repair-shop-mobile-game-xjoff0';
-const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.webmanifest': 'application/manifest+json; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
-const ALLOW = /^\/(index\.html|privacy\.html|support\.html|delete-account\.html|app-ads\.txt|sw\.js|manifest\.webmanifest|css\/[\w.-]+\.css|js\/[\w.-]+\.js|icons\/[\w.-]+\.png)$/;
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
+const ALLOW = /^\/(index\.html|privacy\.html|support\.html|delete-account\.html|app-ads\.txt|sw\.js|manifest\.webmanifest|css\/[\w.-]+\.css|js\/[\w.-]+\.js|icons\/[\w.-]+\.png|img\/cast\/[\w-]+\.webp)$/;
 // direcciones cortas para las fichas de las tiendas
 const ALIAS = { '/': '/index.html', '/privacy': '/privacy.html', '/privacidad': '/privacy.html', '/support': '/support.html', '/ayuda': '/support.html', '/delete-account': '/delete-account.html', '/borrar-cuenta': '/delete-account.html' };
 const enc = new TextEncoder();
