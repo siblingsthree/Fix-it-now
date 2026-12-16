@@ -198,7 +198,7 @@
     ['antonio', 'Antonio', 0, 1, 'tecnico', 1, '#6d4428', '#c6c6c2', 'bald', 'full', 1, 'shirt', '#1f2a4a', '#3b2a18'],
     ['encarna', 'Encarna', 1, 1, 'despistado', 1, '#d8a67e', '#7a2e1c', 'bun', null, 1, 'shirt', '#6b5a6e', '#5a3a1c'],
     ['eusebio', 'Eusebio', 0, 1, 'tacano', 1, '#e9c2a0', '#dcdcd8', 'short', 'stubble', 0, 'shirt', '#5a6b5a', '#6b5a3a'],
-    ['julian', 'Julián', 0, 1, 'prisa', 0, '#f3d6bc', '#e8e6e0', 'short', null, 0, 'shirt', '#7a6a55', '#4a6a8a'],
+    ['julian', 'Julián', 0, 1, 'prisa', 1, '#f3d6bc', '#e8e6e0', 'short', null, 0, 'shirt', '#7a6a55', '#4a6a8a'],
   ].map(([id, name, fem, old, pers, pic, skin, hairC, hair, beard, glasses, top, shirt, eye]) =>
     ({ id, name, pers, pic: !!pic, look: { fem: !!fem, old: !!old, skin, hairC, hair, beard, glasses: !!glasses, top, shirt, eye } }));
   const CASTBY = Object.fromEntries(CAST.map((c) => [c.id, c]));
