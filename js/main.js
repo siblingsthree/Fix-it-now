@@ -182,7 +182,7 @@
     ['aitana', 'Aitana', 1, 0, 'majo', 1, '#e9c2a0', '#1c1612', 'bun', null, 0, 'hoodie', '#8e8e94', '#3b2a18'],
     ['iker', 'Íker', 0, 0, 'tecnico', 1, '#f3d6bc', '#6b4a2a', 'curly', null, 0, 'hoodie', '#1d1d22', '#5a3a1c'],
     ['noelia', 'Noelia', 1, 0, 'prisa', 1, '#6d4428', '#1c1612', 'long', null, 0, 'shirt', '#4f6d8f', '#3b2a18'],
-    ['dani', 'Dani', 0, 0, 'despistado', 0, '#bb855c', '#1c1612', 'short', 'stubble', 0, 'tee', '#7a2430', '#3b2a18'],
+    ['dani', 'Dani', 0, 0, 'despistado', 1, '#bb855c', '#1c1612', 'short', 'stubble', 0, 'tee', '#7a2430', '#3b2a18'],
     ['ines', 'Inés', 1, 0, 'despistado', 0, '#f3d6bc', '#a8452a', 'bob', null, 1, 'tee', '#d9d4c8', '#4a7a4a'],
     ['marta', 'Marta', 1, 0, 'prisa', 0, '#d8a67e', '#3a2a1c', 'long', null, 0, 'shirt', '#1f2a3a', '#5a3a1c'],
     ['sergio', 'Sergio', 0, 0, 'tecnico', 0, '#e9c2a0', '#3a2a1c', 'short', 'full', 0, 'shirt', '#8a2d3a', '#5a3a1c'],
