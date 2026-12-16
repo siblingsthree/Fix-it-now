@@ -191,7 +191,7 @@
     ['sonia', 'Sonia', 1, 0, 'tacano', 1, '#e9c2a0', '#d8b56a', 'long', null, 0, 'shirt', '#d9776a', '#6b5a3a'],
     ['raul', 'Raúl', 0, 0, 'tacano', 1, '#d8a67e', '#8a8680', 'short', null, 0, 'shirt', '#2d5d8a', '#5a3a1c'],
     ['nuria', 'Nuria', 1, 0, 'tecnico', 1, '#bb855c', '#1c1612', 'bun', null, 0, 'shirt', '#2a4a9a', '#3b2a18'],
-    ['chema', 'Chema', 0, 0, 'majo', 0, '#e9c2a0', '#3a2a1c', 'bald', 'stubble', 0, 'shirt', '#4a5a6a', '#5a3a1c'],
+    ['chema', 'Chema', 0, 0, 'majo', 1, '#e9c2a0', '#3a2a1c', 'bald', 'stubble', 0, 'shirt', '#4a5a6a', '#5a3a1c'],
     ['kike', 'Kike', 0, 0, 'despistado', 0, '#e9c2a0', '#d8b56a', 'short', null, 0, 'tee', '#3a8a8a', '#4a6a8a'],
     ['lola', 'Lola', 1, 0, 'majo', 0, '#6d4428', '#5a5550', 'curly', null, 0, 'shirt', '#b85c2a', '#3b2a18'],
     ['pilar', 'Pilar', 1, 1, 'tacano', 1, '#f3d6bc', '#e8e6e0', 'curly', null, 0, 'shirt', '#8a7a9a', '#4a6a8a'],
