@@ -189,7 +189,7 @@
     ['lucia', 'Lucía', 1, 0, 'majo', 1, '#f3d6bc', '#7a2e1c', 'curly', null, 1, 'shirt', '#c9a03a', '#4a7a4a'],
     ['javi', 'Javi', 0, 0, 'prisa', 1, '#bb855c', '#1c1612', 'short', null, 0, 'shirt', '#d9d4c8', '#3b2a18'],
     ['sonia', 'Sonia', 1, 0, 'tacano', 1, '#e9c2a0', '#d8b56a', 'long', null, 0, 'shirt', '#d9776a', '#6b5a3a'],
-    ['raul', 'Raúl', 0, 0, 'tacano', 0, '#d8a67e', '#8a8680', 'short', null, 0, 'shirt', '#2d5d8a', '#5a3a1c'],
+    ['raul', 'Raúl', 0, 0, 'tacano', 1, '#d8a67e', '#8a8680', 'short', null, 0, 'shirt', '#2d5d8a', '#5a3a1c'],
     ['nuria', 'Nuria', 1, 0, 'tecnico', 0, '#bb855c', '#1c1612', 'bun', null, 0, 'shirt', '#2a4a9a', '#3b2a18'],
     ['chema', 'Chema', 0, 0, 'majo', 0, '#e9c2a0', '#3a2a1c', 'bald', 'stubble', 0, 'shirt', '#4a5a6a', '#5a3a1c'],
     ['kike', 'Kike', 0, 0, 'despistado', 0, '#e9c2a0', '#d8b56a', 'short', null, 0, 'tee', '#3a8a8a', '#4a6a8a'],
