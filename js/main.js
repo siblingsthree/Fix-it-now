@@ -544,6 +544,9 @@
     const bt = botchOf(), bq = seenB();
     if (bq) h += '<p class="pos">Y además el estropicio que traía: ' + esc(bq.list.filter((d) => d.seen).map((d) => G.botchText(dev, d)).join('; ')) + ' (' + G.eur(G.botchPrice(C.job.fault, bq)) + ', ya sumado).</p>';
     else if (bt && (bt.told === 'yes' || bt.told === 'shop')) h += '<p class="muted">⚠ ' + (bt.told === 'shop' ? 'Viene de otro taller' : 'Ya lo han abierto en casa') + ': al destaparlo verás cómo lo han dejado y podrás cobrarlo aparte.</p>';
+    const two0 = seen2();
+    if (two0) h += '<p class="pos">' + (g ? 'Presupuestas <b>2 averías</b>: ' + esc(G.causeName(g)) + ' (' + g.price + ' €) + ' + esc(G.causeName(two0)) + ' (' + two0.price + ' €). El cliente pagará las dos.'
+      : 'Segunda avería ya vista: <b>' + esc(G.causeName(two0)) + '</b> (+' + two0.price + ' €). Se suma a la que elijas: el cliente pagará las dos.') + '</p>';
     if (!g) {
       h += '<h3>¿Qué avería presupuestas?</h3><p class="muted">' + (C.diag ? 'Elige la que has encontrado.' : 'Sin abrirlo no hay certeza. Si era otra avería, tendrás que llamar al cliente (puede negarse) o poner tú la diferencia.') + '</p>';
       cands.forEach((x) => {
@@ -557,8 +560,7 @@
     }
     const miss = missingTools(g), dis = miss.length ? ' disabled' : '';
     const base = quoteBase(g), low = Math.round(base * 0.8), fair = base, high = Math.round(base * 1.35), two = seen2();
-    sheet(h + (cands.length > 1 ? '<p>Presupuestas: <b>' + esc(G.causeName(g)) + '</b></p>' : '') +
-      (two ? '<p class="pos">Y además lo que has visto al abrir: <b>' + esc(G.causeName(two)) + '</b> (' + two.price + ' €, ya sumado).</p>' : '') +
+    sheet(h + (cands.length > 1 && !two ? '<p>Presupuestas: <b>' + esc(G.causeName(g)) + '</b></p>' : '') +
       '<h3>Herramientas necesarias</h3><div class="tags"><span class="tag">✓ Manos</span>' +
       g.tools.map((t) => '<span class="tag' + (miss.includes(t) ? ' no">✗ ' : '">✓ ') + esc(G.toolById(t).name) + '</span>').join('') + '</div>' +
       (miss.length ? '<p class="neg">Te falta: ' + miss.map((t) => esc(G.toolById(t).name) + ' (' + G.eur(G.toolById(t).price) + ')').join(', ') + '. Cómprala o rechaza el encargo.</p>' : '') +
@@ -754,7 +756,8 @@
   ACT.bench = () => { const job = C.job || new G.Job(C.fault, { extra: C.extra, botch: botchOf() }); C.job = null; job.quote = C.quote; job.symShown = (C.shown || C.fault).sym; job.guess = C.guess; C.phase = 'work';
     if (job.guess && job.guess !== job.fault.id && job.quote > 0) job.wrong = { from: G.faultById(job.guess), q0: job.quote, state: 'hidden', paid: 0 };
     if (C.urgent) { const probe = new G.Job(C.fault, {}); let n = 0; while (n < 300 && !G.runStep(probe, probe.solve(G.tools.map((t) => t.id))).done) n++; job.urgent = { limit: 35 + n * 5, t0: now(), late: false }; }
-    enterBench(job); };
+    enterBench(job);
+    if (job.extra && job.extra.state === 'quoted') toast('Presupuesto de ' + G.eur(job.quote) + ' por las 2 averías: ' + G.causeName(job.fault) + ' y ' + G.causeName(job.extra.fault) + '.', 'good', 6000); };
 
   function afterJob(job, abandoned) {
     const returned = abandoned === 'returned'; if (returned) abandoned = false;
@@ -930,7 +933,7 @@
     if (r.card) h += '<p class="muted">Pagó con tarjeta: importe exacto.</p>';
     const sec = r.second;
     if (sec) h += sec.state === 'accepted' ? '<p class="pos">Segunda avería (' + esc(sec.name) + '): el cliente aceptó ampliar ' + G.eur(sec.paid) + ' (ya incluido).</p>'
-      : sec.state === 'quoted' ? '<p class="pos">Diagnóstico completo: presupuestaste también «' + esc(sec.name) + '».</p>'
+      : sec.state === 'quoted' ? '<p class="pos">Diagnóstico completo: cobraste las 2 averías. El presupuesto ya incluía «' + esc(sec.name) + '» (' + G.eur(G.faultById(sec.fault).price) + ').</p>'
       : sec.state === 'gift' ? '<p class="pos">Arreglaste gratis «' + esc(sec.name) + '»: +1 de fama y mejor reseña.</p>'
       : sec.state === 'declined' ? '<p class="muted">El cliente no quiso reparar «' + esc(sec.name) + '».</p>'
       : sec.state === 'ignored' ? '<p class="muted">Te callaste «' + esc(sec.name) + '». Si falla en su casa, volverá.</p>'
@@ -1506,7 +1509,10 @@
   const B = { job: null, tool: 'hand', view: { s: 1, ox: 0, oy: 0 }, hold: null, lens: null, ghosts: [], smoke: [], hint: null, pid: null, test: null };
   function benchTitle() {
     const job = B.job;
-    $('#jobTitle').innerHTML = '<b>' + esc(job.dev.name) + '</b><span>' + (job.urgent ? '<i id="clock"></i>' : '') + '«' + esc(job.symShown || job.fault.sym) + '» · ' + (inDiag() ? 'diagnóstico' : G.eur(job.quote)) + '</span>';
+    const ex = job.extra, two = !!ex && (ex.state === 'accepted' || ex.state === 'quoted'), sym = '«' + esc(job.symShown || job.fault.sym) + '»';
+    // con la segunda avería ya cobrada, lo primero que se lee es que el precio es por las dos (el síntoma es lo que se recorta si no cabe)
+    $('#jobTitle').innerHTML = '<b>' + esc(job.dev.name) + '</b><span>' + (job.urgent ? '<i id="clock"></i>' : '') +
+      (inDiag() ? (two ? '<em class="two">2 averías</em> · ' : '') + 'diagnóstico · ' + sym : two ? '<em class="two">2 averías · ' + G.eur(job.quote) + '</em> · ' + sym : sym + ' · ' + G.eur(job.quote)) + '</span>';
   }
   function enterBench(job) {
     B.job = job; B.tool = 'hand'; B.hold = null; B.lens = null; B.ghosts = []; B.smoke = []; B.hint = null; B.test = null; B.bath = null;
@@ -1528,9 +1534,10 @@
     if (checkBotch()) return;
     const job = B.job, ex = job && job.extra; if (!ex) return;
     job.spot(); if (ex.state !== 'found') return;
-    const s = st(); s.found = (s.found || 0) + 1; G.saveState(); G.sfx('bell');
-    if (inDiag()) { job.decide('quoted'); toast('Además: ' + G.causeName(ex.fault) + '. Entrará en el presupuesto.', 'good'); return; }
-    if (job.quote <= 0) { job.decide('gift'); toast('Además: ' + G.causeName(ex.fault) + '. En garantía, va incluida.', 'good'); return; }
+    if (!ex.counted) { ex.counted = true; const s = st(); s.found = (s.found || 0) + 1; G.saveState(); }
+    G.sfx('bell');
+    if (inDiag()) { job.decide('quoted'); benchTitle(); toast('Segunda avería: ' + G.causeName(ex.fault) + '. Se suma al presupuesto: +' + G.eur(ex.fault.price) + '. El cliente pagará las dos.', 'good', 7000); return; }
+    if (job.quote <= 0) { job.decide('gift'); toast('Además: ' + G.causeName(ex.fault) + '. En garantía, va incluida.', 'good', 5000); return; }
     extraSheet();
   }
   /* ---------- no era lo presupuestado: al dar con la avería de verdad, avisas o lo asumes ---------- */
@@ -1809,7 +1816,7 @@
     const job = B.job, r = job.test(); refreshGuide();
     B.test = { t0: now(), dur: 1250, ok: r.ok }; G.sfx('spin'); $('#toast').classList.add('hidden');
     clearTimeout(testT);
-    testT = setTimeout(() => { if (B.job !== job) return; B.test = null; B.flash = { t0: now(), ok: r.ok }; G.sfx(r.sfx); toast(r.msg, r.ok ? 'good' : 'bad'); }, 1250);
+    testT = setTimeout(() => { if (B.job !== job) return; B.test = null; B.flash = { t0: now(), ok: r.ok }; G.sfx(r.sfx); toast(r.msg, r.ok ? 'good' : 'bad', r.why === 'extra' ? 6000 : 0); if (r.why === 'extra') checkExtra(); }, 1250);
   };
   ACT.deliver = () => {
     const job = B.job;

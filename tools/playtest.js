@@ -82,6 +82,36 @@ const server = http.createServer((req, res) => {
   });
   pairs.bad.forEach((x) => { fail++; console.log('FALLO segunda avería', x); });
   console.log('segunda avería: ' + (pairs.n - pairs.bad.length) + '/' + pairs.n + ' combinaciones resueltas');
+
+  // ---------- 1b'. segunda avería a ciegas: quien la arregla sin verla ni medirla (pide el recambio y lo monta) también tiene que poder cobrarla ----------
+  const blind = await page.evaluate(() => {
+    const G = window.G, all = G.tools.map((t) => t.id), out = { n: 0, bad: [] };
+    for (const f of G.faults) for (const ex of G.extraFor(f, all, 6)) {
+      const parts = [].concat(ex.part);
+      for (let k = 0; k < parts.length; k++) {
+        out.n++;
+        const rnd = () => (k + 0.01) / parts.length;
+        const real = new G.Job(f, { extra: ex, rnd, quote: f.price }), shadow = new G.Job(f, { extra: ex, rnd, quote: f.price });
+        shadow.decide('gift'); // la sombra sabe lo que hay y da los pasos; al encargo real se le aplican sin medir ni decidir
+        let n = 0, asked = false;
+        while (n++ < 400) {
+          const st = shadow.solve(all); if (!st) break;
+          const done = G.runStep(shadow, st).done;
+          if (st.a !== 'decide' && st.a !== 'inspect') G.runStep(real, st);
+          real.spot(); if (real.extra.state !== 'hidden') { asked = true; break; }
+          if (done) break;
+        }
+        if (!asked) out.bad.push(f.id + ' + ' + ex.id + (real.works().ok ? ': arreglada sin que el juego pregunte' : ': ni pregunta ni queda arreglada'));
+        else { // y el aviso al probar dice si ya está cobrada
+          real.decide('accepted', ex.price); const t = real.test();
+          if (t.why === 'extra' && !/ya la paga/.test(t.msg)) out.bad.push(f.id + ' + ' + ex.id + ': al probar no dice que la segunda ya está cobrada');
+        }
+      }
+    }
+    return out;
+  });
+  blind.bad.slice(0, 20).forEach((x) => { fail++; console.log('FALLO segunda avería a ciegas', x); });
+  console.log('segunda avería a ciegas: en ' + (blind.n - blind.bad.length) + '/' + blind.n + ' combinaciones el juego ofrece cobrarla');
   // presupuesto hecho para otra avería del mismo síntoma: al reparar la de verdad, el juego siempre se da cuenta (y te deja avisar)
   const wrongs = await page.evaluate(() => {
     const G = window.G, all = G.tools.map((t) => t.id), out = { n: 0, bad: [] }, grp = {};
@@ -621,8 +651,52 @@ const server = http.createServer((req, res) => {
     return Math.abs(sum - fair) > 0.011 ? 'no cuadra: ' + rows.join(' | ') : '';
   });
   if (qc) { fail++; console.log('FALLO presupuesto:', qc); }
+  // j2) segunda avería vista al diagnosticar: el presupuesto, la cabecera del banco y «Probar» dicen que el cliente paga las dos
+  {
+    const bad2 = (m) => { fail++; console.log('FALLO segunda avería (pantalla):', m); };
+    const view2 = () => page.evaluate(() => { const G = window.G, j = G.ui.B.job, m = document.querySelector('#modal'); return { ex: j && j.extra && j.extra.state, quote: j && j.quote, title: document.querySelector('#jobTitle').innerText.replace(/\n/g, ' | '), sheet: m.classList.contains('hidden') ? '' : document.querySelector('#sheet').innerText, toast: document.querySelector('#toast').classList.contains('hidden') ? '' : document.querySelector('#toast').innerText }; });
+    const sure2 = (src) => page.evaluate((src) => { const r = Math.random; Math.random = () => 0; try { return (0, eval)(src); } finally { Math.random = r; } }, src);
+    const setup2 = (fid, xid, guess) => page.evaluate(([fid, xid, guess]) => { const G = window.G, C = G.ui.C; if (G.ui.view().scene === 'bench') { C.diag = true; C.phase = 'quote'; G.ui.ACT.deliver(); } G.ui.ACT.close();
+      C.fault = G.faultById(fid); C.shown = C.fault; C.extra = G.faultById(xid); C.botch = null; C.urgent = false; C.guess = guess; C.diag = false; C.job = null; C.phase = 'quote'; G.ui.ACT.examine(); }, [fid, xid, guess]);
+    // lo presupuestado, y nada más, arreglado con el motor (el aparato queda abierto)
+    const mainOnly = () => page.evaluate(() => { const G = window.G, j = G.ui.B.job, all = G.tools.map((t) => t.id), shadow = new G.Job(j.fault, {}); let n = 0;
+      while (n++ < 200 && !shadow.works().ok) { const st = shadow.solve(all); if (!st) break; G.runStep(shadow, st); if (st.a !== 'test' && st.a !== 'deliver') G.runStep(j, st); } });
+    await setup2('laptop-bat', 'laptop-fan', null); await page.waitForTimeout(200);
+    await page.click('[data-act="diag"]'); await page.waitForTimeout(400);
+    // se abre con el motor hasta dejar el ventilador a la vista y se mide con un toque real, que es lo que pasa por la interfaz
+    const pf = await page.evaluate(() => { const G = window.G, j = G.ui.B.job, all = G.tools.map((t) => t.id); let n = 0; while (n++ < 60 && !j.visible('fan')) { const st = j.solve(all); if (!st || st.a === 'decide') break; G.runStep(j, st); }
+      const sh = j.P.fan.shape, v = G.ui.B.view, r = document.querySelector('#cv').getBoundingClientRect(), K = G.ui.view().K || 1, at = sh.cx != null ? [sh.cx, sh.cy] : [sh.x + sh.w / 2, sh.y + sh.h / 2];
+      return { x: r.left + (v.ox + at[0] * v.s) * K, y: r.top + (v.oy + at[1] * v.s) * K }; });
+    await page.click('.tool[data-arg="multimeter"]'); await page.mouse.click(pf.x, pf.y); await page.waitForTimeout(400);
+    let v2 = await view2();
+    if (v2.ex !== 'quoted' || !/2 averías/.test(v2.title) || !/pagará las dos/.test(v2.toast)) bad2('al verla en el diagnóstico no queda claro que entra en el presupuesto ' + JSON.stringify(v2));
+    await page.click('#btnDeliver'); await page.waitForTimeout(300);
+    v2 = await view2(); if (!/Segunda avería ya vista/.test(v2.sheet)) bad2('la lista de averías no recuerda la segunda ya vista');
+    await page.click('[data-act="guess"][data-arg="laptop-bat"]'); await page.waitForTimeout(250);
+    v2 = await view2(); if (!/Presupuestas 2 averías/.test(v2.sheet)) bad2('el presupuesto no dice que son dos averías');
+    await sure2("window.G.ui.ACT.quote('fair')"); await page.waitForTimeout(300);
+    await page.click('[data-act="bench"]'); await page.waitForTimeout(500);
+    v2 = await view2();
+    if (!/2 averías · \d+/.test(v2.title) || !/por las 2 averías/.test(v2.toast)) bad2('en el banco no se ve que el precio es por las dos ' + JSON.stringify(v2));
+    await mainOnly(); await page.evaluate(() => window.G.ui.ACT.test()); await page.waitForTimeout(1600);
+    v2 = await view2();
+    if (!/Falta la segunda avería/.test(v2.toast) || !/ya la paga/.test(v2.toast)) bad2('«Probar» no dice que la segunda avería ya está cobrada: ' + v2.toast);
+    // j3) segunda avería que no se ve (batería): al pedir su recambio sin haberla medido, el juego pregunta igual; y si se cierra la pregunta, vuelve al probar
+    await setup2('laptop-fan', 'laptop-bat', 'laptop-fan'); await page.waitForTimeout(200);
+    await sure2("window.G.ui.ACT.quote('fair')"); await page.waitForTimeout(300);
+    await page.click('[data-act="bench"]'); await page.waitForTimeout(500);
+    const q2 = (await view2()).quote;
+    await mainOnly(); await page.evaluate(() => window.G.ui.ACT.test()); await page.waitForTimeout(1600);
+    v2 = await view2(); if (v2.ex !== 'hidden' || !/OTRA avería/.test(v2.toast)) bad2('con lo presupuestado arreglado, «Probar» no avisa de que hay otra ' + JSON.stringify(v2));
+    await page.click('#btnParts'); await page.waitForTimeout(250); await page.click('[data-act="buypart"][data-arg="battery"]'); await page.waitForTimeout(400);
+    v2 = await view2(); if (v2.ex !== 'found' || !/otra avería/i.test(v2.sheet)) bad2('al pedir el recambio de la segunda avería no sale la pregunta ' + JSON.stringify({ ex: v2.ex, sheet: v2.sheet.slice(0, 40) }));
+    await page.evaluate(() => { document.querySelector('#modal').classList.add('hidden'); window.G.ui.ACT.test(); }); await page.waitForTimeout(1600);
+    v2 = await view2(); if (!/otra avería/i.test(v2.sheet)) bad2('con la pregunta sin responder, «Probar» no la vuelve a sacar');
+    await sure2("window.G.ui.ACT.extra('call')"); await page.waitForTimeout(300);
+    v2 = await view2(); if (v2.ex !== 'accepted' || !(v2.quote > q2) || !/2 averías/.test(v2.title)) bad2('tras aceptar, el presupuesto o la cabecera no lo reflejan ' + JSON.stringify({ ex: v2.ex, quote: v2.quote, q2, title: v2.title }));
+  }
   await page.evaluate(() => { window.G.ui.ACT.close(); window.G.state.tools = window.__tools; });
-  console.log('acciones: ' + Object.keys(acts).length + ' nombres únicos · diagnóstico desde el presupuesto comprobado · desglose del precio comprobado');
+  console.log('acciones: ' + Object.keys(acts).length + ' nombres únicos · diagnóstico desde el presupuesto comprobado · desglose del precio comprobado · segunda avería: se ve que está cobrada y pedir su recambio también pregunta');
 
   // k) fin del día: nunca corta al cliente que está en el mostrador
   const dayFail = (m) => { fail++; console.log('FALLO fin del día:', m); };

@@ -259,10 +259,19 @@
       else if (f.fix === 'clean') s.dirty = f.cleanTool === 'ultra' ? 'wet' : true;
       else s.faulty = true;
     }
+    // ¿la segunda avería ya no está en el aparato? (recambio montado, soldaduras repasadas o pieza limpia)
+    extraGone() {
+      const ex = this.extra; if (!ex) return false;
+      const s = this.st[ex.part], f = ex.fault;
+      if (f.fix === 'reflow') return s.on && !!s.pads && s.pads.every(HOLDS);
+      if (f.fix === 'clean') return s.on ? !s.dirty : this.tray.some((it) => it.part === ex.part && !it.isNew && !it.dirty);
+      return s.on && !s.faulty;
+    }
     /* Segunda avería: ¿queda a la vista? (suciedad o daño evidente en una pieza destapada) */
     spot() {
       const ex = this.extra; if (!ex || ex.state !== 'hidden') return false;
       const p = this.P[ex.part];
+      if (this.extraGone()) { ex.state = 'found'; ex.blind = true; return true; } // la ha arreglado a ciegas: que al menos pueda decidir si la cobra
       if (ex.fault.fix !== 'clean' && p.defectLevel !== 0) return false;
       // a la vista en el aparato, o en la mano al sacar la pieza
       if ((this.visible(ex.part) && this.st[ex.part].on) || this.tray.some((it) => it.part === ex.part && !it.isNew)) { ex.state = 'found'; return true; }
@@ -446,6 +455,7 @@
       this.bought.push({ part: id, price: free ? 0 : price, free: !!free });
       this.tray.push({ part: id, faulty: false, isNew: true });
       if (this.wrong && this.wrong.state === 'hidden' && id === this.target) this.wrong.state = 'found'; // pides el recambio de la avería real: ya sabes que era otra
+      if (this.extra && this.extra.state === 'hidden' && id === this.extra.part) { this.extra.state = 'found'; this.extra.blind = true; } // pides el recambio de la segunda avería: ya la has encontrado, toca decidir si se cobra
       return { ok: true, sfx: 'buy', msg: free ? 'Del almacén: ' + p.name + '.' : 'Recambio pedido: ' + p.name + ' (' + G.eur(price) + ').' };
     }
     /* Fungibles: lo pedido con urgencia en este encargo ya se ha cobrado entero, así que se gasta primero
@@ -491,7 +501,8 @@
       const ex = this.extra;
       if (!r.ok && ex && !ex.skip && this.works(true).ok) { // lo presupuestado ya está; falla por la segunda avería
         ex.hinted = true;
-        return { ok: false, sfx: 'fail', why: 'extra', msg: ex.state === 'hidden' ? 'Lo presupuestado ya está bien, pero sigue fallando: hay OTRA avería. Mira y mide.' : 'Falta la segunda avería: ' + G.causeName(ex.fault) + '.' };
+        return { ok: false, sfx: 'fail', why: 'extra', msg: ex.state === 'hidden' ? 'Lo presupuestado ya está bien, pero sigue fallando: hay OTRA avería. Mira y mide.'
+          : 'Falta la segunda avería: ' + G.causeName(ex.fault) + '.' + (ex.state === 'accepted' || ex.state === 'quoted' ? ' El cliente ya la paga: va dentro de los ' + G.eur(this.quote) + '.' : ex.state === 'gift' ? ' Quedaste en arreglarla gratis.' : '') };
       }
       if (r.ok && ex && ex.skip && !this.coldJoints()) return { ok: true, sfx: 'ok', msg: 'Funciona lo presupuestado. La otra avería se queda como vino.' };
       if (r.ok && this.coldJoints()) return { ok: true, warn: true, sfx: 'ok', msg: 'Funciona… por ahora: hay ' + this.coldJoints() + ' soldadura(s) fría(s). Repásalas o volverá.' };
