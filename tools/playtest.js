@@ -207,6 +207,25 @@ const server = http.createServer((req, res) => {
   helperChk.bad.forEach((x) => { fail++; console.log('FALLO aprendiz', x); });
   console.log('aprendiz: ' + (helperChk.n - helperChk.bad.length) + '/' + helperChk.n + ' averías que se le pueden pasar las resuelve con margen; las de soldadura, nunca');
 
+  // el aprendiz en un taller con fama: mientras tiene un hueco libre entra trabajo de su nivel; sin aprendiz u ocupado, todo sigue como estaba
+  const draw = await page.evaluate(() => {
+    const G = window.G, s = G.state, keys = ['tools', 'tutorial', 'rep', 'served', 'done', 'local', 'mast', 'ev', 'svc', 'helperJobs', 'helperOk', 'lastFault'], keep = {};
+    keys.forEach((k) => { keep[k] = s[k] === undefined ? undefined : JSON.parse(JSON.stringify(s[k])); });
+    s.tools = G.tools.map((t) => t.id); s.tutorial = false; s.rep = 300; s.served = 50; s.done = 300; s.local = 2; s.ev = null;
+    s.mast = {}; Object.keys(G.devices).forEach((d) => { s.mast[d] = 30; });
+    const N = 3000, busy = [{ cust: { name: 'X' }, dev: 'bulb', fault: 'bulb-led', quote: 10, due: 99999 }];
+    const run = (svc, jobs, ok) => { s.svc = svc; s.helperJobs = jobs; s.helperOk = ok; let n = 0; for (let i = 0; i < N; i++) { const f = G.ui.pickFault(); s.lastFault = f.id; if (G.helperCan(f, s)) n++; } return n / N; };
+    const out = { none: run([], [], 0), free: run(['helper'], [], 0), busy: run(['helper'], busy, 0), free2: run(['helper'], [], 3), none2: run([], [], 3), want: G.HELPER.draw };
+    keys.forEach((k) => { if (keep[k] === undefined) delete s[k]; else s[k] = keep[k]; });
+    return out;
+  });
+  const pct = (x) => Math.round(x * 100) + ' %';
+  if (!(draw.none < 0.17)) { fail++; console.log('FALLO aprendiz: sin aprendiz, con mucha fama lo básico debería ser raro y es ' + pct(draw.none)); }
+  if (!(draw.free > draw.want - 0.05 && draw.free < draw.want + 0.06)) { fail++; console.log('FALLO aprendiz: libre y novato debería tocarle ~' + pct(draw.want) + ' de los clientes y le toca ' + pct(draw.free)); }
+  if (Math.abs(draw.busy - draw.none) > 0.04) { fail++; console.log('FALLO aprendiz: ocupado no debería atraer más trabajo básico (' + pct(draw.busy) + ' frente a ' + pct(draw.none) + ')'); }
+  if (!(draw.free2 > draw.want - 0.05 && draw.free2 >= draw.none2 - 0.04)) { fail++; console.log('FALLO aprendiz: con soltura y libre le toca ' + pct(draw.free2) + ' (sin aprendiz ' + pct(draw.none2) + ')'); }
+  console.log('aprendiz con fama 300: sin él lo básico es el ' + pct(draw.none) + ' de los clientes; libre, le toca el ' + pct(draw.free) + ' (con soltura, el ' + pct(draw.free2) + '); ocupado, el ' + pct(draw.busy));
+
   // ---------- 2. flujo real con toques ----------
   await shot('01-intro');
   await page.click('[data-act="start"]'); await page.waitForTimeout(1300); await shot('02-cliente');

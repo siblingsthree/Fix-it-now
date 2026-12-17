@@ -58,14 +58,16 @@
     { id: 'express', name: 'Servicio exprés', price: 30, fee: 6, local: 1, desc: 'Atraes a la gente con prisa: el doble de urgencias, y pagan un 40 % más en vez de un 30 %.' },
     { id: 'card', name: 'Datáfono', price: 60, fee: 5, local: 1, desc: 'La mitad de los clientes paga con tarjeta: cobro exacto, sin billetes que contar ni fiados.' },
     { id: 'warranty', name: 'Garantía de 6 meses', price: 80, fee: 10, local: 1, desc: 'Aceptan mejor los precios caros. A cambio, una chapuza vuelve casi seguro.' },
-    { id: 'helper', name: 'Aprendiz', price: 150, fee: 30, local: 2, desc: 'Con el presupuesto aceptado, le pasas el encargo en el mostrador: lo hace por su cuenta y ese cliente no gasta uno de tus turnos. Cobra sin propina y a veces la lía; con cada encargo aprende.' }
+    { id: 'helper', name: 'Aprendiz', price: 150, fee: 30, local: 2, desc: 'Con el presupuesto aceptado, le pasas el encargo en el mostrador: lo hace por su cuenta y ese cliente no gasta uno de tus turnos. Cobra sin propina y a veces la lía; con cada encargo aprende. Mientras está libre, entra más trabajo de su nivel.' }
   ];
   G.svcById = (id) => G.services.find((v) => v.id === id);
   G.hasSvc = (id, s) => (S(s).svc || []).includes(id);
   /* El aprendiz: le pasas encargos con el presupuesto ya aceptado. Empieza con lo fácil y, con cada entrega,
      se atreve con más y falla menos. base: riesgo de liarla según el nivel del encargo; mult: lo que baja con el oficio.
-     time: clientes que tarda en entregar. */
-  G.HELPER = { time: 2, base: [0, 0.15, 0.28, 0.42], mult: [1, 0.68, 0.42],
+     time: clientes que tarda en entregar.
+     En un taller con fama casi todo lo que entra es difícil y el aprendiz se quedaría mirando (de novato, 1 cliente de cada 12).
+     Por eso, mientras tiene un hueco libre, uno de cada tres clientes trae algo de su nivel: corre la voz de que lo sencillo sale rápido. */
+  G.HELPER = { time: 2, base: [0, 0.15, 0.28, 0.42], mult: [1, 0.68, 0.42], draw: 0.34, // draw: parte de los clientes que trae algo de su nivel mientras está libre
     levels: [{ name: 'novato', at: 0, tier: 2 }, { name: 'con soltura', at: 3, tier: 3 }, { name: 'oficial', at: 10, tier: 3 }] };
   G.helperLevel = (s) => { const n = S(s).helperOk || 0; return G.HELPER.levels.reduce((a, l, i) => (n >= l.at ? i : a), 0); };
   G.helperCap = (s) => G.localOf(s).helper || 1; // encargos que lleva a la vez

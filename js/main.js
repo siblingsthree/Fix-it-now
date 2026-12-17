@@ -270,7 +270,14 @@
     if (lp.length) { s.ev.seen++; pool = lp.filter((f) => f.id !== s.lastFault); if (!pool.length) pool = lp; }
     // lo que pide el parte del día llega más; y lo que aún no has reparado nunca (o casi) asoma antes: así la gama entera pasa por el banco
     const ev = G.evToday(s), fresh = (d) => { const n = G.mastCount(d, s); return n === 0 ? 3 : n < G.MAST[0].n ? 1.6 : 1; };
-    let tot = 0; const w = pool.map((f) => (tot += (1 + f.tier * f.tier * 0.5) * (ev && ev.match && ev.match(f) ? ev.w : 1) * fresh(f.dev)));
+    const base = (f) => (1 + f.tier * f.tier * 0.5) * (ev && ev.match && ev.match(f) ? ev.w : 1) * fresh(f.dev);
+    // con el aprendiz libre entra más trabajo de su nivel (G.HELPER.draw de los clientes): así tiene qué hacer también cuando ya casi todo lo que llega es difícil
+    let boost = 1;
+    if (G.hasSvc('helper', s) && !s.tutorial && !lp.length && helperJobs(s).length < G.helperCap(s)) {
+      let his = 0, rest = 0; pool.forEach((f) => { if (G.helperCan(f, s)) his += base(f); else rest += base(f); });
+      if (his > 0 && rest > 0) boost = Math.max(1, G.HELPER.draw / (1 - G.HELPER.draw) * rest / his);
+    }
+    let tot = 0; const w = pool.map((f) => (tot += base(f) * (boost > 1 && G.helperCan(f, s) ? boost : 1)));
     const x = Math.random() * tot; return pool[w.findIndex((v) => x <= v)] || pool[0];
   }
   const C = { cust: null, fault: null, phase: 'idle', t0: 0, mood: 'neutral', quote: 0, level: '', result: null };
@@ -735,6 +742,7 @@
     let h = '<h2>' + (hired === 'changed' ? 'Tu aprendiz cambia de oficio' : hired ? 'Aprendiz contratado' : 'Tu aprendiz') + '</h2>' +
       (hired === 'changed' ? '<p class="pos">Ya no ingresa dinero por su cuenta al cerrar: ahora los encargos se los pasas tú.</p>' : '') +
       '<p>Cuando un cliente acepte el presupuesto verás un segundo botón, <b>«Al aprendiz»</b>, si el encargo es de los que sabe hacer. Se lo queda, lo entrega ' + G.HELPER.time + ' clientes después y ese cliente <b>no gasta uno de tus turnos</b>.</p>' +
+      '<p>Mientras tenga un hueco libre, <b>uno de cada tres clientes</b> traerá algo de su nivel, por mucha fama que tenga ya el taller.</p>' +
       '<p class="muted">Ingresas el presupuesto menos los recambios, sin propina. Si la lía, o lo rompe (no cobras, reseña de 1 ★ y −1 de fama) o lo entrega mal y el cliente vuelve en garantía. Trabaja con lo que pone en el parte: si presupuestaste otra avería, de novato lo devuelve sin tocar. Las urgencias y los lotes de empresa son cosa tuya.</p>' +
       '<h3>Nivel: ' + lv.name + '</h3><div class="sum"><span>Entregas</span><span>' + (s.helperOk || 0) + '</span></div>' +
       '<div class="sum"><span>Rotos o devueltos en garantía</span><span' + (s.helperBad ? ' class="neg"' : '') + '>' + (s.helperBad || 0) + '</span></div>';
@@ -742,7 +750,7 @@
     h += '<p class="muted">' + (helperNext(s) || 'Ya es oficial: no va a fallar menos que ahora.') + '</p>' +
       '<h3>Entre manos (' + jobs.length + ' de ' + cap + ')</h3>' +
       (jobs.length ? jobs.map((j) => { const left = helperLeft(j); return '<div class="sum"><span>' + esc(helperJobName(j)) + '<small>' + esc(G.causeName(G.faultById(j.fault))) + ' · ' + G.eur(j.quote) + '</small></span><span class="muted">' + (left > 0 ? 'en ' + left + ' cliente' + (left > 1 ? 's' : '') : 'entrega ya') + '</span></div>'; }).join('')
-        : '<p class="muted">Nada: está barriendo el taller.</p>') +
+        : '<p class="muted">Nada: está barriendo el taller. Mientras siga libre, entrará más trabajo de su nivel.</p>') +
       '<button class="big" data-act="close">' + (hired ? 'Entendido' : 'Cerrar') + '</button>';
     sheet(h, back); $('#sheet').dataset.dismiss = '1';
   }
@@ -2181,7 +2189,7 @@
     if (hiddenAt && B.job && B.job.urgent && !B.job.urgent.late) B.job.urgent.t0 += now() - hiddenAt;
     hiddenAt = 0;
   });
-  G.ui = { B, C, ACT, CAST, enterBench, hitTest, drawDevice, startCustomer, dressBotch, startBuyer, storeSheet, goBack, helperDone, view: () => ({ W, H, scene, K }), frameError: () => frame.err || null };
+  G.ui = { B, C, ACT, CAST, enterBench, hitTest, drawDevice, startCustomer, pickFault, dressBotch, startBuyer, storeSheet, goBack, helperDone, view: () => ({ W, H, scene, K }), frameError: () => frame.err || null };
 })();
 
 /* PWA: caché sin conexión cuando se sirve por HTTPS (en un visor incrustado se ignora) */
