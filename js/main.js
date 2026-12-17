@@ -22,8 +22,8 @@
       if (job ? !job.visible(p.id) || job.gone(p.id) : p.under.length > 0) continue;
       if (p.kind === 'screw') {
         if (job && !job.st[p.holds].on) continue;
-        if (s.on) A.screw(c, p.shape.cx, p.shape.cy, p.shape.r, p.head, env.spinId === p.id ? env.spinAng : 0.4);
-        else A.hole(c, p.shape.cx, p.shape.cy, p.shape.r * 0.8);
+        if (s.on) { A.screw(c, p.shape.cx, p.shape.cy, p.shape.r, p.head, env.spinId === p.id ? env.spinAng : 0.4); if (s.stripped) A.stripped(c, p.shape.cx, p.shape.cy, p.shape.r); } // pasado de rosca
+        else { A.hole(c, p.shape.cx, p.shape.cy, p.shape.r * 0.8); if (s.lost) A.scuff(c, p.shape.cx, p.shape.cy, p.shape.r * 0.8); } // el tornillo ya no venía
         continue;
       }
       if (p.kind === 'plug') { p.draw(c, s, env); continue; }
@@ -32,11 +32,12 @@
         if (loose) { c.save(); c.translate(4, -4); c.rotate(0.02); }
         p.draw(c, s, env);
         if (s.faulty && p.defect && env.fine >= p.defectLevel) p.defect(c, s, env);
-        if (s.dirty === 'wet') A.wet(c, p.shape); else if (s.dirty && p.kind === 'board') A.grime(c, p.shape);
+        if (s.dirty === 'wet') A.wet(c, p.shape); else if (s.dirty === 'flux') A.flux(c, p.shape); else if (s.dirty && p.kind === 'board') A.grime(c, p.shape);
         if (loose) c.restore();
       } else if (p.footprint) p.footprint(c);
-      if (p.pads && p.heat === 'iron') p.pads.forEach((pd, i) => A.pad(c, pd.x, pd.y, pd.r, s.on ? (s.pads ? s.pads[i] : 'ok') : 'open', env.fine));
+      if (p.pads && p.heat === 'iron') p.pads.forEach((pd, i) => { A.pad(c, pd.x, pd.y, pd.r, s.on ? (s.pads ? s.pads[i] : 'ok') : 'open', env.fine); if (job && s.on && job.blob(p.id, i)) A.blob(c, pd.x, pd.y, pd.r); });
     }
+    const jk = job && job.junkShown(); if (jk) A.junk(c, jk.at[0], jk.at[1], jk.at[2], jk.what); // lo que alguien se dejó dentro
     if (env.powered && dev.powered) dev.powered(c, env);
   }
   const closedEnv = { fine: 0, powered: false, closed: true, on: () => true };
@@ -45,7 +46,8 @@
   const M = 34;
   function stateSig(job) {
     let s = job.testedOk ? '1' : '0';
-    for (const p of job.dev.parts) { const t = job.st[p.id]; s += (t.on ? 'a' : 'b') + (t.plugged ? 'c' : 'd') + (t.faulty ? 'e' : 'f') + (t.dirty ? 'g' : '') + (t.pads ? t.pads.map((x) => x[0] + x[1]).join('') : ''); }
+    for (const p of job.dev.parts) { const t = job.st[p.id]; s += (t.on ? 'a' : 'b') + (t.plugged ? 'c' : 'd') + (t.faulty ? 'e' : 'f') + (t.dirty ? 'g' : '') + (t.lost ? 'l' : '') + (t.stripped ? 's' : '') + (t.pads ? t.pads.map((x) => x[0] + x[1]).join('') : ''); }
+    if (job.botch) s += job.botch.list.map((d) => (d.out ? 'o' : 'i')).join('');
     return s;
   }
   /* Canto 3D del aparato en el taller: la silueta de la base extruida hacia abajo (proyección oblicua).
@@ -296,7 +298,7 @@
   function startReturn(p) {
     A.dropCache('person:');
     if (p.cause === 'helper') st().helperBad = (st().helperBad || 0) + 1; // la chapuza del aprendiz da la cara
-    C.cust = Object.assign({}, p.cust, { id: ++custSeq }); saw(C.cust); C.ret = p; C.urgent = false; C.extra = null; C.buy = null; C.fault = (p.ret && G.faultById(p.ret)) || escalate(p); C.shown = C.fault; C.guess = null; C.job = null; C.diag = false; C.level = 'warranty'; C.quote = 0;
+    C.cust = Object.assign({}, p.cust, { id: ++custSeq }); saw(C.cust); C.ret = p; C.urgent = false; C.extra = null; C.botch = null; C.buy = null; C.fault = (p.ret && G.faultById(p.ret)) || escalate(p); C.shown = C.fault; C.guess = null; C.job = null; C.diag = false; C.level = 'warranty'; C.quote = 0;
     C.phase = 'enter'; C.t0 = now(); C.mood = 'angry'; C.result = null;
     bubble('', ''); btns([]); G.sfx('bell'); hud(); G.saveState();
     const who = C.cust.id; // el saludo es de quien acaba de entrar, no de otro que llegue antes de que salte
@@ -312,7 +314,7 @@
   const custData = () => ({ cast: C.cust.cast, name: C.cust.name, look: C.cust.look, pers: C.cust.pers, gen: C.cust.gen });
   function startDebt(p) {
     A.dropCache('person:');
-    C.cust = Object.assign({}, p.cust, { id: ++custSeq }); saw(C.cust); C.debt = p; C.ret = null; C.level = ''; C.urgent = false; C.extra = null; C.buy = null; C.fault = pickFault(); C.shown = C.fault; C.guess = null; C.job = null; C.diag = false; C.line = G.pick(C.fault.lines);
+    C.cust = Object.assign({}, p.cust, { id: ++custSeq }); saw(C.cust); C.debt = p; C.ret = null; C.level = ''; C.urgent = false; C.extra = null; C.botch = null; C.buy = null; C.fault = pickFault(); C.shown = C.fault; C.guess = null; C.job = null; C.diag = false; C.line = G.pick(C.fault.lines);
     C.phase = 'enter'; C.t0 = now(); C.mood = 'neutral'; C.result = null;
     bubble('', ''); btns([]); G.sfx('bell'); hud(); G.saveState();
     const who = C.cust.id; // el saludo es de quien acaba de entrar, no de otro que llegue antes de que salte
@@ -346,11 +348,33 @@
     addReview(1, G.pick(TK.review.back1)); C.ret = null; G.saveState(); hud(); G.sfx('fail');
     bubble(C.cust.name, G.pick(TK.backRefund)); btns([]); C.phase = 'bye'; byeLater(1700);
   };
+  /* ---------- aparato manoseado ----------
+     A veces alguien lo ha abierto antes: el cliente en su casa (uno o dos estropicios) o, peor, otro taller que no
+     pudo con él (dos o tres). Unos lo confiesan al llegar, otros lo callan y alguno jura que nadie lo ha tocado. */
+  function rollBotch(s) {
+    const f = C.fault, pers = C.cust.pers, x = Math.random();
+    const pShop = s.done >= 4 ? 0.04 + 0.02 * f.tier : 0, pSelf = s.done >= 2 ? TK.botchP[pers] || 0.15 : 0;
+    const src = x < pShop ? 'shop' : x < pShop + pSelf ? 'self' : ''; if (!src) return null;
+    return dressBotch(G.botchFor(f, s.tools, src), pers);
+  }
+  // lo que cuenta (o calla) el cliente sobre cómo viene
+  function dressBotch(b, pers) {
+    if (!b) return null;
+    const kinds = b.list.map((d) => d.kind), first = TK.botchOrder.find((k) => kinds.includes(k));
+    b.fault = C.fault.id;
+    if (b.src === 'shop') { const tail = TK.botchOrder.find((k) => kinds.includes(k) && TK.botchShopTail[k]); b.told = 'shop'; b.line = G.pick(TK.botchShop) + (tail ? TK.botchShopTail[tail] : ''); }
+    else if (kinds.includes('loose') || kinds.includes('cover') || Math.random() < (TK.botchTellP[pers] || 0.5)) { b.told = 'yes'; b.line = G.pick(TK.botchTold[first]); } // sin tapa o con la bolsita, no hay quien lo niegue
+    else if (Math.random() < (TK.botchLieP[pers] || 0.2)) { b.told = 'lie'; b.line = G.pick(TK.botchLie); }
+    else { b.told = ''; b.line = ''; }
+    return b;
+  }
+  // el manoseo de este encargo (si la avería del mostrador sigue siendo la suya)
+  const botchOf = () => (C.botch && C.fault && C.botch.fault === C.fault.id ? C.botch : null);
   function startCustomer() {
     adoptCast(st());
     const s0 = st(), pi = (s0.pending || []).findIndex((p) => s0.served >= p.due);
     if (pi >= 0) { const p = s0.pending.splice(pi, 1)[0]; return p.type === 'debt' ? startDebt(p) : startReturn(p); }
-    C.ret = null; C.debt = null; C.level = ''; C.buy = null; C.extra = null;
+    C.ret = null; C.debt = null; C.level = ''; C.buy = null; C.extra = null; C.botch = null;
     C.fault = pickFault(); C.shown = C.fault; C.guess = null; C.job = null; C.diag = false;
     // a veces el cliente describe una avería y por dentro es otra del mismo grupo
     if (groupOk(C.fault) && Math.random() < 0.3) {
@@ -366,13 +390,14 @@
     C.urgent = !s0.tutorial && s0.done >= 3 && !missingTools(C.fault).length && Math.random() < Math.min(0.7, (G.hasSvc('express') ? 0.3 : 0.15) * ((G.evToday(s0) || {}).rush || 1));
     // a veces el aparato esconde una segunda avería que nadie ha mencionado
     if (!s0.tutorial && s0.done >= 4 && !C.urgent && !missingTools(C.fault).length && Math.random() < 0.3) { const ex = G.extraFor(C.fault, s0.tools, G.tierOf(s0.rep)); if (ex.length) C.extra = G.pick(ex); }
+    if (!s0.tutorial && !C.urgent && !C.extra && !missingTools(C.fault).length) C.botch = rollBotch(s0);
     C.phase = 'enter'; C.t0 = now(); C.mood = 'neutral'; C.result = null;
     bubble('', ''); btns([]); G.sfx('bell'); hud();
     const who = C.cust.id; // el saludo es de quien acaba de entrar, no de otro que llegue antes de que salte
     setTimeout(() => {
       if (C.phase !== 'enter' || !C.cust || C.cust.id !== who) return;
       C.phase = 'talk';
-      const tag = C.urgent ? G.pick(TK.urgent) : Math.random() < 0.6 ? G.pick(TK.pers[C.cust.pers].tag) : '';
+      const bt = botchOf(), tag = C.urgent ? G.pick(TK.urgent) : bt && bt.line ? bt.line : Math.random() < 0.6 ? G.pick(TK.pers[C.cust.pers].tag) : '';
       bubble(C.cust.name, G.pick(C.cust.reg ? TK.regHello : TK.hello) + C.line + (tag ? ' ' + tag : ''), C.urgent ? 'urgent' : 'hello');
       btns([{ label: 'Examinar y presupuestar', act: 'examine' }]);
     }, 900);
@@ -460,7 +485,7 @@
     const open = G.goods.filter((g) => g.tier <= T && (g.local || 0) <= lv), have = open.filter((g) => stockOf(g.id) > 0);
     const g = have.length && Math.random() < 0.68 ? G.pick(have) : G.pick(open);
     s.dayBuyers = (s.dayBuyers || 0) + 1; C.lastBuyer = true;
-    C.ret = null; C.debt = null; C.level = ''; C.fault = null; C.shown = null; C.extra = null; C.job = null; C.urgent = false; C.buy = g; C.sold = null;
+    C.ret = null; C.debt = null; C.level = ''; C.fault = null; C.shown = null; C.extra = null; C.botch = null; C.job = null; C.urgent = false; C.buy = g; C.sold = null;
     C.cust = makeCustomer(); C.phase = 'enter'; C.t0 = now(); C.mood = 'neutral'; C.result = null;
     bubble('', ''); btns([]); G.sfx('bell'); hud(); G.saveState();
     const who = C.cust.id; // el saludo es de quien acaba de entrar, no de otro que llegue antes de que salte
@@ -504,7 +529,9 @@
   const rush = () => (C.urgent ? G.rushMul() : 1);
   // segunda avería descubierta al diagnosticar: entra en el presupuesto
   const seen2 = () => (C.job && C.job.extra && C.job.extra.state === 'quoted' ? C.job.extra.fault : null);
-  const quoteBase = (f) => Math.round((f.price + (seen2() ? seen2().price : 0)) * rush() * (1 + G.mastBonus(f.dev)) * G.evPay(f));
+  // estropicio previo visto al diagnosticar: también entra
+  const seenB = () => (C.job && C.job.botch && C.job.botch.state === 'quoted' ? C.job.botch : null);
+  const quoteBase = (f) => Math.round((f.price + (seen2() ? seen2().price : 0) + (seenB() ? G.botchPrice(C.job.fault, seenB()) : 0)) * rush() * (1 + G.mastBonus(f.dev)) * G.evPay(f));
   const MANBTN = '<button class="big alt" data-act="manual">Consultar el manual del aparato</button>';
   // medalla de maestría de un aparato (0 = aún ninguna)
   const medal = (lvl) => (lvl ? '<i class="medal" style="background:' + G.MAST[lvl - 1].col + '" title="' + G.MAST[lvl - 1].name + '"></i>' : '');
@@ -514,6 +541,9 @@
     const g = C.guess && G.faultById(C.guess);
     let h = '<h2>' + esc(dev.name) + '</h2><p class="muted">Síntoma: «' + esc(sh.sym) + '»</p>' + tipBox(cands.length > 1 && !g ? 'doubt' : 'quote') +
       '<h3>Tu valoración</h3><p>' + esc(C.diag ? 'Lo has abierto: presupuesta lo que has visto dentro.' : sh.diag) + '</p>';
+    const bt = botchOf(), bq = seenB();
+    if (bq) h += '<p class="pos">Y además el estropicio que traía: ' + esc(bq.list.filter((d) => d.seen).map((d) => G.botchText(dev, d)).join('; ')) + ' (' + G.eur(G.botchPrice(C.job.fault, bq)) + ', ya sumado).</p>';
+    else if (bt && (bt.told === 'yes' || bt.told === 'shop')) h += '<p class="muted">⚠ ' + (bt.told === 'shop' ? 'Viene de otro taller' : 'Ya lo han abierto en casa') + ': al destaparlo verás cómo lo han dejado y podrás cobrarlo aparte.</p>';
     if (!g) {
       h += '<h3>¿Qué avería presupuestas?</h3><p class="muted">' + (C.diag ? 'Elige la que has encontrado.' : 'Sin abrirlo no hay certeza. Si era otra avería, tendrás que llamar al cliente (puede negarse) o poner tú la diferencia.') + '</p>';
       cands.forEach((x) => {
@@ -548,19 +578,21 @@
     const list = [g].concat(two ? [two] : []), all = G.tools.map((t) => t.id), used = {};
     list.forEach((x) => { const u = G.consEstimate(x, all); Object.keys(u).forEach((id) => { used[id] = (used[id] || 0) + u[id]; }); });
     const names = list.filter((x) => G.partCost(x) > 0).map((x) => G.devices[x.dev].byId[[].concat(x.part)[0]].name);
-    const part = G.cents(list.reduce((t, x) => t + G.partCost(x), 0)), cons = G.consValue(used), work = G.cents(fair - part - cons);
+    const bq = seenB(), fix = bq ? Math.round(G.botchPrice(C.job.fault, bq) * rush() * (1 + G.mastBonus(g.dev)) * G.evPay(g)) : 0; // el manoseo visto al diagnosticar, en su propia línea
+    const part = G.cents(list.reduce((t, x) => t + G.partCost(x), 0)), cons = G.consValue(used), work = G.cents(fair - part - cons - fix);
     const row = (label, val, cls) => '<div class="sum' + (cls || '') + '"><span>' + label + '</span><span>' + val + '</span></div>';
     return '<div class="cost">' + row(names.length ? 'Recambio: ' + esc(names.join(' + ')) + '<small>lo pagas tú al pedirlo</small>' : 'Recambio<small>no hace falta</small>', G.eur(part)) +
       (cons ? row('Fungibles<small>' + esc(G.consText(used)) + ' · salen de tu cajón</small>', '≈ ' + G.eur(cons)) : '') +
       row('Tu mano de obra<small>' + esc(G.workKind(g)) + ' · dificultad ' + g.tier + ' de 6</small>', '<b class="' + (work >= 0 ? 'pos' : 'neg') + '">' + G.eur(work) + '</b>') +
+      (fix ? row('Deshacer el estropicio<small>lo que traía de antes</small>', '<b class="pos">' + G.eur(fix) + '</b>') : '') +
       row('Precio justo', fair + ' €', ' total') + '</div>';
   }
   ACT.guess = (id) => { C.guess = id; quoteSheet(); };
   ACT.reguess = () => { C.guess = null; quoteSheet(); };
   ACT.diag = () => {
-    sheetBack = null; closeSheet(); C.diag = true; C.guess = null; C.job = new G.Job(C.fault, { quote: 0, extra: C.extra }); C.job.symShown = (C.shown || C.fault).sym;
+    sheetBack = null; closeSheet(); C.diag = true; C.guess = null; C.job = new G.Job(C.fault, { quote: 0, extra: C.extra, botch: botchOf() }); C.job.symShown = (C.shown || C.fault).sym;
     bubble(C.cust.name, G.pick(TK.diagWait)); enterBench(C.job);
-    toast('Diagnóstico: abre, mira y mide. Cuando lo tengas claro, pulsa «Presupuestar».');
+    if (!(C.job.botch && C.job.botch.state === 'quoted')) toast('Diagnóstico: abre, mira y mide. Cuando lo tengas claro, pulsa «Presupuestar».'); // si ya se ve el manoseo, manda ese aviso
   };
   function backToQuote() {
     scene = 'counter'; $('#benchUI').classList.add('hidden'); $('#counterUI').classList.remove('hidden'); $('#hud').classList.remove('hidden');
@@ -633,7 +665,7 @@
     if (!C.cust || C.phase !== 'accepted') return;
     const o = helperOffer(), s = st(), f = C.fault; if (!o || !o.ok) return;
     s.helperJobs = helperJobs(s).concat([{ cust: custData(), reg: !!C.cust.reg, dev: f.dev, fault: f.id, guess: C.guess && C.guess !== f.id ? C.guess : '', quote: C.quote, level: C.level, due: s.served + 1 + G.HELPER.time }]);
-    s.lastFault = f.id; C.job = null; C.extra = null; C.cust.free = true; C.phase = 'bye'; C.mood = 'neutral';
+    s.lastFault = f.id; C.job = null; C.extra = null; C.botch = null; C.cust.free = true; C.phase = 'bye'; C.mood = 'neutral';
     bubble(C.cust.name, G.pick(TK.helperLeave)); btns([]); G.sfx('tap'); G.saveState(); byeLater(1600);
   };
   const helperName = (s) => G.HELPER.levels[G.helperLevel(s)].name, capFirst = (t) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -719,7 +751,7 @@
     return '<button class="hchip' + (j ? ' busy' : '') + '" data-act="helperinfo">🔧 Aprendiz · ' + (j ? (left > 0 ? 'en ' + left + ' cliente' + (left > 1 ? 's' : '') : 'entrega ya') + ' · ' + esc(jobs.length > 1 ? jobs.length + ' encargos' : helperJobName(j)) : 'libre') + '</button>';
   }
 
-  ACT.bench = () => { const job = C.job || new G.Job(C.fault, { extra: C.extra }); C.job = null; job.quote = C.quote; job.symShown = (C.shown || C.fault).sym; job.guess = C.guess; C.phase = 'work';
+  ACT.bench = () => { const job = C.job || new G.Job(C.fault, { extra: C.extra, botch: botchOf() }); C.job = null; job.quote = C.quote; job.symShown = (C.shown || C.fault).sym; job.guess = C.guess; C.phase = 'work';
     if (job.guess && job.guess !== job.fault.id && job.quote > 0) job.wrong = { from: G.faultById(job.guess), q0: job.quote, state: 'hidden', paid: 0 };
     if (C.urgent) { const probe = new G.Job(C.fault, {}); let n = 0; while (n < 300 && !G.runStep(probe, probe.solve(G.tools.map((t) => t.id))).done) n++; job.urgent = { limit: 35 + n * 5, t0: now(), late: false }; }
     enterBench(job); };
@@ -806,6 +838,11 @@
     const s = st(), r = P.r, job = P.job, abandoned = P.abandoned, tier0 = G.tierOf(s.rep);
     const sec = r.second;
     if (sec && sec.state === 'gift' && r.works) { P.revAdj += 1; r.rep += 1; } // el detalle de la casa se agradece
+    const bt = r.botch;
+    if (bt && r.works && !r.warranty && !abandoned) {
+      if (bt.state === 'gift' && !bt.left) { P.revAdj += 1; r.rep += 1; bt.thanks = true; } // arreglaste gratis lo que otro estropeó
+      if (bt.src === 'shop' && r.stars >= 4) { r.rep += 1; bt.rescue = true; }            // pudiste con lo que otro taller dio por imposible
+    }
     r.net = G.cents(r.pay + r.tip - r.spent - (r.refund || 0)); r.dev = job.fault.dev;
     r.cost = job.costs(); r.real = G.cents(r.net - r.cost.consVal); // beneficio real: también cuenta lo gastado del cajón
     s.dayParts = G.cents((s.dayParts || 0) + r.cost.partsVal + r.cost.rushVal); s.dayCons = G.cents((s.dayCons || 0) + r.cost.consVal);
@@ -819,6 +856,8 @@
       rs = G.clamp(rs + P.revAdj, 1, 5);
       if (r.fiado && rs >= 4) txt = G.pick(TK.review.fiado);
       if (sec && sec.state === 'gift' && r.works && rs >= 4) txt = G.pick(TK.review.honest);
+      if (bt && bt.rescue && rs >= 4 && !txt) txt = G.pick(TK.review.rescue);
+      if (bt && bt.thanks && bt.src !== 'shop' && rs >= 4) txt = G.pick(TK.review.botch);
       if (r.falseClaim) txt = G.pick(TK.review.accused);
       const cu = C.cust; s.regulars = s.regulars || [];
       if (cu && cu.reg) {
@@ -864,8 +903,10 @@
     const stars = '★'.repeat(r.stars) + '<i>' + '★'.repeat(5 - r.stars) + '</i>';
     let h = '<h2>' + (r.warranty ? (r.works ? 'Garantía resuelta' : 'Garantía fallida') : r.abandoned ? 'Encargo abandonado' : r.returned ? 'Devuelto sin reparar' : r.works ? 'Reparación entregada' : 'Reparación fallida') + '</h2>' + (r.returned ? '' : '<div class="stars">' + stars + '</div>' + tipBox('result'));
     if (r.mistakes.length || r.missingScrews) {
+      const holes = Math.min(r.missingScrews, r.botch ? r.botch.holes : 0), spare = r.missingScrews - holes; // agujeros que ya venían vacíos y quedaste en llenar · tornillos tuyos sin poner
       h += '<h3>Fallos</h3>' + r.mistakes.map((m) => '<p class="neg">• ' + esc(m) + '</p>').join('') +
-        (r.missingScrews ? '<p class="neg">• Te han sobrado ' + r.missingScrews + ' tornillo' + (r.missingScrews > 1 ? 's' : '') + '</p>' : '');
+        (spare ? '<p class="neg">• Te han sobrado ' + spare + ' tornillo' + (spare > 1 ? 's' : '') + '</p>' : '') +
+        (holes ? '<p class="neg">• Has dejado ' + holes + ' agujero' + (holes > 1 ? 's' : '') + ' sin tornillo</p>' : '');
     } else if (r.works) h += '<p class="pos" style="text-align:center">Trabajo impecable.</p>';
     h += '<h3>Caja</h3><div class="sum"><span>' + (r.warranty ? 'En garantía: no se cobra' : 'Presupuesto cobrado') + '</span><span>' + G.eur(r.pay) + '</span></div>' +
       (r.fiado ? '<div class="sum"><span>Fiado: te lo debe</span><span class="muted">' + G.eur(r.fiado) + '</span></div>' : '') +
@@ -894,6 +935,16 @@
       : sec.state === 'declined' ? '<p class="muted">El cliente no quiso reparar «' + esc(sec.name) + '».</p>'
       : sec.state === 'ignored' ? '<p class="muted">Te callaste «' + esc(sec.name) + '». Si falla en su casa, volverá.</p>'
       : !r.works && !r.abandoned ? '<p class="neg">Había una segunda avería que no encontraste: «' + esc(sec.name) + '».</p>' : '';
+    const bt = r.botch;
+    if (bt && bt.seen) {
+      const what = esc(bt.texts.join('; ')), who = bt.src === 'shop' ? 'del otro taller' : 'que traía';
+      h += bt.state === 'accepted' ? '<p class="pos">El estropicio ' + who + ' (' + what + '): el cliente aceptó pagar ' + G.eur(bt.paid) + ' más (ya incluido).</p>'
+        : bt.state === 'quoted' ? '<p class="pos">Diagnóstico completo: el presupuesto ya contaba con el estropicio ' + who + ' (' + what + ').</p>'
+        : bt.state === 'gift' ? (bt.thanks ? '<p class="pos">Arreglaste gratis el estropicio ' + who + ' (' + what + '): +1 de fama y mejor reseña.</p>' : r.works ? '<p class="muted">Ibas a arreglar gratis el estropicio ' + who + ' (' + what + '), pero quedó a medias.</p>' : '')
+        : bt.state === 'declined' ? '<p class="muted">No quiso pagar el estropicio ' + who + ' (' + what + '): lo que no impedía funcionar se queda como vino.</p>'
+        : bt.state === 'left' ? '<p class="muted">El estropicio ' + who + ' (' + what + ') se queda como vino: ni lo cobras ni cuenta como fallo tuyo.</p>' : '';
+      if (bt.rescue) h += '<p class="pos">Otro taller lo había dado por imposible y tú lo has sacado adelante: +1 de fama.</p>';
+    }
     if (r.lote) h += r.lote.bonus ? '<h3>🏢 Encargo de empresa completado</h3><p class="pos">Los ' + r.lote.n + ' aparatos, impecables: prima de +' + G.eur(r.lote.bonus) + ' y +3 de fama.</p>'
       : r.lote.left ? '<p class="' + (r.lote.fine ? 'pos' : 'muted') + '">🏢 Encargo de empresa: ' + (r.lote.n - r.lote.left) + ' de ' + r.lote.n + ' entregados' + (r.lote.fine ? '.' : ', pero ya sin prima (hacían falta 4 ★ en todos).') + '</p>'
       : '<p class="muted">🏢 Encargo de empresa entregado, pero sin prima: hacían falta 4 ★ en todos.</p>';
@@ -1014,7 +1065,12 @@
       const hv = A.cache('hero:' + dev.id, hb.w, hb.h, (k) => { k.translate(hb.ox, hb.oy); A.hero(k, dev.id); });
       const s = Math.min((W * 0.66) / 440, (H * 0.3) / 330), k = ease((t - C.t0 - 880) / 380); // el cliente lo posa en el tapete
       ctx.save(); ctx.globalAlpha = G.clamp(k * 1.6, 0, 1);
-      ctx.drawImage(hv, W / 2 - hb.ox * s, gy - hb.oy * s - (1 - k) * H * 0.05, hb.w * s, hb.h * s); ctx.restore();
+      ctx.drawImage(hv, W / 2 - hb.ox * s, gy - hb.oy * s - (1 - k) * H * 0.05, hb.w * s, hb.h * s);
+      // lo que delata que ya lo han abierto: la bolsita con lo que sobró y el tique del otro taller
+      const bt = botchOf();
+      if (bt && bt.list.some((d) => d.kind === 'loose')) { const u = 150 * s, im = A.cache('zipbag', 200, 200, (c) => A.zipBag(c, 100, 100, 118, 148)); ctx.drawImage(im, W / 2 + 150 * s - u / 2, gy - 4 * s - u / 2 - (1 - k) * H * 0.05, u, u); }
+      if (bt && bt.src === 'shop') { const u = 150 * s, im = A.cache('slip', 200, 200, (c) => A.slip(c, 100, 100, 104, 150)); ctx.drawImage(im, W / 2 - 158 * s - u / 2, gy - 2 * s - u / 2 - (1 - k) * H * 0.05, u, u); }
+      ctx.restore();
     }
     if (C.cust && C.buy && (C.phase === 'shop' || C.phase === 'sold') && (C.sold || stockOf(C.buy.id))) {
       const g = C.buy, hb = A.heroBox, gy = cy + (H - cy) * 0.36, s = Math.min((W * 0.5) / 440, (H * 0.24) / 330);
@@ -1455,6 +1511,7 @@
   function enterBench(job) {
     B.job = job; B.tool = 'hand'; B.hold = null; B.lens = null; B.ghosts = []; B.smoke = []; B.hint = null; B.test = null; B.bath = null;
     B.steps = new WeakMap(); B.stepN = 0; B.seen = new WeakSet(); B.trayFresh = true; // la bandeja numera los pasos de este encargo
+    B.since = now();
     scene = 'bench'; $('#counterUI').classList.add('hidden'); $('#hud').classList.add('hidden'); $('#benchUI').classList.remove('hidden');
     benchTitle();
     $('#btnDeliver').textContent = inDiag() ? 'Presupuestar' : 'Entregar';
@@ -1468,6 +1525,7 @@
   /* ---------- segunda avería: al dar con ella, tú decides ---------- */
   function checkExtra() {
     if (checkWrong()) return;
+    if (checkBotch()) return;
     const job = B.job, ex = job && job.extra; if (!ex) return;
     job.spot(); if (ex.state !== 'found') return;
     const s = st(); s.found = (s.found || 0) + 1; G.saveState(); G.sfx('bell');
@@ -1514,6 +1572,57 @@
       else { wr.state = 'declined'; wr.no = G.pick(TK.wrongNo); G.sfx('err'); wrongNoSheet(); return; }
     } else if (how === 'return' && wr.state === 'declined') { afterJob(job, 'returned'); return; }
     else { wr.state = 'kept'; toast('Lo reparas por lo pactado: la diferencia corre de tu cuenta.'); }
+    benchTitle(); renderTray(); refreshGuide(); checkExtra();
+  };
+  /* ---------- aparato manoseado: al ver el primer estropicio decides qué haces; lo que aparezca después va en el mismo trato ---------- */
+  const botchPrice = () => Math.round(G.botchPrice(B.job.fault, B.job.botch) * (B.job.urgent ? G.rushMul() : 1));
+  const botchSeen = () => B.job.botch.list.filter((d) => d.seen);
+  const botchNames = (list) => list.map((d) => G.botchText(B.job.dev, d)).join('; ');
+  let botchT = 0;
+  function checkBotch() {
+    const job = B.job, b = job && job.botch; if (!b) return false;
+    job.spotBotch(); if (b.state === 'hidden') return false;
+    const news = botchSeen().filter((d) => !d.noted); news.forEach((d) => { d.noted = true; });
+    if (b.state === 'found') {
+      if (inDiag()) { job.decideBotch('quoted'); G.sfx('bell'); toast('Esto ya lo han abierto: ' + botchNames(botchSeen()) + '. Entrará en el presupuesto.', 'good', 6000); renderTray(); return false; }
+      if (job.quote <= 0) { job.decideBotch('gift'); toast('Esto ya lo han abierto: ' + botchNames(botchSeen()) + '.', '', 6000); renderTray(); return false; }
+      if (news.length) G.sfx('bell');
+      // recién puesto en el banco: primero que se vea cómo viene, y luego la pregunta
+      const wait = 1300 - (now() - B.since);
+      if (wait > 0) { clearTimeout(botchT); botchT = setTimeout(() => { if (B.job === job && scene === 'bench' && b.state === 'found' && !B.hold && $('#modal').classList.contains('hidden')) botchSheet(); }, wait); toast(job.botch.src === 'shop' ? 'Así lo dejó el otro taller…' : 'Esto ya lo han abierto…', 'bad', wait + 200); }
+      else botchSheet();
+      return true;
+    }
+    if (!news.length) return false;
+    // ya decidido: lo que va apareciendo al seguir abriendo
+    const keep = news.every((d) => job.keeps(d)), paid = b.state === 'accepted' || b.state === 'quoted';
+    G.sfx(keep || paid ? 'tap' : 'err');
+    toast('Otra más: ' + botchNames(news) + '. ' + (keep ? 'Se queda como vino.' : paid ? 'Va en el recargo.' : b.skip ? 'Con esto no funciona: te toca arreglarlo igual.' : 'Va en el detalle de la casa.'), paid ? 'good' : keep ? '' : 'bad', 6000);
+    renderTray();
+    return false;
+  }
+  function botchSheet() {
+    const job = B.job, b = job.botch, price = botchPrice(), shop = b.src === 'shop';
+    const said = b.told === 'shop' ? 'Ya te lo dijo: viene de otro taller que no pudo con él.' : b.told === 'yes' ? 'Ya te avisó de que lo habían abierto.' : b.told === 'lie' ? 'Y eso que te juró que ahí no había metido mano nadie.' : 'No te dijo nada de que lo hubieran abierto.';
+    sheet('<h2>' + (shop ? 'Así lo dejó el otro taller' : 'Esto ya lo han abierto') + '</h2>' + tipBox('botch') + '<p>' + said + ' De momento ves:</p>' +
+      botchSeen().map((d) => '<p class="neg">• ' + esc(capFirst(G.botchText(job.dev, d))) + '</p>').join('') +
+      '<p class="muted">Dejarlo como debe (esto y lo que aparezca al seguir abriendo) vale ' + G.eur(price) + '. El cliente aceptó ' + G.eur(job.quote) + '.</p>' +
+      '<button class="big" data-act="botch" data-arg="call">Avisar al cliente: subir a ' + G.eur(job.quote + price) + '</button>' +
+      '<button class="big alt" data-act="botch" data-arg="gift">Arreglarlo sin cobrar (detalle de la casa)</button>' +
+      '<button class="big alt" data-act="botch" data-arg="left">Dejarlo como vino</button>' +
+      '<p class="muted">Si avisas, puede negarse. Gratis, ganas fama. «Como vino» no te penaliza, pero lo que impida funcionar tendrás que arreglarlo de todos modos.</p>');
+  }
+  ACT.botch = (how) => {
+    const job = B.job, b = job && job.botch; if (!b || b.state !== 'found') return;
+    const price = botchPrice(), cu = C.cust || {}, key = b.told || '';
+    sheetBack = null; closeSheet();
+    if (how === 'call') {
+      const must = botchSeen().some((d) => G.botchBlocks(d.kind)); // sin eso no funciona: no le queda otra
+      const p = G.clamp((key === 'lie' ? 0.42 : key === '' ? 0.68 : 0.88) + (cu.gen || 0) + (cu.reg ? 0.1 : 0) + (C.level === 'low' ? 0.08 : C.level === 'high' ? -0.15 : 0), 0.2, 0.97);
+      if (must || Math.random() < p) { job.decideBotch('accepted', price); G.sfx('coin'); toast('«' + G.pick(must && key !== 'lie' && Math.random() < 0.5 ? TK.botchMust : TK.botchYes[key]) + '» +' + G.eur(price), 'good', 5000); }
+      else { job.decideBotch('declined'); G.sfx('err'); toast('«' + G.pick(TK.botchNo[key]) + '»', 'bad', 5000); }
+    } else if (how === 'gift') { job.decideBotch('gift'); toast('Detalle de la casa: déjalo como debe y lo notará.', '', 4000); }
+    else { job.decideBotch('left'); toast('Se queda como vino. Lo que impida funcionar, te toca arreglarlo igual.', '', 4500); }
     benchTitle(); renderTray(); refreshGuide(); checkExtra();
   };
   const extraPrice = () => Math.round(B.job.extra.fault.price * (B.job.urgent ? G.rushMul() : 1));
@@ -1592,7 +1701,7 @@
     const job = B.job, P = job.P, fresh = B.trayFresh; B.trayFresh = false;
     const items = job.tray.map((it, i) => ({ it, i, scr: [] })), loose = [];
     job.dev.parts.forEach((sc) => {
-      if (sc.kind !== 'screw' || job.st[sc.id].on) return;
+      if (sc.kind !== 'screw' || job.st[sc.id].on || job.st[sc.id].lost) return; // los que ya no venían (o salieron pasados) no están en la bandeja
       const own = items.find((x) => !x.it.isNew && !job.st[x.it.part].on && P[x.it.part].locks.includes(sc.id));
       if (own) { own.scr.push(sc); return; }
       const p = job.dev.parts.find((q) => q.locks && q.locks.includes(sc.id)), k = p ? p.id : '';
@@ -1604,14 +1713,16 @@
     const cell = (x) => {
       const it = x.it, p = P[it.part], wet = it.dirty === 'wet', n = it.isNew || spent(it) ? 0 : stepNo(it), land = !fresh && !B.seen.has(it); B.seen.add(it);
       return '<button class="cell' + (it.isNew ? ' new' : spent(it) ? ' spent' : '') + (wet ? ' wet' : '') + (land ? ' land' : '') + '" data-act="install" data-arg="' + x.i + '" data-part="' + it.part + '" data-scr="' + ids(x.scr) + '">' +
-        (n ? '<i>' + n + '</i>' : '') + (wet ? '<span class="tag wet">MOJADA</span>' : it.isNew ? '<span class="tag new">NUEVA</span>' : spent(it) ? '<span class="tag old">VIEJA</span>' : '') +
+        (n ? '<i>' + n + '</i>' : '') + (wet ? '<span class="tag wet">MOJADA</span>' : it.isNew ? '<span class="tag new">NUEVA</span>' : spent(it) ? '<span class="tag old">VIEJA</span>' : it.bag ? '<span class="tag bag">SUELTA</span>' : '') +
         '<img class="pi" alt="" src="' + partThumb(job.dev, p, it.faulty) + '">' + (x.scr.length ? screwPile(x.scr) : '') + '<span class="nm">' + esc(p.name) + '</span></button>';
     };
     const old = items.filter((x) => !x.it.isNew && !spent(x.it)), nums = old.map((x) => stepNo(x.it)).sort((a, b) => b - a);
     let h = old.map(cell).join('');
     loose.forEach((g) => { h += '<button class="cell loose" data-act="screwhint" data-scr="' + ids(g.scr) + '">' + screwPile(g.scr) + '<span class="nm">' + (g.owner ? 'Tornillos de ' + esc(P[g.owner].name) : 'Tornillos') + '</span></button>'; });
+    const gap = job.gapCover(); // la tapa que no venía: su hueco en la bandeja lleva a Recambios
+    if (gap) h += '<button class="cell gap" data-act="parts"><span class="tag gap">NO VIENE</span><img class="pi" alt="" src="' + partThumb(job.dev, P[gap], false) + '"><span class="nm">' + esc(P[gap].name) + '</span></button>';
     h += items.filter((x) => x.it.isNew).map(cell).join('') + items.filter((x) => spent(x.it)).map(cell).join('');
-    const n = items.length + loose.length;
+    const n = items.length + loose.length + (gap ? 1 : 0);
     for (let k = n; k < 4; k++) h += '<span class="cell empty"></span>';
     if (!n) h += '<span class="hint">Aquí irán las piezas que retires, cada una con sus tornillos</span>';
     const m0 = $('#tray .mat'), sl = m0 ? m0.scrollLeft : 0;
@@ -1679,9 +1790,10 @@
     const job = B.job, stock = st().stock || {};
     if (inDiag()) { G.sfx('err'); toast('Aún no ha aceptado el presupuesto: no pidas piezas todavía.', 'bad'); return; }
     let h = '<h2>Recambios</h2>' + tipBox('parts') + '<p class="muted">Se descuentan de lo que cobres. Lo que pidas y no montes irá a tu almacén para otro encargo.</p>';
-    job.dev.parts.filter((p) => p.price != null).forEach((p) => {
-      h += '<div class="row"><div class="txt"><b>' + esc(p.name) + '</b><span>' + (p.pads ? (p.heat === 'bga' ? 'Chip BGA: estación de reballing' : p.heat === 'hotair' ? 'Soldado (SMD): aire caliente' : 'Soldado: requiere soldador') : 'Sustitución directa') + '</span></div>' +
-        '<button class="sbtn' + (stock[job.dev.id + ':' + p.id] ? ' own' : '') + '" data-act="buypart" data-arg="' + p.id + '">' + (stock[job.dev.id + ':' + p.id] ? 'Almacén ×' + stock[job.dev.id + ':' + p.id] : G.eur(p.price)) + '</button></div>';
+    const gap = job.gapCover();
+    job.dev.parts.filter((p) => p.price != null || p.id === gap).forEach((p) => {
+      h += '<div class="row"><div class="txt"><b>' + esc(p.name) + '</b><span>' + (p.id === gap ? 'No venía con el aparato: tapa nueva' : p.pads ? (p.heat === 'bga' ? 'Chip BGA: estación de reballing' : p.heat === 'hotair' ? 'Soldado (SMD): aire caliente' : 'Soldado: requiere soldador') : 'Sustitución directa') + '</span></div>' +
+        '<button class="sbtn' + (stock[job.dev.id + ':' + p.id] ? ' own' : '') + '" data-act="buypart" data-arg="' + p.id + '">' + (stock[job.dev.id + ':' + p.id] ? 'Almacén ×' + stock[job.dev.id + ':' + p.id] : G.eur(G.coverPrice(p))) + '</button></div>';
     });
     h += consRows(true) + '<button class="big alt" data-act="close">Cerrar</button>';
     sheet(h); $('#sheet').dataset.dismiss = '1'; $('#btnParts').classList.remove('ping');
@@ -1702,14 +1814,17 @@
   ACT.deliver = () => {
     const job = B.job;
     if (inDiag()) return backToQuote();
-    if (!job.assembled()) { G.sfx('err'); toast('Antes de entregar, monta todas las piezas y tapas de la bandeja.', 'bad'); return; }
+    if (job.botch && job.botch.state === 'found') { clearTimeout(botchT); return botchSheet(); } // antes de entregar hay que decidir qué se hace con el estropicio
+    const gap = job.gapCover();
+    if (!job.assembled()) { G.sfx('err'); toast(gap ? 'No venía «' + job.P[gap].name + '»: pide una nueva en Recambios y móntala.' : 'Antes de entregar, monta todas las piezas y tapas de la bandeja.', 'bad', gap ? 4500 : 0); if (gap) $('#btnParts').classList.add('ping'); return; }
     const k = job.risks(), w = [];
     if (!job.testedOk) w.push('No lo has probado con éxito: si no funciona, el cliente no pagará.');
     if (k.screws) w.push('Falta' + (k.screws > 1 ? 'n ' + k.screws + ' tornillos' : ' 1 tornillo') + ' por poner: lo que sujetan puede soltarse y hacer un cortocircuito.');
     if (k.cold) w.push('Hay ' + k.cold + ' soldadura' + (k.cold > 1 ? 's frías' : ' fría') + ': aguanta ahora, pero fallará con el uso.');
+    if (k.junk) w.push('Sigue dentro lo que viste suelto: en cuanto se mueva hará un cortocircuito.');
     if (w.length) {
       sheet('<h2>¿Entregar así?</h2>' + w.map((x) => '<p class="neg">• ' + esc(x) + '</p>').join('') +
-        (k.screws || k.cold ? '<p class="muted">Si el aparato falla en casa del cliente, volverá enfadado y con una avería mayor: tendrás que repararla gratis o devolverle el dinero, y te dejará una mala reseña.</p>' : '') +
+        (k.screws || k.cold || k.junk ? '<p class="muted">Si el aparato falla en casa del cliente, volverá enfadado y con una avería mayor: tendrás que repararla gratis o devolverle el dinero, y te dejará una mala reseña.</p>' : '') +
         '<button class="big alt" data-act="close">Seguir trabajando</button><button class="big danger" data-act="deliver2">Entregar igualmente</button>');
       return;
     }
@@ -1769,6 +1884,9 @@
       }
       if (best) return best;
     }
+    // lo que anda suelto dentro se coge con la mano o las pinzas, esté encima de lo que esté
+    const jk = job.junkShown();
+    if (jk && (tool === 'hand' || tool === 'tweezers' || tool === 'spudger') && Math.hypot(lx - jk.at[0], ly - jk.at[1]) <= Math.max(jk.at[2] * 1.5, minR)) return { junk: true };
     const driver = tool === 'ph' || tool === 'precision' || tool === 'security', wipe = tool === 'brush' || tool === 'air';
     let best = null, bd = 1e9;
     for (let i = dev.sorted.length - 1; i >= 0; i--) {
@@ -1799,6 +1917,7 @@
     e.preventDefault();
     if (tool === 'lupa' || tool === 'microscope') { B.lens = { x: p.x, y: p.y }; return; }
     const hit = hitTest(lx, ly, tool); if (!hit) return;
+    if (hit.junk) { applyResult(B.job.junkOut(tool)); return; }
     const r = B.job.act(tool, hit.id, hit.pad);
     if (r.hold && r.hold.uses && r.hold.uses !== 'air' && G.consLeft(r.hold.uses) <= 0) return outOf(r.hold.uses);
     if (r.hold) { B.hold = { h: r.hold, t0: now(), x: p.x, y: p.y, id: hit.id, pad: hit.pad }; G.sfx(r.hold.sfx); if (r.hold.mode === 'gauge') { const t = TU.tip('solder'); if (t) toast(t, 'tip', 8000); } return; }
@@ -1950,10 +2069,11 @@
       else { ctx.strokeStyle = (B.flash.ok ? 'rgba(90,230,130,' : 'rgba(240,80,70,') + 0.8 * (1 - k) + ')'; ctx.lineWidth = (10 * (1 - k) + 2) / v.s; A.rr(ctx, -14 - 30 * k, -14 - 30 * k, dev.w + 28 + 60 * k, dev.h + 28 + 60 * k, 40); ctx.stroke(); }
     }
     // pista
-    if (B.hint && B.hint.until > t && B.hint.step.part) {
+    if (B.hint && B.hint.until > t && (B.hint.step.part || B.hint.step.at)) {
       const stp = B.hint.step, p = job.P[stp.part], pulse = 0.5 + 0.5 * Math.sin(t / 180);
       ctx.strokeStyle = 'rgba(155,226,143,' + (0.55 + 0.45 * pulse) + ')'; ctx.lineWidth = (3 + pulse * 2) / v.s; ctx.setLineDash([10 / v.s, 7 / v.s]); ctx.lineDashOffset = -t / 40;
-      if (stp.pad != null) { const pc = partCenter(p, stp.pad); A.circle(ctx, pc[0], pc[1], pc[2] + 6 / v.s); ctx.stroke(); }
+      if (stp.at) { A.circle(ctx, stp.at[0], stp.at[1], stp.at[2] + 12 / v.s); ctx.stroke(); }
+      else if (stp.pad != null) { const pc = partCenter(p, stp.pad); A.circle(ctx, pc[0], pc[1], pc[2] + 6 / v.s); ctx.stroke(); }
       else if (p.shape.r != null) { A.circle(ctx, p.shape.cx, p.shape.cy, p.shape.r + 10 / v.s); ctx.stroke(); }
       else if (p.shape.rx != null) { ctx.beginPath(); ctx.ellipse(p.shape.cx, p.shape.cy, p.shape.rx + 8, p.shape.ry + 8, 0, 0, Math.PI * 2); ctx.stroke(); }
       else { const sh = p.shape; A.rr(ctx, sh.x - 6, sh.y - 6, sh.w + 12, sh.h + 12, 12); ctx.stroke(); }
@@ -2054,7 +2174,7 @@
     if (hiddenAt && B.job && B.job.urgent && !B.job.urgent.late) B.job.urgent.t0 += now() - hiddenAt;
     hiddenAt = 0;
   });
-  G.ui = { B, C, ACT, CAST, enterBench, hitTest, drawDevice, startCustomer, startBuyer, storeSheet, goBack, helperDone, view: () => ({ W, H, scene, K }), frameError: () => frame.err || null };
+  G.ui = { B, C, ACT, CAST, enterBench, hitTest, drawDevice, startCustomer, dressBotch, startBuyer, storeSheet, goBack, helperDone, view: () => ({ W, H, scene, K }), frameError: () => frame.err || null };
 })();
 
 /* PWA: caché sin conexión cuando se sirve por HTTPS (en un visor incrustado se ignora) */

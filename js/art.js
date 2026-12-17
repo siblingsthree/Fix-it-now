@@ -248,6 +248,123 @@
       c.beginPath(); c.moveTo(x + r * 0.5, y + r * 0.2); c.lineTo(x + r * 0.95, y + r * 0.5); c.stroke();
     }
   };
+  /* ---------- huellas de quien lo abrió antes ---------- */
+  // todas llevan el mismo aro ámbar discontinuo: «esto no venía así de fábrica»
+  A.tamper = function (c, x, y, r) {
+    const R = Math.max(r * 1.9, 13);
+    c.save(); c.lineCap = 'butt';
+    c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = Math.max(3, R * 0.2); A.circle(c, x, y, R); c.stroke();
+    c.strokeStyle = '#f0a53c'; c.lineWidth = Math.max(1.8, R * 0.13); c.setLineDash([R * 0.42, R * 0.3]); A.circle(c, x, y, R); c.stroke(); c.setLineDash([]);
+    c.restore();
+  };
+  // arañazos de destornillador alrededor de un agujero al que le falta el tornillo
+  A.scuff = function (c, x, y, r) {
+    const rnd = G.rng(Math.round(x * 7 + y * 13));
+    c.save(); c.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      const a = rnd() * TAU, d0 = r * (1.05 + rnd() * 0.3), d1 = d0 + Math.max(r, 6) * (1 + rnd() * 1.5), w = a + (rnd() - 0.5) * 0.7;
+      c.strokeStyle = 'rgba(238,240,244,' + (0.5 + rnd() * 0.35) + ')'; c.lineWidth = Math.max(0.9, r * (0.09 + rnd() * 0.09));
+      c.beginPath(); c.moveTo(x + Math.cos(a) * d0, y + Math.sin(a) * d0); c.lineTo(x + Math.cos(w) * d1, y + Math.sin(w) * d1); c.stroke();
+      c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = Math.max(0.6, r * 0.05);
+      c.beginPath(); c.moveTo(x + Math.cos(a) * d0 + 1, y + Math.sin(a) * d0 + 1.2); c.lineTo(x + Math.cos(w) * d1 + 1, y + Math.sin(w) * d1 + 1.2); c.stroke();
+    }
+    c.restore(); A.tamper(c, x, y, r);
+  };
+  // tornillo pasado de rosca: la cabeza comida, hecha un cráter redondo, y virutas brillantes
+  A.stripped = function (c, x, y, r) {
+    const rnd = G.rng(Math.round(x * 11 + y * 5));
+    c.save();
+    c.fillStyle = A.rg(c, x, y, r * 0.1, r * 0.8, [[0, '#050506'], [0.6, '#23262b'], [1, '#6d7279']]);
+    c.beginPath(); for (let i = 0; i < 11; i++) { const a = (i * TAU) / 11, rr = r * (0.6 + rnd() * 0.24); c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(200,120,40,.8)'; c.lineWidth = Math.max(0.8, r * 0.1); c.stroke(); // óxido de tanto forzarlo
+    c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = Math.max(0.8, r * 0.09); c.lineCap = 'round';
+    for (let i = 0; i < 5; i++) { const a = rnd() * TAU, d = r * (0.62 + rnd() * 0.3); c.beginPath(); c.arc(x, y, d, a, a + 0.35 + rnd() * 0.5); c.stroke(); }
+    c.restore(); A.tamper(c, x, y, r);
+  };
+  // pegote de estaño: una bola gorda, mate y rebosada sobre el punto de soldadura
+  A.blob = function (c, x, y, r) {
+    const rnd = G.rng(Math.round(x * 3 + y * 17)), R = r * 1.75;
+    c.save();
+    c.fillStyle = 'rgba(0,0,0,.45)'; c.beginPath(); c.ellipse(x + R * 0.1, y + R * 0.18, R * 1.05, R * 0.95, 0, 0, TAU); c.fill();
+    c.fillStyle = A.rg(c, x, y, R * 0.05, R * 1.1, [[0, '#e9eaec'], [0.35, '#a9abae'], [1, '#4c4e52']], x - R * 0.35, y - R * 0.4);
+    c.beginPath(); for (let i = 0; i < 12; i++) { const a = (i * TAU) / 12, rr = R * (0.82 + rnd() * 0.3); c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fill();
+    c.fillStyle = 'rgba(40,40,42,.4)'; A.circle(c, x + R * 0.28, y + R * 0.2, R * 0.26); c.fill(); A.circle(c, x - R * 0.34, y + R * 0.12, R * 0.17); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.ellipse(x - R * 0.3, y - R * 0.36, R * 0.24, R * 0.13, -0.6, 0, TAU); c.fill();
+    c.fillStyle = 'rgba(150,104,40,.5)'; c.beginPath(); c.ellipse(x + R * 0.9, y + R * 0.55, R * 0.42, R * 0.24, 0.5, 0, TAU); c.fill(); // resina quemada alrededor
+    c.restore(); A.tamper(c, x, y, R * 0.75);
+  };
+  // pringue: charcos ámbar y brillantes de flux o pegamento (nada que ver con el polvo, que es gris y mate)
+  A.flux = function (c, sh) {
+    const box = sh.r != null ? [sh.cx - sh.r, sh.cy - sh.r, sh.r * 2, sh.r * 2] : sh.rx != null ? [sh.cx - sh.rx, sh.cy - sh.ry, sh.rx * 2, sh.ry * 2] : [sh.x, sh.y, sh.w, sh.h];
+    const rnd = G.rng(83), x = box[0], y = box[1], w = box[2], h = box[3], m = Math.min(w, h);
+    c.save(); c.beginPath();
+    if (sh.r != null) c.arc(sh.cx, sh.cy, sh.r, 0, TAU); else if (sh.rx != null) c.ellipse(sh.cx, sh.cy, sh.rx, sh.ry, 0, 0, TAU); else c.rect(x, y, w, h);
+    c.clip();
+    for (let i = 0; i < 9; i++) {
+      const cx = x + w * (0.14 + rnd() * 0.72), cy = y + h * (0.14 + rnd() * 0.72), r = m * (0.07 + rnd() * 0.1), ry = r * (0.55 + rnd() * 0.4), rot = rnd() * 3;
+      c.fillStyle = A.rg(c, cx, cy, 0, r, [[0, 'rgba(236,170,40,.5)'], [0.75, 'rgba(206,132,22,.42)'], [1, 'rgba(150,88,10,.58)']]);
+      c.beginPath(); c.ellipse(cx, cy, r, ry, rot, 0, TAU); c.fill();
+      c.strokeStyle = 'rgba(96,54,6,.6)'; c.lineWidth = Math.max(1, m * 0.006); c.stroke();
+      c.fillStyle = 'rgba(255,246,214,.75)'; c.beginPath(); c.ellipse(cx - r * 0.3, cy - ry * 0.35, r * 0.24, ry * 0.14, rot - 0.4, 0, TAU); c.fill();
+      c.fillStyle = 'rgba(214,140,26,.55)'; c.beginPath(); c.ellipse(cx + r * 0.2, cy + ry + m * 0.04, r * 0.12, m * 0.05, 0, 0, TAU); c.fill(); // goterón
+    }
+    c.restore();
+  };
+  // lo que alguien se dejó dentro: un tornillo ajeno, una moneda, un clip o un trozo de púa
+  A.junk = function (c, x, y, r, what) {
+    A.tamper(c, x, y, r * 0.95);
+    c.save(); c.translate(x, y); c.rotate((G.hash(what + x) % 60) / 20);
+    c.fillStyle = 'rgba(0,0,0,.5)'; c.beginPath(); c.ellipse(r * 0.12, r * 0.3, r * 1.1, r * 0.8, 0, 0, TAU); c.fill();
+    if (what === 'coin') {
+      c.fillStyle = A.rg(c, 0, 0, r * 0.1, r, [[0, '#f0b77a'], [0.6, '#b9713a'], [1, '#6e3d1c']], -r * 0.3, -r * 0.35); A.circle(c, 0, 0, r); c.fill();
+      c.strokeStyle = 'rgba(60,30,10,.7)'; c.lineWidth = Math.max(1, r * 0.1); A.circle(c, 0, 0, r * 0.78); c.stroke();
+      c.fillStyle = 'rgba(70,36,12,.85)'; c.font = '700 ' + Math.round(r * 1.05) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('5', 0, r * 0.06);
+    } else if (what === 'clip') {
+      c.strokeStyle = '#d9dde3'; c.lineWidth = Math.max(1.6, r * 0.2); c.lineCap = 'round'; c.lineJoin = 'round';
+      c.beginPath(); c.moveTo(-r * 0.9, r * 0.45); c.lineTo(r * 0.7, r * 0.45); c.arc(r * 0.7, 0, r * 0.45, Math.PI / 2, -Math.PI / 2, true); c.lineTo(-r * 0.6, -r * 0.45); c.arc(-r * 0.6, -r * 0.1, r * 0.35, -Math.PI / 2, Math.PI / 2, true); c.lineTo(r * 0.45, r * 0.25); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = Math.max(0.6, r * 0.06); c.beginPath(); c.moveTo(-r * 0.8, r * 0.38); c.lineTo(r * 0.6, r * 0.38); c.stroke();
+    } else if (what === 'pick') {
+      c.fillStyle = A.lg(c, -r, -r, r, r, [[0, '#4fb6ff'], [1, '#1c5fa8']]);
+      c.beginPath(); c.moveTo(-r, -r * 0.5); c.lineTo(r * 0.5, -r * 0.8); c.lineTo(r, -r * 0.1); c.lineTo(r * 0.2, r * 0.25); c.lineTo(r * 0.5, r * 0.8); c.lineTo(-r * 0.7, r * 0.6); c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(8,30,60,.8)'; c.lineWidth = Math.max(1, r * 0.08); c.stroke();
+      c.fillStyle = 'rgba(255,255,255,.45)'; c.beginPath(); c.ellipse(-r * 0.25, -r * 0.3, r * 0.4, r * 0.12, -0.2, 0, TAU); c.fill();
+    } else { // tornillo ajeno, tumbado: cabeza y rosca
+      c.fillStyle = A.lg(c, 0, -r * 0.3, 0, r * 0.3, [[0, '#f2d27a'], [0.5, '#b98a2a'], [1, '#6d4c10']]); c.fillRect(-r * 0.5, -r * 0.24, r * 1.5, r * 0.48);
+      c.strokeStyle = 'rgba(60,40,8,.75)'; c.lineWidth = Math.max(0.7, r * 0.07); for (let i = 0; i < 6; i++) { const xx = -r * 0.4 + i * r * 0.25; c.beginPath(); c.moveTo(xx, -r * 0.24); c.lineTo(xx + r * 0.1, r * 0.24); c.stroke(); }
+      c.fillStyle = A.rg(c, -r * 0.7, 0, 0, r * 0.6, [[0, '#ffe9a6'], [1, '#8a6418']], -r * 0.8, -r * 0.2); c.beginPath(); c.ellipse(-r * 0.7, 0, r * 0.3, r * 0.58, 0, 0, TAU); c.fill();
+      c.strokeStyle = 'rgba(60,40,8,.8)'; c.stroke();
+    }
+    c.restore();
+  };
+  // bolsita de cierre con lo que sobró (va en el mostrador, junto al aparato)
+  A.zipBag = function (c, x, y, w, h) {
+    c.save(); c.translate(x, y); c.rotate(-0.09);
+    c.fillStyle = 'rgba(0,0,0,.32)'; c.beginPath(); c.ellipse(w * 0.04, h * 0.5, w * 0.56, h * 0.14, 0, 0, TAU); c.fill();
+    c.fillStyle = A.lg(c, 0, -h / 2, 0, h / 2, [[0, 'rgba(236,244,250,.5)'], [1, 'rgba(190,208,222,.34)']]); A.rr(c, -w / 2, -h / 2, w, h, w * 0.08); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = Math.max(1, w * 0.02); c.stroke();
+    // dentro: una pieza y un par de tornillos
+    c.fillStyle = '#2f6b45'; A.rr(c, -w * 0.3, -h * 0.06, w * 0.42, h * 0.3, 2); c.fill();
+    c.fillStyle = '#c9a23e'; c.fillRect(-w * 0.26, -h * 0.01, w * 0.1, h * 0.05); c.fillRect(-w * 0.26, h * 0.1, w * 0.1, h * 0.05);
+    c.fillStyle = '#15171a'; A.rr(c, -w * 0.1, h * 0.0, w * 0.17, h * 0.17, 1.5); c.fill();
+    A.screw(c, w * 0.26, h * 0.2, w * 0.07, 'ph', 0.5); A.screw(c, w * 0.18, h * 0.32, w * 0.07, 'ph', 1.3);
+    c.fillStyle = 'rgba(70,150,220,.85)'; c.fillRect(-w / 2 + w * 0.03, -h * 0.4, w * 0.94, h * 0.055); // cierre
+    c.fillStyle = 'rgba(255,255,255,.4)'; c.beginPath(); c.moveTo(-w * 0.38, -h * 0.3); c.lineTo(-w * 0.2, -h * 0.3); c.lineTo(-w * 0.42, h * 0.38); c.closePath(); c.fill();
+    c.restore();
+  };
+  // tique de otro taller con el sello de «no reparable»
+  A.slip = function (c, x, y, w, h) {
+    c.save(); c.translate(x, y); c.rotate(0.11);
+    c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(-w / 2 + 3, -h / 2 + 5, w, h);
+    c.fillStyle = A.lg(c, 0, -h / 2, 0, h / 2, [[0, '#fbf8ee'], [1, '#e2dccb']]); c.fillRect(-w / 2, -h / 2, w, h);
+    c.fillStyle = '#4b4f57'; c.fillRect(-w * 0.36, -h * 0.4, w * 0.72, h * 0.07);
+    c.fillStyle = 'rgba(60,64,72,.6)'; for (let i = 0; i < 5; i++) c.fillRect(-w * 0.38, -h * 0.26 + i * h * 0.085, w * (i % 2 ? 0.55 : 0.76), h * 0.03);
+    c.rotate(-0.36); c.strokeStyle = 'rgba(200,30,30,.88)'; c.fillStyle = 'rgba(200,30,30,.88)'; c.lineWidth = Math.max(1.4, w * 0.03);
+    A.rr(c, -w * 0.46, h * 0.12, w * 0.92, h * 0.24, 3); c.stroke();
+    let fs = h * 0.105; c.font = '800 ' + fs + 'px system-ui, sans-serif'; // el sello tiene que caber entero en su recuadro
+    const tw = c.measureText('NO REPARABLE').width; if (tw > w * 0.82) fs *= (w * 0.82) / tw;
+    c.font = '800 ' + fs.toFixed(1) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('NO REPARABLE', 0, h * 0.245);
+    c.restore();
+  };
   A.wire = function (c, pts, color, w) {
     const path = () => {
       c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);

@@ -11,7 +11,7 @@
     majo: { gen: 0.06, tag: ['Me han hablado muy bien de este taller.', 'Sin prisa, ¿eh? Cuando puedas.', 'Qué gusto que aún quede gente que arregla cosas.', ''] },
     prisa: { gen: 0.12, tag: ['Lo necesito para ayer.', 'Tengo el coche en doble fila, dime algo rápido.', '¿Me lo puedes hacer ahora mismo?', 'Si es para hoy, mejor que mejor.'] },
     tacano: { gen: -0.16, tag: ['Y que no me salga por un ojo de la cara, ¿eh?', 'Si cuesta más que uno nuevo, ni lo toques.', 'En internet he visto que la pieza vale dos euros.', 'A ver qué me cobras…'] },
-    tecnico: { gen: 0, tag: ['Yo creo que es un condensador, pero tú sabrás.', 'Lo he abierto yo antes, espero no haberla liado.', 'He visto tres tutoriales y no me he atrevido.', 'Será una chorrada, seguro.'] },
+    tecnico: { gen: 0, tag: ['Yo creo que es un condensador, pero tú sabrás.', 'He estado mirando foros y no me aclaro.', 'He visto tres tutoriales y no me he atrevido.', 'Será una chorrada, seguro.'] },
     despistado: { gen: 0.03, tag: ['Bueno, creo. La verdad es que no me acuerdo bien.', 'Ah, y no encuentro el cargador, por si lo necesitas.', 'Igual ya venía así, no sabría decirte.', 'No sé ni cuándo lo compré.'] }
   };
   T.hello = ['Hola, buenas. ', '¡Buenas! ', 'Hola. ', 'Perdona, una cosa. ', 'Buenos días. ', 'Hola, ¿se puede? ', '¡Hombre, por fin un taller abierto! ', 'Hola, vengo por recomendación. ', 'Buenas tardes. ', 'A ver si me puedes ayudar. '];
@@ -43,6 +43,7 @@
     extra: ['Me lo diste por bueno y a los tres días: «{sym}». En otro sitio me dicen que eso ya estaba así cuando lo abriste. ¿No lo viste?', 'Arreglaste una cosa y te callaste otra. Ahora: «{sym}». Eso se avisa.', 'Dos días. Dos. Y ahora «{sym}». Me dicen que se veía a simple vista al abrirlo.'],
     damage: ['Desde que me lo devolviste hacía cosas raras, y ahora: «{sym}». Aquí dentro hay algo chamuscado.', 'Me lo diste "arreglado" y con una pieza marcada. Ha acabado de romperse: «{sym}».', 'Ya me pareció que algo crujía. Pues se ha roto del todo: «{sym}».']
   };
+  T.back.junk = ['Sonaba algo dentro cuando me lo diste… y al tercer día echó humo. Ahora: «{sym}».', 'Tú mismo viste que había algo suelto ahí dentro. Pues ha hecho corto: «{sym}».', 'Hacía «clonc» al moverlo. Ayer hizo «fssst». Y ahora: «{sym}».'];
   T.back.helper = ['Me lo arregló tu aprendiz y ha durado dos días. Otra vez: «{sym}».', 'Lo que hizo el chaval no ha aguantado: «{sym}». Esta vez lo quiero hecho por ti.', 'Pagué un arreglo y me llevé una chapuza del aprendiz. Otra vez lo mismo: «{sym}».'];
   T.backFixed = ['Bueno. Esta vez parece que sí. Gracias por dar la cara.', 'Vale, ahora funciona. Pero me has hecho venir dos veces.', 'Al menos lo has arreglado sin cobrarme. Algo es algo.'];
   T.backRefund = ['Es lo mínimo. No pienso volver.', 'Pues el dinero y adiós muy buenas.', 'Gracias por nada. Que conste que lo voy a contar.'];
@@ -95,6 +96,36 @@
   T.wrongNo = ['¿Ahora me dices otro precio? No, eso no lo pago.', 'Me dijiste otra cosa. Por más no me interesa.', 'Uf, no. Por ese dinero me compro otro.', 'Lo que hablamos, y si no, me lo llevo como está.'];
   T.returned = ['Pues nada, me lo llevo así. Gracias por avisar, al menos.', 'Lo pensaré con calma. Gracias por ser claro.', 'Por ese precio prefiero dejarlo. Gracias igualmente.'];
   T.extraNo = ['No, no. Solo lo que hablamos.', 'Eso ya lo miraré otro día. Arregla lo primero.', '¿Más dinero? Ni hablar: lo acordado y ya.', 'Déjalo como está, con lo otro me vale.'];
+  /* ---------- aparato manoseado: ya lo abrió alguien antes (el cliente, su cuñado u otro taller) y se nota al destaparlo ----------
+     Quien lo confiesa lo dice al llegar; quien lo niega («ahí no ha tocado nadie») se resiste más a pagar el estropicio.
+     Lo que viene de otro taller llega peor (dos o tres estropicios), pero sacarlo adelante da fama. */
+  T.botchP = { tecnico: 0.5, despistado: 0.26, tacano: 0.24, majo: 0.16, prisa: 0.14 };       // prob. de que lo haya abierto en casa
+  T.botchTellP = { tecnico: 0.8, majo: 0.75, prisa: 0.5, despistado: 0.3, tacano: 0.25 };     // prob. de que lo confiese
+  T.botchLieP = { tacano: 0.6, prisa: 0.3, tecnico: 0.3, despistado: 0.1, majo: 0.1 };        // si calla: prob. de que además lo niegue
+  T.botchTold = {
+    screws: ['Lo abrí yo para echar un ojo y al cerrarlo me sobraron tornillos.', 'Lo he abierto yo antes. Algún tornillo se me fue rodando debajo del sofá.', 'Mi cuñado lo estuvo abriendo y dice que «con menos tornillos también aguanta».'],
+    stripped: ['Intenté abrirlo con un cuchillo de untar y ahora los tornillos ni giran.', 'Le metí el destornillador que tenía por casa. Igual no era el suyo.', 'Mi cuñado apretó los tornillos «a conciencia». Ya no hay quien los saque.'],
+    plug: ['Lo abrí siguiendo un vídeo, lo cerré igual que estaba… y ahora va peor.', 'Lo he abierto yo antes, espero no haberla liado. Había un cablecito que no sé si era así.', 'Mi cuñado, que es muy manitas, lo abrió. Desde entonces hace menos todavía.'],
+    loose: ['Lo desmonté yo y no supe volver a montarlo: lo que me sobró va en la bolsita.', 'Empecé a arreglarlo con un vídeo y me quedé a medias. Te traigo las piezas aparte.', 'Mi cuñado lo abrió y me lo devolvió así, con una pieza en una bolsa.'],
+    cover: ['Lo abrí yo y la tapa… la tapa ya no sé dónde la he puesto.', 'Le quité la tapa para mirar y el perro se la llevó al jardín. No ha vuelto.', 'Mi cuñado lo abrió en su casa y me lo ha devuelto sin la tapa. Dice que «así ventila».'],
+    solder: ['Le di yo un punto de estaño con el soldador de mi cuñado, por si acaso.', 'Ya lo intenté soldar yo. Igual me pasé un poco con el estaño.', 'Un vecino le repasó una soldadura «para asegurar». No sé si ayudó.'],
+    flux: ['Le eché un bote entero de limpiacontactos que tenía mi cuñado. Ahora está pegajoso.', 'Vi en un vídeo que con pegamento se arreglaba. Le puse bastante.', 'Lo limpié por dentro con un producto de la cocina. Igual no era el indicado.'],
+    junk: ['Lo abrí yo y desde que lo cerré suena algo dentro cuando lo muevo.', 'Lo he tenido abierto en la mesa del salón. Ahora hace ruido de sonajero.', 'Mi cuñado lo abrió y al cerrarlo se le cayó algo dentro. No sabe el qué.']
+  };
+  // qué cuenta primero quien confiesa, si ha hecho varias
+  T.botchOrder = ['loose', 'cover', 'junk', 'stripped', 'flux', 'plug', 'screws', 'solder'];
+  T.botchLie = ['Y que conste que ahí no ha metido mano nadie.', 'Está tal cual salió de la caja: nunca se ha abierto.', 'Eso no lo ha tocado nadie, ¿eh? Te lo digo ya.'];
+  T.botchShop = ['Vengo de otro taller: lo abrieron, dijeron que no tenía arreglo y me lo devolvieron así.', 'En la tienda del centro comercial lo tuvieron dos semanas. No pudieron y encima me cobraron por mirarlo.', 'Ya ha pasado por otro taller: me lo dieron con un «imposible» y un tique.', 'En otro sitio me dijeron que comprara uno nuevo. Me lo han devuelto peor de como lo llevé.', 'Lo llevé a uno que arregla «de todo». De todo menos esto, se ve.'];
+  T.botchShopTail = { cover: ' Ni la tapa me han devuelto.', loose: ' Lo que les sobró me lo dieron en una bolsita.', junk: ' Y ahora suena algo dentro.', stripped: ' Dicen que los tornillos «venían así».', flux: ' Huele a producto que tira para atrás.' };
+  T.botchYes = { yes: ['Normal, si lo lié yo. Cóbrame lo que sea.', 'Ya te lo avisé… Arréglalo y me lo sumas.', 'Me lo merezco por meterme donde no sé. Adelante.'],
+    lie: ['Bueno… puede que mi cuñado lo abriera un momento. Súmalo, anda.', 'Vale, vale: lo abrí yo. No se lo cuentes a nadie y cóbramelo.', '¿Eso se nota? Pues sí, fui yo. Arréglalo.'],
+    shop: ['Encima de que no lo arreglan, me lo destrozan. Súmalo, qué remedio.', 'Lo sabía. Déjalo bien y me lo cobras: allí no vuelvo.', 'Menudos chapuzas. Adelante, arréglalo todo.'],
+    '': ['Ah… no sabía que estuviera así. Arréglalo y me lo sumas.', 'Si ya venía tocado, que quede bien. Súmalo.', 'Pues será de cuando lo abrió mi cuñado. Adelante.'] };
+  T.botchNo = { yes: ['Eso ya estaba así y me ha funcionado igual. Déjalo como vino.', 'No, no: yo te pedí lo otro. Eso se queda como está.'],
+    lie: ['¿Manipulado? Eso lo habrás hecho tú. No pienso pagar ni un euro más.', 'Ahí no ha tocado nadie. Si falta algo, no es cosa mía: déjalo como estaba.', 'Qué casualidad… Arregla lo que hablamos y ya.'],
+    shop: ['Eso que lo pague el otro taller, no yo. Déjalo como vino.', 'Bastante me han sacado ya los otros. Solo lo que hablamos.'],
+    '': ['Así estaba y así se queda. Solo lo que hablamos.', 'No me cobres más cosas, que nos conocemos. Déjalo como vino.'] };
+  T.botchMust = ['Si no hay otra forma de que funcione… súmalo.', 'Pues claro que lo quiero funcionando. Cóbralo, qué remedio.', 'Hombre, entero lo necesito. Adelante.'];
   T.buyAsk = ['Hola, ¿tenéis {n}?', 'Buenas. Busco {n}, ¿te queda?', 'Me han dicho que aquí vendéis {n}.', 'Una pregunta rápida: ¿tienes {n}?', 'Vengo solo a por {n}, si tienes.'];
   T.buyThanks = ['¡Justo lo que buscaba! Gracias.', 'Perfecto, me lo llevo.', 'Qué bien, me ahorras ir al centro comercial.', 'Genial. Toma, cóbrate.'];
   T.buyNone = ['Vaya. Otra vez será.', 'Qué pena. Miraré en otro sitio.', 'Pues nada… A ver si lo traes.', 'Lástima. Pensaba que lo tendrías.'];
@@ -122,7 +153,9 @@
     cheap: ['¡Y encima baratísimo! No sé cómo le salen las cuentas.', 'Precio de amigo sin conocerme de nada. Un diez.'],
     pricey: ['Buen arreglo, pero se sube a la parra con los precios.', 'Funciona, sí. Pero menudo sablazo.'],
     shop: ['Tenían justo lo que buscaba y sin tener que ir al centro.', 'Además de arreglar, venden cosas útiles. Muy apañado.', 'Entré a por un cable y salí encantado con el trato.'],
-    honest: ['Encontró otro fallo, me avisó y no me cobró de más. Honradez de la buena.', 'Me arregló una segunda cosa sin cobrarla. Así se gana a un cliente.']
+    honest: ['Encontró otro fallo, me avisó y no me cobró de más. Honradez de la buena.', 'Me arregló una segunda cosa sin cobrarla. Así se gana a un cliente.'],
+    rescue: ['En otro taller me lo dieron por imposible. Aquí, arreglado en una tarde.', 'Venía de otro sitio hecho un desastre y me lo ha dejado perfecto. Ya sé a dónde volver.', 'Dos talleres antes que este. Solo aquí supieron qué le pasaba.'],
+    botch: ['Lo había abierto yo y lo dejé hecho un cristo. Me lo arregló todo sin cobrarme el estropicio.', 'Arregló mi chapuza de regalo y ni me echó la bronca. Un profesional.', 'Yo la lié abriéndolo y él lo dejó como nuevo, sin sablazo.']
   };
   T.review.helperOk = ['Me lo arregló el aprendiz, y bien. Buen equipo.', 'Lo hizo el chico nuevo y sin pegas. Se nota que le enseñan.'];
   T.review.helperBad = ['Se lo dejaron al aprendiz y me lo devolvió roto. No vuelvo.', 'El dueño ni lo miró: lo hizo el chaval y lo ha dejado peor.', 'Lo llevé a arreglar y practicaron con él. Roto del todo.'];

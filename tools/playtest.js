@@ -30,6 +30,7 @@ const server = http.createServer((req, res) => {
   const shot = (n) => page.screenshot({ path: path.join(out, n + '.png') });
   // SHARD=i/n reparte las secciones lentas (3 y 4) entre n procesos en paralelo
   const [si, sn] = (process.env.SHARD || '0/1').split('/').map(Number), mine = (x, i) => i % sn === si;
+  const only = process.env.ONLY || ''; // ONLY=mess SHARD=1/3: solo los encargos manoseados con toques reales (todos)
 
   // ---------- 1. lógica ----------
   const logic = await page.evaluate(() => {
@@ -101,6 +102,64 @@ const server = http.createServer((req, res) => {
   wrongs.bad.forEach((x) => { fail++; console.log('FALLO presupuesto equivocado', x); });
   console.log('presupuesto equivocado: ' + (wrongs.n - wrongs.bad.length) + '/' + wrongs.n + ' casos en los que se descubre la avería real al repararla');
 
+  // ---------- 1c. aparato manoseado: cada estropicio posible de cada avería, de uno en uno, por parejas y en lotes como los reparte el juego ----------
+  const botch = await page.evaluate(() => {
+    const G = window.G, all = G.tools.map((t) => t.id), bad = [], out = { n: 0, kinds: {}, none: 0 };
+    let seed = 12345; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+    const inShape = (sh, x, y) => (sh.r != null ? Math.hypot(x - sh.cx, y - sh.cy) <= sh.r : sh.rx != null ? Math.hypot((x - sh.cx) / sh.rx, (y - sh.cy) / sh.ry) <= 1 : x >= sh.x && x <= sh.x + sh.w && y >= sh.y && y <= sh.y + sh.h);
+    const run = (job, how) => {
+      let n = 0;
+      while (n++ < 600) {
+        const st = job.solve(all);
+        if (st.a === 'botch' && how !== 'accepted') { job.decideBotch(how); continue; }
+        const r = G.runStep(job, st);
+        if (r.done) return '';
+        if (r.ok === false && st.a !== 'test') return 'falló ' + st.a + ':' + (st.part || '') + ' → ' + (r.msg || '');
+      }
+      return 'bucle';
+    };
+    const check = (f, list, k, nT, how, tag) => {
+      out.n++;
+      const bt = { src: 'self', list }, job = new G.Job(f, { rnd: () => (k + 0.01) / nT, botch: bt }), clean = new G.Job(f, { rnd: () => (k + 0.01) / nT }), q0 = job.quote;
+      let n = 0; while (n++ < 600 && !G.runStep(clean, clean.solve(all)).done);
+      const why = run(job, how); if (why) return bad.push(tag + ': ' + why);
+      const r = job.result(), skip = how === 'declined' || how === 'left', price = G.botchPrice(f, bt), cov = list.filter((d) => d.kind === 'cover').reduce((t, d) => t + G.coverPrice(job.P[d.items[0]]), 0);
+      if (!r.works || r.stars !== 5 || r.mistakes.length || r.missingScrews || !job.assembled() || r.risk.p > 0) return bad.push(tag + ': ' + r.stars + '★ funciona ' + r.works + ' ' + r.mistakes.join(' | ') + ' riesgo ' + r.risk.cause);
+      job.botch.list.forEach((d) => {
+        const left = job.defLeft(d), keep = skip && G.botchKeeps(d.kind);
+        if (!d.seen) bad.push(tag + ': ' + d.kind + ' no llegó a verse');
+        if (keep ? !left : left) bad.push(tag + ': ' + d.kind + (keep ? ' se arregló y se quedaba como vino' : ' sin arreglar'));
+        if (d.kind === 'junk' && !inShape(job.P[d.items[0]].shape, d.at[0], d.at[1])) bad.push(tag + ': lo suelto cae fuera de la placa');
+      });
+      if (job.quote !== (how === 'accepted' ? G.cents(q0 + price) : q0)) bad.push(tag + ': precio ' + q0 + ' → ' + job.quote);
+      if (job.spent !== G.cents(clean.spent + (skip ? 0 : cov)) || price <= cov) bad.push(tag + ': gasto ' + job.spent + ' (limpio ' + clean.spent + ', tapa ' + cov + ', recargo ' + price + ')');
+      if (job.tray.some((it) => it.isNew)) bad.push(tag + ': sobra un recambio nuevo');
+    };
+    const variants = (f, o) => (o.pool.length > o.n ? [o.pool.slice(0, o.n), o.pool.slice(-o.n)] : [o.pool.slice()]).map((items) => {
+      const d = { kind: o.kind, items }; if (o.kind === 'solder') d.pads = [0, 1].slice(0, o.pads);
+      if (o.kind === 'junk') { const m = G.botchMake(f, o, rnd); d.at = m.at; d.what = m.what; }
+      return d;
+    });
+    G.faults.forEach((f) => {
+      const opts = G.botchOptions(f, all), targets = [].concat(f.part), nT = targets.length; if (!opts.length) { out.none++; return; }
+      opts.forEach((o) => { out.kinds[o.kind] = 1; });
+      opts.forEach((o) => variants(f, o).forEach((d) => targets.forEach((tg, k) => ['accepted', 'gift', 'declined', 'left'].forEach((how) => check(f, [d], k, nT, how, f.id + ' [' + o.kind + ' ' + d.items.join('+') + ' ' + how + ' → ' + tg + ']')))));
+      for (let i = 0; i < opts.length; i++) for (let j = i + 1; j < opts.length; j++) {
+        const A = opts[i], B = opts[j]; if (A.kind === B.kind || A.touch.some((t) => B.touch.includes(t))) continue;
+        const da = variants(f, A)[0], db = variants(f, B)[0];
+        targets.forEach((tg, k) => ['accepted', 'declined'].forEach((how) => check(f, [da, db], k, nT, how, f.id + ' [' + A.kind + ' ' + da.items + ' + ' + B.kind + ' ' + db.items + ' ' + how + ' → ' + tg + ']')));
+      }
+      for (let n = 0; n < 16; n++) { const src = n % 2 ? 'shop' : 'self', bt = G.botchFor(f, all, src, rnd); if (bt) check(f, bt.list, n % nT, nT, ['accepted', 'gift', 'declined', 'left'][n % 4], f.id + ' [lote ' + src + ' ' + bt.list.map((d) => d.kind + ' ' + d.items).join(' + ') + ']'); }
+      // con las herramientas del primer día no sale nada que no sepas arreglar
+      G.botchOptions(f, ['hand', 'ph']).forEach((o) => { if (o.kind === 'solder' || o.kind === 'flux') bad.push(f.id + ': ofrece ' + o.kind + ' sin la herramienta'); });
+    });
+    out.bad = bad.slice(0, 30); out.nbad = bad.length; out.kinds = Object.keys(out.kinds).length;
+    return out;
+  });
+  botch.bad.forEach((x) => { fail++; console.log('FALLO aparato manoseado', x); });
+  if (botch.kinds !== 8) { fail++; console.log('FALLO aparato manoseado: solo salen ' + botch.kinds + ' tipos de estropicio de 8'); }
+  console.log('aparato manoseado: ' + (botch.n - botch.nbad) + '/' + botch.n + ' combinaciones resueltas con 5 ★ (8 tipos de estropicio; ' + botch.none + ' averías sin ninguno posible)');
+
   // el aprendiz: resuelve con sus recambios todo lo que se le puede pasar, nunca pierde dinero en una entrega buena y con oficio falla menos
   const helperChk = await page.evaluate(() => {
     const G = window.G, all = G.tools.map((t) => t.id), out = { n: 0, bad: [] }, at = (n) => ({ tools: all, helperOk: n, local: 2 });
@@ -126,7 +185,10 @@ const server = http.createServer((req, res) => {
   await page.click('[data-act="bench"]'); await page.waitForTimeout(400); await shot('04-taller');
   const stepInfo = () => page.evaluate(() => {
     const G = window.G, B = G.ui.B, job = B.job, st = job.solve(); let pt = null;
-    if (st.part) {
+    if (st.at) { // lo que anda suelto dentro no es una pieza: es un punto sobre la placa
+      const v = B.view, r = document.querySelector('#cv').getBoundingClientRect(), K = G.ui.view().K || 1, h = G.ui.hitTest(st.at[0], st.at[1], st.tool);
+      pt = { x: r.left + (v.ox + st.at[0] * v.s) * K, y: r.top + (v.oy + st.at[1] * v.s) * K, free: !!(h && h.junk) };
+    } else if (st.part) {
       const p = job.P[st.part], v = B.view; let x, y;
       if (st.pad != null) { x = p.pads[st.pad].x; y = p.pads[st.pad].y; } else if (p.shape.r != null || p.shape.rx != null) { x = p.shape.cx; y = p.shape.cy; } else { x = p.shape.x + p.shape.w / 2; y = p.shape.y + p.shape.h / 2; }
       // si el centro lo tapa otra pieza, busca un punto libre dentro de la forma
@@ -148,6 +210,8 @@ const server = http.createServer((req, res) => {
       // presupuestaste otra avería y ya se ve la de verdad: el bot la hace por lo pactado
       if (await page.locator('[data-act="wrong"][data-arg="keep"]').first().isVisible().catch(() => false)) { await page.click('[data-act="wrong"][data-arg="keep"]'); await page.waitForTimeout(120); continue; }
       if (await page.locator('[data-act="extra"]').first().isVisible().catch(() => false)) { await page.click('[data-act="extra"][data-arg="' + (how || 'gift') + '"]'); await page.waitForTimeout(120); continue; }
+      // ya lo habían abierto: la hoja salta al ver el primer estropicio
+      if (await page.locator('[data-act="botch"]').first().isVisible().catch(() => false)) { await page.click('[data-act="botch"][data-arg="' + (how === 'ignored' ? 'left' : how || 'gift') + '"]'); await page.waitForTimeout(120); continue; }
       const { st, pt, text } = await stepInfo();
       if (st.tool) { const sel = '.tool[data-arg="' + st.tool + '"]'; if (!(await page.$(sel))) { console.log('FALLO UI: falta herramienta', st.tool); fail++; return; } await page.click(sel); }
       if (st.a === 'buy') { await page.click('#btnParts'); await page.waitForTimeout(150); await page.click('[data-act="buypart"][data-arg="' + st.part + '"]'); }
@@ -155,6 +219,7 @@ const server = http.createServer((req, res) => {
       else if (st.a === 'bath') { await page.click('#tray [data-act="install"][data-arg="' + st.item + '"]'); await page.waitForTimeout(2800); }
       else if (st.a === 'test') await page.click('#btnTest');
       else if (st.a === 'decide') { await page.click('[data-act="extra"][data-arg="' + (how || 'gift') + '"]'); await page.waitForTimeout(120); }
+      else if (st.a === 'botch') { await page.click('[data-act="botch"][data-arg="' + (how === 'ignored' ? 'left' : how || 'gift') + '"]'); await page.waitForTimeout(120); }
       else if (st.a === 'deliver') { if (shots) await shot(label + '-listo'); await page.click('#btnDeliver'); break; }
       else {
         if (!pt.free) { console.log('FALLO UI: objetivo tapado', label, JSON.stringify(st)); fail++; return; }
@@ -198,7 +263,7 @@ const server = http.createServer((req, res) => {
   // ---------- 3. cada avería con toques reales, con todas las herramientas ----------
   // con alfombrilla y atornillador eléctrico los tornillos van más rápido: la prueba dura la mitad
   const ids = await page.evaluate(() => { const s = window.G.state; s.tools = window.G.tools.map((t) => t.id); s.tutorial = false; s.perks = ['mat']; s.ups = ['edriver']; return window.G.faults.map((f) => f.id); });
-  for (const id of ids.filter(mine)) {
+  for (const id of ids.filter((x, i) => !only && mine(x, i))) {
     await page.evaluate((fid) => {
       const G = window.G; document.querySelector('#modal').classList.add('hidden'); G.state.cons = {};
       G.ui.C.cust = G.ui.C.cust || { name: 'Test', look: {}, gen: 0 }; G.ui.C.fault = G.faultById(fid); G.ui.C.level = 'fair';
@@ -222,7 +287,7 @@ const server = http.createServer((req, res) => {
   });
   const HOW = ['call', 'gift', 'ignored'];
   for (let i = 0; i < duo.length; i++) {
-    if (!mine(0, i)) continue;
+    if (only || !mine(0, i)) continue;
     await page.evaluate((d) => {
       const G = window.G; document.querySelector('#modal').classList.add('hidden'); G.state.cons = {};
       G.ui.C.cust = G.ui.C.cust || { name: 'Test', look: {}, gen: 0 }; G.ui.C.fault = G.faultById(d[0]); G.ui.C.level = 'fair';
@@ -233,6 +298,47 @@ const server = http.createServer((req, res) => {
     const sec = await page.evaluate(() => { const r = window.G.ui.C.result; return r && r.second ? r.second.state : null; });
     const want = { call: ['accepted', 'declined'], gift: ['gift'], ignored: ['ignored'] }[HOW[i % 3]];
     if (!want.includes(sec)) { fail++; console.log('FALLO segunda avería UI', duo[i].join('+'), 'estado', sec); }
+    await page.evaluate(() => document.querySelector('#modal').classList.add('hidden'));
+  }
+
+  // ---------- 4b. aparatos manoseados, con toques reales: un encargo por aparato, rotando el estropicio principal, el origen y la decisión ----------
+  const KINDS = ['screws', 'stripped', 'plug', 'loose', 'cover', 'solder', 'flux', 'junk'];
+  const mess = await page.evaluate((KINDS) => {
+    const G = window.G, all = G.tools.map((t) => t.id), seen = {}, out = [];
+    for (const f of G.faults) {
+      const want = KINDS[out.length % 8], opts = G.botchOptions(f, all);
+      if (seen[f.dev] || !opts.some((o) => o.kind === want)) continue;
+      seen[f.dev] = 1; out.push([f.id, want]);
+    }
+    return out;
+  }, KINDS);
+  const BHOW = ['call', 'gift', 'ignored'];
+  for (let i = 0; i < mess.length; i++) {
+    if (!mess[i] || !(only === 'mess' || mine(0, i))) continue;
+    const how = BHOW[i % 3], src = i % 2 ? 'shop' : 'self';
+    const made = await page.evaluate(([fid, want, src, i]) => {
+      const G = window.G, f = G.faultById(fid), all = G.tools.map((t) => t.id), opts = G.botchOptions(f, all);
+      let seed = 77 + i; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+      // el estropicio que toca, más otro que no lo pise (y un tercero si viene de otro taller)
+      const first = opts.find((o) => o.kind === want), list = [G.botchMake(f, first, rnd)], used = first.touch.slice(), kinds = [want];
+      for (const o of opts) { if (list.length >= (src === 'shop' ? 3 : 2)) break; if (kinds.includes(o.kind) || o.touch.some((t) => used.includes(t))) continue; list.push(G.botchMake(f, o, rnd)); kinds.push(o.kind); used.push.apply(used, o.touch); }
+      document.querySelector('#modal').classList.add('hidden'); G.state.cons = {};
+      G.ui.C.cust = G.ui.C.cust || { name: 'Test', look: {}, gen: 0 }; G.ui.C.fault = f; G.ui.C.level = 'fair';
+      G.ui.enterBench(new G.Job(f, { botch: { src, told: src === 'shop' ? 'shop' : 'yes', list } }));
+      return kinds;
+    }, [mess[i][0], mess[i][1], src, i]);
+    await page.waitForTimeout(250);
+    if (i < 8) await shot('manoseado-' + mess[i][1] + '-a');
+    const label = mess[i][0] + ' manoseado [' + made.join('+') + '] (' + how + ')';
+    await playJob(label, false, how);
+    const rb = await page.evaluate(() => { const r = window.G.ui.C.result; return r ? { st: r.botch && r.botch.state, left: r.botch && r.botch.left, kept: r.botch && r.botch.kept, seen: r.botch && r.botch.seen, n: r.botch && r.botch.n, stars: r.stars, works: r.works, rescue: !!(r.botch && r.botch.rescue), thanks: !!(r.botch && r.botch.thanks), h: document.querySelector('#sheet').textContent } : null; });
+    const wantSt = { call: ['accepted', 'declined'], gift: ['gift'], ignored: ['left'] }[how];
+    if (!rb || !rb.works || rb.stars !== 5 || !wantSt.includes(rb.st) || rb.seen !== rb.n || rb.left !== rb.kept) { fail++; console.log('FALLO manoseado UI', label, JSON.stringify(rb && { st: rb.st, left: rb.left, kept: rb.kept, seen: rb.seen, n: rb.n, stars: rb.stars, works: rb.works })); }
+    else {
+      if (!/estropicio/.test(rb.h)) { fail++; console.log('FALLO manoseado UI: el resumen no lo menciona', label); }
+      if ((src === 'shop') !== rb.rescue) { fail++; console.log('FALLO manoseado UI: fama por rescatarlo de otro taller', label, rb.rescue); }
+      if ((how === 'gift') !== rb.thanks) { fail++; console.log('FALLO manoseado UI: agradecimiento del regalo', label, rb.thanks); }
+    }
     await page.evaluate(() => document.querySelector('#modal').classList.add('hidden'));
   }
 
@@ -358,7 +464,7 @@ const server = http.createServer((req, res) => {
   expect(await vis('#bubTip'), 'el primer cliente trae un consejo en el globo'); await shot('tutorial-cliente');
   // el cliente es aleatorio (puede traer algo para lo que falta herramienta): el encargo se fija para que la prueba sea repetible
   const toBench = async (id) => {
-    await page.evaluate((fid) => { const G = window.G, C = G.ui.C; C.fault = G.faultById(fid); C.shown = C.fault; C.extra = null; C.urgent = false; C.guess = null; C.diag = false; }, id);
+    await page.evaluate((fid) => { const G = window.G, C = G.ui.C; C.fault = G.faultById(fid); C.shown = C.fault; C.extra = null; C.botch = null; C.urgent = false; C.guess = null; C.diag = false; }, id);
     await page.click('[data-act="examine"]'); await page.waitForTimeout(300);
     if (await vis('[data-act="guess"]:not([disabled])')) { await page.click('[data-act="guess"]:not([disabled])'); await page.waitForTimeout(150); }
     await page.click('[data-act="quote"][data-arg="low"]'); await page.waitForTimeout(300);
@@ -440,7 +546,7 @@ const server = http.createServer((req, res) => {
   await playJob('tutorial-3', false);
   const quoteHigh = async (seq) => { // presupuesto caro con los dados trucados: seq son los próximos Math.random()
     await page.click('[data-act="nextcust"]'); await untilTalk();
-    await page.evaluate(() => { const G = window.G, C = G.ui.C; C.fault = G.faultById('bulb-led'); C.shown = C.fault; C.extra = null; C.urgent = false; C.guess = null; C.diag = false; });
+    await page.evaluate(() => { const G = window.G, C = G.ui.C; C.fault = G.faultById('bulb-led'); C.shown = C.fault; C.extra = null; C.botch = null; C.urgent = false; C.guess = null; C.diag = false; });
     await page.click('[data-act="examine"]'); await page.waitForTimeout(300);
     if (await vis('[data-act="guess"]:not([disabled])')) { await page.click('[data-act="guess"]:not([disabled])'); await page.waitForTimeout(150); }
     const served = await page.evaluate((q) => { const real = Math.random; window.__rnd = real; let i = 0; Math.random = () => (i < q.length ? q[i++] : real()); return window.G.state.served; }, seq);
@@ -491,7 +597,7 @@ const server = http.createServer((req, res) => {
   Object.keys(acts).filter((k) => acts[k].length > 1).forEach((k) => { fail++; console.log('FALLO acciones: ACT.' + k + ' está definida ' + acts[k].length + ' veces (' + acts[k].join(', ') + ')'); });
   // i) «Abrir y diagnosticar primero» con dos averías posibles: lleva al banco en modo diagnóstico; el número de versión del menú enseña las medidas
   // (solo se ofrece si tienes las herramientas de todas las averías posibles: se prestan todas para la prueba)
-  await page.evaluate(() => { const G = window.G, C = G.ui.C; window.__tools = G.state.tools.slice(); G.state.tools = G.tools.map((t) => t.id); G.ui.ACT.close(); C.fault = G.faultById('tower-dust'); C.shown = C.fault; C.extra = null; C.urgent = false; C.guess = null; C.diag = false; C.job = null;
+  await page.evaluate(() => { const G = window.G, C = G.ui.C; window.__tools = G.state.tools.slice(); G.state.tools = G.tools.map((t) => t.id); G.ui.ACT.close(); C.fault = G.faultById('tower-dust'); C.shown = C.fault; C.extra = null; C.botch = null; C.urgent = false; C.guess = null; C.diag = false; C.job = null;
     C.cust = C.cust || { id: 999, name: 'Prueba', look: {}, pers: Object.keys(G.talk.pers)[0], gen: 0 }; C.phase = 'quote'; G.ui.ACT.examine(); });
   await page.waitForTimeout(200);
   if (!(await page.locator('[data-act="diag"]').first().isVisible().catch(() => false))) { fail++; console.log('FALLO diagnóstico: con dos averías posibles no aparece «Abrir y diagnosticar primero»'); }
@@ -505,7 +611,7 @@ const server = http.createServer((req, res) => {
     await page.evaluate(() => window.G.ui.ACT.close());
   }
   // j) el presupuesto desglosa el precio justo: recambio + fungibles + mano de obra = precio
-  await page.evaluate(() => { const G = window.G, C = G.ui.C; G.ui.ACT.close(); C.fault = G.faultById('pad-usb'); C.shown = C.fault; C.extra = null; C.urgent = false; C.guess = 'pad-usb'; C.diag = false; C.job = null; C.phase = 'quote'; G.ui.ACT.examine(); });
+  await page.evaluate(() => { const G = window.G, C = G.ui.C; G.ui.ACT.close(); C.fault = G.faultById('pad-usb'); C.shown = C.fault; C.extra = null; C.botch = null; C.urgent = false; C.guess = 'pad-usb'; C.diag = false; C.job = null; C.phase = 'quote'; G.ui.ACT.examine(); });
   await page.waitForTimeout(200);
   const qc = await page.evaluate(() => {
     const G = window.G, box = document.querySelector('#sheet .cost'); if (!box) return 'no hay desglose del precio';
@@ -545,7 +651,7 @@ const server = http.createServer((req, res) => {
       btns: [...document.querySelectorAll('#counterBtns button')].map((e) => e.dataset.act + (e.disabled ? ':off' : '')), chip: (document.querySelector('#counterBtns .hchip') || {}).textContent || '', h2: open ? (document.querySelector('#sheet h2') || {}).textContent : '', sheet: open ? document.querySelector('#sheet').innerText : '' }; });
   // un cliente con esa avería y el presupuesto justo ya aceptado
   const hCust = (id, more) => page.evaluate(([id, more]) => { const G = window.G, C = G.ui.C; G.ui.ACT.close(); C.cust = null; C.phase = 'idle'; G.ui.startCustomer();
-    C.fault = G.faultById(id); C.shown = C.fault; C.extra = null; C.urgent = !!more.urgent; C.debt = null; C.ret = null; C.guess = id; C.job = null; C.diag = false; C.phase = 'quote';
+    C.fault = G.faultById(id); C.shown = C.fault; C.extra = null; C.botch = null; C.urgent = !!more.urgent; C.debt = null; C.ret = null; C.guess = id; C.job = null; C.diag = false; C.phase = 'quote';
     const r = Math.random; Math.random = () => 0; G.ui.ACT.quote('fair'); Math.random = r; }, [id, more || {}]);
   const hSheet = () => page.waitForFunction(() => /aprendiz/i.test((document.querySelector('#sheet h2') || {}).textContent || '') && !document.querySelector('#modal').classList.contains('hidden'), null, { timeout: 9000 }).catch(() => hFail('no sale el parte del aprendiz'));
   await page.evaluate(() => { const G = window.G, s = G.state; G.ui.ACT.close(); s.tutorial = false; s.tools = G.tools.map((t) => t.id); s.local = 2; s.rep = 90; s.money = 500; s.svc = []; s.pending = []; s.regulars = []; s.reviews = [];
@@ -592,7 +698,7 @@ const server = http.createServer((req, res) => {
   if (!/aprendiz|chaval/i.test(hb) || h1.bad !== 2 || !h1.btns.includes('warranty') || !h1.btns.includes('refund')) hFail('la vuelta de la chapuza: ' + hb + ' ' + h1.btns);
   // l7) parte equivocado: el botón no delata el fallo; de novato lo devuelve sin tocar y con oficio arregla la de verdad por lo pactado (si sabe y no pierde)
   const hOffer = await page.evaluate(() => { const G = window.G, s = G.state, C = G.ui.C; s.pending = []; s.helperJobs = []; G.ui.ACT.close(); C.cust = null; C.phase = 'idle'; G.ui.startCustomer();
-    C.fault = G.faultById('kb-switch'); C.shown = G.faultById('kb-sticky'); C.extra = null; C.urgent = false; C.debt = null; C.ret = null; C.guess = 'kb-sticky'; C.job = null; C.diag = false; C.phase = 'quote';
+    C.fault = G.faultById('kb-switch'); C.shown = G.faultById('kb-sticky'); C.extra = null; C.botch = null; C.urgent = false; C.debt = null; C.ret = null; C.guess = 'kb-sticky'; C.job = null; C.diag = false; C.phase = 'quote';
     const r = Math.random; Math.random = () => 0; G.ui.ACT.quote('fair'); Math.random = r; return [...document.querySelectorAll('#counterBtns button')].map((e) => e.dataset.act + (e.disabled ? ':off' : '')).join(); });
   if (hOffer !== 'helperinfo,bench,helper') hFail('con el parte de una avería sencilla (aunque dentro sea soldadura) no sale el botón: ' + hOffer);
   const hWrong = (real, guess, quote, okN) => page.evaluate(([real, guess, quote, okN]) => { const G = window.G, s = G.state, f = G.faultById(real); s.helperOk = okN;

@@ -28,6 +28,134 @@
       !partsOf(f).some((id) => mine.includes(id)) && seen(f));
   };
 
+  /* ---------- aparato manoseado: llega ya abierto por alguien que no sabía (el cliente, su cuñado u otro taller) ----------
+     Una lista de estropicios. Todos quedan a la vista al hacer la reparación normal (sea cual sea la pieza
+     averiada) y se arreglan con tus herramientas:
+       screws    faltan tornillos (se han perdido: salen nuevos de tu caja)
+       stripped  tornillos pasados de rosca: cuesta sacarlos y salen para tirar
+       plug      un conector se quedó sin enchufar
+       loose     una pieza viene desmontada, en una bolsita, con sus tornillos
+       cover     falta una tapa (y sus tornillos): hay que pedir otra
+       solder    un pegote de estaño: soldadura fría en una pieza que no es la averiada
+       flux      una placa pringada de flux o pegamento: no funciona hasta limpiarla
+       junk      algo suelto dentro (un tornillo ajeno, una moneda…): si se queda, acabará en cortocircuito */
+  const BOTCH = { // recargo mínimo · parte del precio · peso si lo abrió el cliente · peso si viene de otro taller
+    screws: [3, 0.08, 5, 3], stripped: [3, 0.08, 2, 4], plug: [4, 0.1, 4, 3], junk: [3, 0.08, 3, 2],
+    solder: [5, 0.14, 3, 1], flux: [4, 0.1, 1, 3], loose: [6, 0.16, 2, 3], cover: [5, 0.1, 0.5, 4]
+  };
+  const BLOCKS = { plug: 1, loose: 1, flux: 1 }; // sin arreglarlo, el aparato no funciona
+  const KEEPS = { screws: 1, cover: 1, solder: 1, junk: 1 }; // si el cliente no lo paga, se queda como vino
+  const JUNK = { screw: 'un tornillo que no es de este aparato', coin: 'una moneda de 5 céntimos', clip: 'un clip doblado', pick: 'un trozo de púa de plástico' };
+  G.JUNK = JUNK;
+  const shapeArea = (sh) => (sh.r != null ? Math.PI * sh.r * sh.r : sh.rx != null ? Math.PI * sh.rx * sh.ry : sh.w * sh.h);
+  // lo que cuesta pedir una tapa que no venía (las tapas no se venden como recambio de avería)
+  G.coverPrice = (p) => (p.price != null ? p.price : Math.max(2, Math.round(shapeArea(p.shape) / 40000)));
+  const botchCache = {};
+  // qué queda a la vista, qué tornillos se quitan y qué piezas salen al reparar la avería, valga para cualquiera de sus piezas posibles
+  function botchScan(fault) {
+    if (botchCache[fault.id]) return botchCache[fault.id];
+    const all = G.tools.map((t) => t.id), dev = G.devices[fault.dev], targets = partsOf(fault);
+    const both = (a, b) => { if (!a) return b; Object.keys(a).forEach((id) => { if (!b[id]) delete a[id]; }); return a; };
+    let seen = null, undone = null, removed = null;
+    targets.forEach((tg, k) => {
+      const job = new Job(fault, { rnd: () => (k + 0.01) / targets.length }), sh = {}, un = {}, rm = {};
+      const look = () => dev.parts.forEach((p) => { if (job.shown(p.id)) sh[p.id] = 1; });
+      look();
+      for (let n = 0; n < 300; n++) { const st = job.solve(all); if (st.a === 'unscrew') un[st.part] = 1; if (st.a === 'remove') rm[st.part] = 1; const r = G.runStep(job, st); look(); if (r.done) break; }
+      seen = both(seen, sh); undone = both(undone, un); removed = both(removed, rm);
+    });
+    return (botchCache[fault.id] = { seen: seen || {}, undone: undone || {}, removed: removed || {} });
+  }
+  /* Estropicios posibles en este encargo: {kind, pool, n, pads?, touch}. «touch» es lo que ocupa cada uno,
+     para que dos a la vez no pisen la misma pieza. */
+  G.botchOptions = function (fault, own) {
+    const dev = G.devices[fault.dev], P = dev.byId, sc = botchScan(fault), targets = partsOf(fault), out = [];
+    const can = (id) => { const p = P[id]; return p.kind === 'screw' ? own.includes(DRIVER[p.head]) : p.kind === 'plug' ? plugTools(p).some((t) => own.includes(t)) : true; };
+    const hangs = (id) => dev.parts.some((q) => q.kind !== 'screw' && (q.rides === id || q.needs.includes(id))); // otra pieza depende de esta
+    // tornillos que la reparación quita de todos modos: el hueco se ve seguro. De cada tapa o pieza faltan (o están pasados) uno o dos
+    const byHold = {};
+    dev.parts.forEach((p) => { if (p.kind === 'screw' && sc.undone[p.id] && can(p.id)) (byHold[p.holds] = byHold[p.holds] || []).push(p.id); });
+    Object.keys(byHold).forEach((h) => {
+      const l = byHold[h];
+      if (l.length >= 2) out.push({ kind: 'screws', pool: l, n: l.length >= 4 ? 2 : 1, touch: [h] });
+      out.push({ kind: 'stripped', pool: l, n: l.length >= 3 ? 2 : 1, touch: [h] });
+    });
+    dev.parts.forEach((p) => {
+      if (p.kind === 'plug' && sc.seen[p.id] && can(p.id) && !targets.includes(p.of)) out.push({ kind: 'plug', pool: [p.id], n: 1, touch: [p.id] });
+      if (p.kind === 'module' && sc.seen[p.id] && !targets.includes(p.id) && !p.pads && !p.fixed && p.tool && p.tool.some((t) => own.includes(t)) && p.locks.every(can) &&
+        !dev.parts.some((q) => q.rides === p.id || (q.needs.includes(p.id) && (q.kind === 'plug' ? !can(q.id) : q.kind !== 'screw')))) {
+        out.push({ kind: 'loose', pool: [p.id], n: 1, touch: [p.id].concat(dev.parts.filter((q) => q.kind === 'plug' && q.needs.includes(p.id)).map((q) => q.id)) });
+      }
+      if (p.pads && p.heat === 'iron' && p.kind !== 'board' && sc.seen[p.id] && !targets.includes(p.id) && own.includes('iron')) out.push({ kind: 'solder', pool: [p.id], n: 1, pads: Math.min(2, p.pads.length), touch: [p.id] });
+      // una tapa que la reparación quita de todos modos y de la que no cuelga nada: puede no venir
+      if (p.kind === 'cover' && sc.removed[p.id] && !hangs(p.id) && p.locks.every((l) => P[l].kind === 'screw' && can(l))) out.push({ kind: 'cover', pool: [p.id], n: 1, touch: [p.id] });
+      if (p.kind === 'board' && sc.seen[p.id] && !sc.removed[p.id]) {
+        out.push({ kind: 'junk', pool: [p.id], n: 1, touch: ['junk'] });
+        if (!targets.includes(p.id) && own.includes('brush')) out.push({ kind: 'flux', pool: [p.id], n: 1, touch: ['flux'] });
+      }
+    });
+    return out;
+  };
+  // concreta una opción: qué tornillos, qué puntos de soldadura, dónde ha caído el trasto
+  G.botchMake = function (fault, o, rnd) {
+    rnd = rnd || Math.random;
+    const dev = G.devices[fault.dev], pool = o.pool.slice(), items = [];
+    while (items.length < o.n && pool.length) items.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
+    const d = { kind: o.kind, items };
+    if (o.kind === 'solder') { const n = dev.byId[items[0]].pads.length, idx = []; for (let i = 0; i < n; i++) idx.push(i); d.pads = []; while (d.pads.length < o.pads) d.pads.push(idx.splice(Math.floor(rnd() * idx.length), 1)[0]); }
+    if (o.kind === 'junk') {
+      // sobre la placa, lo más lejos posible de tornillos, conectores y puntos de soldadura: que no estorbe a nada
+      const sh = dev.byId[items[0]].shape, r = G.clamp(Math.min(dev.w, dev.h) * 0.042, 12, 24), pts = [];
+      dev.parts.forEach((q) => { if (q.pads) q.pads.forEach((pd) => pts.push([pd.x, pd.y])); if (q.kind === 'screw' || q.kind === 'plug') { const c = q.shape; pts.push(c.cx != null ? [c.cx, c.cy] : [c.x + c.w / 2, c.y + c.h / 2]); } });
+      let best = null, bd = -1;
+      for (let k = 0; k < 14; k++) {
+        const u = 0.16 + 0.68 * rnd(), v = 0.16 + 0.68 * rnd();
+        const x = sh.r != null ? sh.cx + (u - 0.5) * sh.r * 1.2 : sh.rx != null ? sh.cx + (u - 0.5) * sh.rx * 1.2 : sh.x + sh.w * u;
+        const y = sh.r != null ? sh.cy + (v - 0.5) * sh.r * 1.2 : sh.rx != null ? sh.cy + (v - 0.5) * sh.ry * 1.2 : sh.y + sh.h * v;
+        const dmin = pts.reduce((m, q) => Math.min(m, Math.hypot(q[0] - x, q[1] - y)), 1e9);
+        if (dmin > bd) { bd = dmin; best = [Math.round(x), Math.round(y), Math.round(r)]; }
+      }
+      d.at = best; d.what = G.pick(Object.keys(JUNK), rnd);
+    }
+    return d;
+  };
+  /* Elige cómo llega manoseado este encargo (o null si el aparato no da para ello). Quien lo abrió en casa deja
+     uno o dos estropicios; lo que vuelve de otro taller, dos o tres. */
+  G.botchFor = function (fault, own, src, rnd) {
+    rnd = rnd || Math.random; src = src === 'shop' ? 'shop' : 'self';
+    let opts = G.botchOptions(fault, own); if (!opts.length) return null;
+    const want = src === 'shop' ? (rnd() < 0.55 ? 2 : 3) : (rnd() < 0.65 ? 1 : 2), wi = src === 'shop' ? 3 : 2, used = {}, list = [];
+    while (list.length < want && opts.length) {
+      const kinds = Object.keys(BOTCH).filter((k) => opts.some((o) => o.kind === k)), total = kinds.reduce((t, k) => t + BOTCH[k][wi], 0);
+      let x = rnd() * total, kind = kinds[kinds.length - 1];
+      for (const k of kinds) { x -= BOTCH[k][wi]; if (x < 0) { kind = k; break; } }
+      const o = G.pick(opts.filter((q) => q.kind === kind), rnd);
+      list.push(G.botchMake(fault, o, rnd));
+      o.touch.forEach((t) => { used[t] = 1; });
+      opts = opts.filter((q) => q.kind !== kind && !q.touch.some((t) => used[t]));
+    }
+    return { src, list };
+  };
+  const defPrice = (fault, d) => Math.max(BOTCH[d.kind][0], Math.round(fault.price * BOTCH[d.kind][1])) + (d.kind === 'cover' ? G.coverPrice(G.devices[fault.dev].byId[d.items[0]]) : 0);
+  // recargo justo por dejarlo como debe: la suma de todo lo que trae
+  G.botchPrice = (fault, b) => G.cents(b.list.reduce((t, d) => t + defPrice(fault, d), 0));
+  G.botchBlocks = (kind) => !!BLOCKS[kind];
+  G.botchKeeps = (kind) => !!KEEPS[kind];
+  // cada estropicio, dicho en una frase
+  G.botchText = function (dev, d) {
+    const P = dev.byId, nm = (id) => '«' + P[id].name + '»', n = d.items.length;
+    switch (d.kind) {
+      case 'screws': return (n > 1 ? 'faltan ' + n + ' tornillos' : 'falta un tornillo') + ' de ' + nm(P[d.items[0]].holds);
+      case 'stripped': return (n > 1 ? n + ' tornillos pasados de rosca' : 'un tornillo pasado de rosca') + ' en ' + nm(P[d.items[0]].holds);
+      case 'plug': return 'el conector ' + nm(d.items[0]) + ' está sin enchufar';
+      case 'loose': return nm(d.items[0]) + ' viene sin montar, en una bolsita';
+      case 'cover': return 'no viene ' + nm(d.items[0]) + ', ni sus tornillos';
+      case 'flux': return nm(d.items[0]) + ' está pringada de flux pegajoso';
+      case 'junk': return 'hay algo suelto dentro: ' + JUNK[d.what];
+      default: return 'un pegote de estaño en ' + nm(d.items[0]) + ' (soldadura fría)';
+    }
+  };
+
   class Job {
     constructor(fault, opts) {
       opts = opts || {};
@@ -42,6 +170,88 @@
       this.extra = null;
       this.wrong = null; // presupuesto hecho para otra avería: {from, q0, state: hidden|found|accepted|declined|kept|cheaper, paid}
       if (opts.extra) { const ex = opts.extra, part = Array.isArray(ex.part) ? G.pick(ex.part, opts.rnd) : ex.part; this.inflict(ex, part); this.extra = { fault: ex, part, state: 'hidden', skip: false, paid: 0 }; }
+      this.botch = null; // aparato manoseado: {src, told, list: [{kind, items, pads, at, what, seen, out}], state: hidden|found|accepted|gift|declined|left|quoted, skip, paid, gone}
+      if (opts.botch) this.tamper(opts.botch);
+    }
+    /* Deja el aparato como lo trae quien ya lo abrió */
+    tamper(b) {
+      const S = this.st;
+      const bt = this.botch = { src: b.src || 'self', told: b.told || '', state: 'hidden', skip: false, paid: 0, gone: {},
+        list: b.list.map((d) => ({ kind: d.kind, items: d.items.slice(), pads: (d.pads || []).slice(), at: d.at || null, what: d.what || '', seen: false, out: false })) };
+      bt.list.forEach((d) => {
+        const id = d.items[0];
+        if (d.kind === 'screws') d.items.forEach((x) => { S[x].on = false; S[x].lost = true; bt.gone[x] = 1; });
+        else if (d.kind === 'stripped') d.items.forEach((x) => { S[x].stripped = true; });
+        else if (d.kind === 'plug') S[id].plugged = false;
+        else if (d.kind === 'solder') d.pads.forEach((i) => { S[id].pads[i] = 'cold'; });
+        else if (d.kind === 'flux') S[id].dirty = 'flux';
+        else if (d.kind === 'loose') {
+          S[id].on = false; this.tray.push({ part: id, faulty: false, isNew: false, dirty: false, bag: true });
+          this.dev.parts.forEach((q) => { if (q.kind === 'screw' && q.holds === id) S[q.id].on = false; if (q.kind === 'plug' && q.needs.includes(id)) S[q.id].plugged = false; });
+        } else if (d.kind === 'cover') {
+          S[id].on = false;
+          this.dev.parts.forEach((q) => { if (q.kind === 'screw' && q.holds === id) { S[q.id].on = false; S[q.id].lost = true; bt.gone[q.id] = 1; } });
+        }
+      });
+    }
+    // cuánto de un estropicio sigue sin arreglar
+    defLeft(d) {
+      const S = this.st, id = d.items[0];
+      switch (d.kind) {
+        case 'screws': return d.items.filter((x) => !S[x].on).length;
+        case 'stripped': return d.items.filter((x) => S[x].stripped || !S[x].on).length;
+        case 'plug': return S[id].plugged ? 0 : 1;
+        case 'loose': return S[id].on ? 0 : 1;
+        case 'flux': return S[id].dirty === 'flux' ? 1 : 0;
+        case 'cover': return (S[id].on ? 0 : 1) + this.dev.parts.filter((q) => q.kind === 'screw' && q.holds === id && !S[q.id].on).length;
+        case 'junk': return d.out ? 0 : 1;
+        default: return S[id].on ? d.pads.filter((i) => S[id].pads[i] === 'cold').length : 0;
+      }
+    }
+    // lo que queda sin arreglar: todo, o solo lo que se queda como vino porque el cliente no lo paga
+    botchLeft(kept) { const b = this.botch; return b ? b.list.reduce((t, d) => t + (kept == null || kept === this.keeps(d) ? this.defLeft(d) : 0), 0) : 0; }
+    // el cliente no lo paga (o ni se lo dices) y no impide funcionar: se queda como vino y no es fallo tuyo
+    keeps(d) { return !!this.botch && this.botch.skip && !!KEEPS[d.kind]; }
+    // la tapa que no venía y nadie va a pagar
+    gapOk(id) { const b = this.botch; return !!b && b.skip && b.list.some((d) => d.kind === 'cover' && d.items[0] === id); }
+    // tapa que no venía, ya has visto que falta y aún no has pedido (o null)
+    gapCover() {
+      const b = this.botch; if (!b || b.skip) return null;
+      const d = b.list.find((x) => x.kind === 'cover' && x.seen && !this.st[x.items[0]].on && !this.tray.some((it) => it.part === x.items[0]));
+      return d ? d.items[0] : null;
+    }
+    isGap(id) { const b = this.botch; return !!b && b.list.some((d) => d.kind === 'cover' && d.items[0] === id); }
+    // ¿este punto es un pegote de quien lo abrió antes?
+    blob(id, i) { const b = this.botch; return !!b && this.st[id].pads[i] === 'cold' && b.list.some((d) => d.kind === 'solder' && d.items[0] === id && d.pads.includes(i)); }
+    /* ¿Se ve ya? La pieza de la bolsita, desde el principio; el hueco de la tapa, al quedar al aire; lo demás, al destaparlo */
+    defSeen(d) {
+      const id = d.items[0];
+      if (d.kind === 'loose') return true;
+      if (d.kind === 'cover') return this.visible(id);
+      if (d.kind === 'junk') return this.shown(id) && this.st[id].on;
+      return d.items.some((x) => this.shown(x));
+    }
+    spotBotch() {
+      const b = this.botch; if (!b) return false; let n = 0;
+      b.list.forEach((d) => { if (!d.seen && this.defSeen(d)) { d.seen = true; n++; } });
+      if (n && b.state === 'hidden') b.state = 'found';
+      return n > 0;
+    }
+    // accepted (paga el recargo), gift (gratis), quoted (entra en el presupuesto), declined (no paga) o left (ni se lo dices):
+    // en esos dos últimos, lo que no impide funcionar se queda como vino y no cuenta como fallo tuyo
+    decideBotch(how, price) {
+      const b = this.botch; if (!b) return;
+      b.state = how; b.skip = how === 'declined' || how === 'left';
+      if (how === 'accepted') { b.paid = price || 0; this.quote = G.cents(this.quote + b.paid); }
+    }
+    // lo que anda suelto dentro y sigue ahí (o null); junkShown, si ahora mismo está a la vista
+    junk() { const b = this.botch; return (b && b.list.find((d) => d.kind === 'junk' && !d.out)) || null; }
+    junkShown() { const d = this.junk(); return d && this.shown(d.items[0]) && this.st[d.items[0]].on ? d : null; }
+    junkOut(tool) {
+      const d = this.junkShown(); if (!d) return { ok: false };
+      if (tool !== 'hand' && tool !== 'tweezers') return { ok: false, msg: 'Hay algo suelto ahí dentro: sácalo con la mano o con las pinzas.' };
+      d.out = true;
+      return { ok: true, sfx: 'lift', junk: d.what, msg: 'Fuera: ' + JUNK[d.what] + '. Suelto ahí dentro habría acabado en cortocircuito.' };
     }
     inflict(f, part) {
       const s = this.st[part];
@@ -91,18 +301,25 @@
       if (p.kind === 'plug') return true;
       return this.st[id].on || !!p.pads || !!p.footprint;
     }
-    screwsOut() { return this.dev.parts.filter((p) => p.kind === 'screw' && !this.st[p.id].on).length; }
+    // tornillos sin poner (los que ya faltaban y el cliente no quiso pagar no cuentan)
+    screwsOut() { const b = this.botch, skip = b && b.skip; return this.dev.parts.filter((p) => p.kind === 'screw' && !this.st[p.id].on && !(skip && b.gone[p.id] && this.st[p.id].lost)).length; }
     touch() { this.testedOk = false; }
-    coldJoints() { let n = 0; for (const id in this.st) { const pd = this.st[id].pads; if (pd && this.st[id].on) n += pd.filter((x) => x === 'cold').length; } return n; }
+    coldJoints() {
+      let n = 0; for (const id in this.st) { const pd = this.st[id].pads; if (pd && this.st[id].on) n += pd.filter((x) => x === 'cold').length; }
+      const b = this.botch; if (b && b.skip) b.list.forEach((d) => { if (d.kind === 'solder') n -= this.defLeft(d); });
+      return n;
+    }
     // riesgo de que el aparato vuelva en garantía con una avería mayor
     risks() {
       const screws = this.screwsOut(), cold = this.coldJoints(), damage = Object.keys(this.forced).length;
+      const b = this.botch, junk = b && !b.skip ? b.list.filter((d) => d.kind === 'junk' && d.seen && !d.out).length : 0; // lo viste suelto y ahí se quedó
       let q = 1;
       if (screws) q *= 1 - Math.min(0.85, 0.5 + 0.12 * (screws - 1));
       for (let i = 0; i < cold; i++) q *= 0.45;
+      for (let i = 0; i < junk; i++) q *= 0.45;
       for (let i = 0; i < damage; i++) q *= 0.85;
-      const cause = cold ? 'cold' : screws ? 'screws' : damage ? 'damage' : null;
-      return { screws, cold, damage, cause, p: Math.min(0.92, 1 - q) };
+      const cause = cold ? 'cold' : screws ? 'screws' : junk ? 'junk' : damage ? 'damage' : null;
+      return { screws, cold, junk, damage, cause, p: Math.min(0.92, 1 - q) };
     }
     mistake(key, text) { if (this.forced[key]) return; this.forced[key] = 1; this.mistakes.push(text); }
 
@@ -120,7 +337,7 @@
       }
       return { ok: true };
     }
-    assembled() { return this.dev.parts.every((p) => p.kind === 'screw' || this.st[p.id].on); }
+    assembled() { return this.dev.parts.every((p) => p.kind === 'screw' || this.st[p.id].on || this.gapOk(p.id)); }
 
     meter(id) {
       const p = this.P[id], s = this.st[id];
@@ -152,7 +369,12 @@
         const need = DRIVER[p.head];
         if (tool !== 'ph' && tool !== 'precision' && tool !== 'security') return { ok: false, msg: 'Es un tornillo ' + HEADNAME[p.head] + ': usa un destornillador.' };
         if (tool !== need) return { ok: false, msg: 'Esta punta no encaja: es un tornillo ' + HEADNAME[p.head] + ' (' + toolName(need) + ').' };
-        return { hold: { dur: (G.hasPerk('mat') ? 370 : 620) * (G.hasUp('edriver') ? 0.5 : 1), mode: 'auto', sfx: 'screw', spin: s.on ? -1 : 1, commit() { s.on = !s.on; return { ok: true, sfx: 'tap', screw: id }; } } };
+        const strip = s.on && !!s.stripped; // pasado de rosca: sale a la tercera y ya no vale
+        return { hold: { dur: (G.hasPerk('mat') ? 370 : 620) * (G.hasUp('edriver') ? 0.5 : 1) * (strip ? 3.2 : 1), mode: 'auto', sfx: 'screw', spin: s.on ? -1 : 1, commit() {
+          if (strip) { s.on = false; s.stripped = false; s.lost = true; return { ok: true, sfx: 'lift', msg: 'Tornillo pasado de rosca: sale hecho polvo. Al cerrar pondrás uno nuevo.' }; }
+          const lost = !s.on && s.lost; s.on = !s.on; s.lost = false;
+          return lost ? { ok: true, sfx: 'tap', screw: id, msg: 'Tornillo nuevo, de tu caja de tornillos.' } : { ok: true, sfx: 'tap', screw: id };
+        } } };
       }
       if (p.kind === 'plug') {
         const tl = plugTools(p);
@@ -167,10 +389,12 @@
         if (!s.dirty) return { ok: false, msg: p.name + ': está limpio. La suciedad se ve a simple vista.' };
         // la corrosión por líquido no sale con la pieza montada: hay que sacarla entera y sumergirla
         if (s.dirty === 'wet') return { ok: false, msg: tool === 'ultra' ? 'La cubeta no cabe dentro del aparato: saca «' + p.name + '» entera y tócala en la bandeja para bañarla.' : 'Es corrosión por líquido: así no sale. Saca «' + p.name + '» entera y báñala en la cubeta de ultrasonidos.' };
+        const flux = s.dirty === 'flux';
+        if (flux && tool !== 'brush') return { ok: false, msg: 'Esto es pringue pegajoso: así no sale. Brocha e isopropílico.' };
         if (tool === 'ultra') return { ok: false, msg: 'Esto es polvo: con la brocha o aire comprimido basta.' };
         const uses = tool === 'air' ? 'air' : 'iso'; // fungible que gasta (lo descuenta la interfaz)
         return { hold: { dur: tool === 'air' ? 450 : 1500, mode: 'auto', sfx: 'air', dust: 'dust', uses,
-          commit() { s.dirty = false; J.touch(); return { ok: true, sfx: 'blip', consumed: uses, msg: p.name + ': como nuevo. Pruébalo.' }; } } };
+          commit() { s.dirty = false; J.touch(); return { ok: true, sfx: 'blip', consumed: uses, msg: p.name + (flux ? ': ni rastro del pringue.' : ': como nuevo. Pruébalo.') }; } } };
       }
       // soldador / aire caliente sobre pads
       if (HEAT[tool]) {
@@ -215,14 +439,14 @@
       return { ok: true, sfx: p.kind === 'cover' ? 'pop' : 'lift', removed: id, msg: p.name + (wet ? ': fuera. Ahora tócala en la bandeja para meterla en la cubeta.' : ': retirado.') };
     }
 
-    canBuy(id) { return this.P[id].price != null; }
+    canBuy(id) { return this.P[id].price != null || this.isGap(id); }
     buy(id, free) { // free: sale del almacén del taller
-      const p = this.P[id];
-      if (!free) this.spent = G.cents(this.spent + p.price);
-      this.bought.push({ part: id, price: free ? 0 : p.price, free: !!free });
+      const p = this.P[id], price = G.coverPrice(p);
+      if (!free) this.spent = G.cents(this.spent + price);
+      this.bought.push({ part: id, price: free ? 0 : price, free: !!free });
       this.tray.push({ part: id, faulty: false, isNew: true });
       if (this.wrong && this.wrong.state === 'hidden' && id === this.target) this.wrong.state = 'found'; // pides el recambio de la avería real: ya sabes que era otra
-      return { ok: true, sfx: 'buy', msg: free ? 'Del almacén: ' + p.name + '.' : 'Recambio pedido: ' + p.name + ' (' + G.eur(p.price) + ').' };
+      return { ok: true, sfx: 'buy', msg: free ? 'Del almacén: ' + p.name + '.' : 'Recambio pedido: ' + p.name + ' (' + G.eur(price) + ').' };
     }
     /* Fungibles: lo pedido con urgencia en este encargo ya se ha cobrado entero, así que se gasta primero
        y no se vuelve a contar; lo demás sale del cajón (pagado antes en la Tienda). */
@@ -275,6 +499,7 @@
       const msg = r.why === 'missing' ? 'Sin respuesta: falta ' + this.P[r.part].name + '.'
         : r.why === 'unplugged' ? 'Sin respuesta. ¿Está todo conectado?'
         : r.why === 'joint' ? 'Falla a ratos: hay una soldadura mala o sin hacer.'
+        : r.why === 'dirt' && this.st[r.part].dirty === 'flux' ? 'Hace cosas raras: «' + this.P[r.part].name + '» sigue pringada. Límpiala con la brocha.'
         : 'Sigue igual: «' + this.fault.sym + '». El fallo no está resuelto.';
       return { ok: false, sfx: 'fail', msg, why: r.why };
     }
@@ -282,7 +507,9 @@
       const works = this.works().ok, miss = this.screwsOut();
       const need = this.fault.fix === 'reflow' || this.fault.fix === 'clean' ? null : this.target;
       const need2 = this.extra && this.extra.fault.fix !== 'clean' ? this.extra.part : null;
-      const extra = this.dev.parts.filter((p) => this.st[p.id].on && this.st[p.id].isNew && p.id !== need && p.id !== need2).map((p) => 'Cambiaste una pieza que estaba bien: ' + p.name);
+      const extra = this.dev.parts.filter((p) => this.st[p.id].on && this.st[p.id].isNew && p.id !== need && p.id !== need2 && !this.isGap(p.id)).map((p) => 'Cambiaste una pieza que estaba bien: ' + p.name);
+      const b = this.botch, left = this.botchLeft(), charged = b && (b.state === 'accepted' || b.state === 'quoted');
+      if (charged && left && works) extra.push('Cobraste el estropicio que traía y lo dejaste a medias');
       const mistakes = this.mistakes.concat(extra);
       const forgiven = G.hasPerk('esd') && mistakes.length ? 1 : 0; // pulsera antiestática
       let stars = 5 - Math.min(3, mistakes.length - forgiven) - (miss ? 1 : 0);
@@ -291,7 +518,10 @@
       const pay = !works ? 0 : stars <= 2 ? Math.round(this.quote * 0.6) : this.quote;
       const tip = works && stars === 5 && !this.hints ? Math.max(1, Math.round(this.quote * (G.tipRate ? G.tipRate() : 0.15))) : 0;
       const ex = this.extra, second = ex ? { state: ex.state, name: G.causeName(ex.fault), paid: ex.paid, fault: ex.fault.id } : null;
-      return { works, stars, missingScrews: miss, mistakes, forgiven, hinted: this.hints > 0, risk: this.risks(), pay, tip, spent: this.spent, net: G.cents(pay + tip - this.spent), rep: !works ? -2 : stars - 3, second };
+      return { works, stars, missingScrews: miss, mistakes, forgiven, hinted: this.hints > 0, risk: this.risks(), pay, tip, spent: this.spent, net: G.cents(pay + tip - this.spent), rep: !works ? -2 : stars - 3, second,
+        botch: b ? { src: b.src, state: b.state, left, kept: this.botchLeft(true), paid: b.paid, told: b.told, n: b.list.length, seen: b.list.filter((d) => d.seen).length,
+          texts: b.list.filter((d) => d.seen).map((d) => G.botchText(this.dev, d)),
+          holes: this.dev.parts.filter((p) => p.kind === 'screw' && !this.st[p.id].on && this.st[p.id].lost && !(b.skip && b.gone[p.id])).length } : null };
     }
 
     /* Siguiente paso recomendado (pistas y pruebas automáticas) */
@@ -330,6 +560,17 @@
         if (!ts.on && !J.tray.some((it) => it.part === T && !it.faulty)) return { a: 'buy', part: T };
         return null;
       };
+      const bt = this.botch;
+      if (bt) {
+        this.spotBotch();
+        if (bt.state === 'found') return { a: 'botch' };
+        // lo que anda suelto se saca en cuanto se ve; la placa pringada se limpia antes de seguir
+        const jk = this.junk();
+        if (jk && jk.seen && !bt.skip) return access(jk.items[0]) || { a: 'junk', at: jk.at, tool: 'hand' };
+        for (const d of bt.list) if (d.kind === 'flux' && d.seen && S[d.items[0]].dirty === 'flux' && S[d.items[0]].on) return access(d.items[0]) || { a: 'clean', part: d.items[0], tool: 'brush' };
+      }
+      const skipPad = (id, i) => !!bt && bt.skip && this.blob(id, i);
+      const skipScrew = (id) => !!bt && bt.skip && !!bt.gone[id] && !!S[id].lost;
       let m = mend(this.target); if (m) return m;
       const ex = this.extra;
       if (ex && !ex.skip) {
@@ -341,29 +582,35 @@
       }
       const needsCover = (p) => p.needs.some((n) => P[n].kind === 'cover' && !S[n].on);
       for (const p of this.dev.sorted) if (p.pads && S[p.id].on) {
-        const i = S[p.id].pads.findIndex((x) => !GOOD(x));
+        const i = S[p.id].pads.findIndex((x, k) => !GOOD(x) && !skipPad(p.id, k));
         if (i >= 0) return access(p.id) || { a: 'solder', part: p.id, pad: i, tool: p.heat };
       }
       const loose = (p) => (p.kind === 'module' || p.kind === 'board') && !S[p.id].on; // pieza o placa fuera de su sitio
-      for (const p of this.dev.sorted) if (loose(p) && !needsCover(p)) return install(p.id);
+      // no tapes un conector que sigue suelto: primero se enchufa lo que queda debajo
+      const hides = (p) => this.dev.parts.some((q) => q.kind === 'plug' && !S[q.id].plugged && q.under.includes(p.id));
+      for (const p of this.dev.sorted) if (loose(p) && !needsCover(p) && !hides(p)) return install(p.id);
       for (const p of this.dev.sorted) if (p.kind === 'plug' && !S[p.id].plugged && !needsCover(p)) return access(p.id) || { a: 'plug', part: p.id, tool: pickTool(plugTools(p)) };
-      for (const p of this.dev.sorted) if (loose(p)) return install(p.id);
+      for (const p of this.dev.sorted) if (loose(p) && !hides(p)) return install(p.id);
       for (const p of this.dev.sorted) if (p.kind === 'plug' && !S[p.id].plugged) return access(p.id) || { a: 'plug', part: p.id, tool: pickTool(plugTools(p)) };
       if (!this.testedOk) return { a: 'test' };
       for (const p of this.dev.sorted) if (p.kind === 'cover' && !S[p.id].on) {
+        if (this.gapOk(p.id)) continue; // no venía y el cliente no la paga: se queda sin ella
         // antes de tapar, pon los tornillos que quedarían debajo
-        const q = this.dev.sorted.find((x) => x.kind === 'screw' && !S[x.id].on && x.under.includes(p.id) && S[x.holds].on && !access(x.id));
+        const q = this.dev.sorted.find((x) => x.kind === 'screw' && !S[x.id].on && !skipScrew(x.id) && x.under.includes(p.id) && S[x.holds].on && !access(x.id));
         if (q) return { a: 'screw', part: q.id, tool: DRIVER[q.head] };
+        if (!J.tray.some((it) => it.part === p.id)) return { a: 'buy', part: p.id }; // la tapa no venía: hay que pedir otra
         return install(p.id);
       }
-      for (const p of this.dev.sorted) if (p.kind === 'screw' && !S[p.id].on) return access(p.id) || (S[p.holds].on ? { a: 'screw', part: p.id, tool: DRIVER[p.head] } : install(p.holds));
+      for (const p of this.dev.sorted) if (p.kind === 'screw' && !S[p.id].on && !skipScrew(p.id)) return access(p.id) || (S[p.holds].on ? { a: 'screw', part: p.id, tool: DRIVER[p.head] } : install(p.holds));
       return { a: 'deliver' };
     }
     stepText(st) {
       const n = st.part ? this.P[st.part].name : '', t = st.tool ? toolName(st.tool) : '';
       switch (st.a) {
-        case 'unscrew': return 'Quita el tornillo marcado con: ' + t + ' (mantén pulsado).';
-        case 'screw': return 'Vuelve a poner el tornillo con: ' + t + ' (mantén pulsado).';
+        case 'unscrew': return this.st[st.part].stripped ? 'Tornillo pasado de rosca: sácalo con: ' + t + ' (mantén pulsado, tarda el triple).' : 'Quita el tornillo marcado con: ' + t + ' (mantén pulsado).';
+        case 'screw': return (this.st[st.part].lost ? 'Aquí falta un tornillo: pon uno nuevo con: ' : 'Vuelve a poner el tornillo con: ') + t + ' (mantén pulsado).';
+        case 'botch': return 'Esto ya lo han abierto: decide qué haces con el estropicio.';
+        case 'junk': return 'Hay algo suelto dentro: sácalo con la mano o las pinzas.';
         case 'unplug': return 'Desconecta «' + n + '» con: ' + t + '.';
         case 'plug': return 'Conecta «' + n + '» con: ' + t + '.';
         case 'remove': return 'Retira «' + n + '» con: ' + t + '.';
@@ -373,7 +620,7 @@
         case 'bath': return 'Mete «' + n + '» en la cubeta de ultrasonidos: tócala en la bandeja.';
         case 'inspect': return 'Algo más falla: mide «' + n + '» con: ' + t + '.';
         case 'decide': return 'Has encontrado otra avería: decide qué hacer con ella.';
-        case 'buy': return 'Pide el recambio «' + n + '» en Recambios.';
+        case 'buy': return this.P[st.part].kind === 'cover' ? 'No venía «' + n + '»: pide una nueva en Recambios.' : 'Pide el recambio «' + n + '» en Recambios.';
         case 'install': return 'Coloca «' + n + '» tocándolo en la bandeja.';
         case 'test': return 'Pulsa Probar para comprobar que funciona.';
         default: return 'Todo listo: pulsa Entregar.';
@@ -392,9 +639,11 @@
     if (st.a === 'test') return job.test();
     if (st.a === 'deliver') return { ok: true, done: true };
     if (st.a === 'decide') { job.decide('accepted', job.extra.fault.price); return { ok: true }; }
+    if (st.a === 'botch') { job.decideBotch('accepted', G.botchPrice(job.fault, job.botch)); return { ok: true }; }
+    if (st.a === 'junk') return job.junkOut(st.tool);
     let r = job.act(st.tool, st.part, st.pad);
     if (r.hold) r = r.hold.commit((G.SOLDER.lo + G.SOLDER.hi) / 2);
-    job.spot();
+    job.spot(); job.spotBotch();
     return r;
   };
 })();
