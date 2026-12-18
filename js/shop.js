@@ -35,6 +35,8 @@
   const ALSO = { air: ['tower', 'gpu', 'keyboard', 'vacuum', 'retro', 'tv'], cells: ['tv', 'retro'], cable: ['tablet', 'headset', 'keyboard'], charger: ['tablet', 'headset'], mouse: ['tower', 'keyboard'],
     kb: ['tower', 'keyboard', 'tablet'], case: ['tablet'], buds: ['tablet', 'headset'], pbank: ['tablet', 'headset'], gpad: ['retro', 'tower'], ssd: ['tower'] };
   Object.keys(ALSO).forEach((id) => { const g = G.goods[at(id)]; if (g) g.devs = (g.devs || []).concat(ALSO[id]); });
+  // la placa base y la gráfica vienen dentro del PC de sobremesa (js/devices7.js)
+  G.goods.forEach((g) => { if (g.devs) g.devs = g.devs.map((d) => (G.devices[d] ? d : 'tower')).filter((d, i, a) => a.indexOf(d) === i); });
   G.goodById = (id) => G.goods.find((g) => g.id === id);
   G.goodsCount = (s) => Object.values(S(s).goods || {}).reduce((a, b) => a + b, 0);
 
@@ -183,7 +185,7 @@
       desc: 'La luz se fue y volvió con un pico de tensión: hoy llegan fuentes, condensadores y bombillas fundidas, un 15 % mejor pagadas.' },
     { id: 'school', name: 'Vuelta a clase', ico: '🎒', w: 4, pay: 1.1, match: devIn(['laptop', 'tablet', 'keyboard', 'tower', 'mouse', 'router']),
       desc: 'Mañana empiezan las clases y medio barrio descubre que su ordenador no arranca: más portátiles, tablets, teclados y torres (+10 %).' },
-    { id: 'games', name: 'Estreno del juego del año', ico: '🎮', w: 4, pay: 1.1, rush: 1.6, match: devIn(['console', 'pad', 'handheld', 'retro', 'gpu', 'headset', 'tower']),
+    { id: 'games', name: 'Estreno del juego del año', ico: '🎮', w: 4, pay: 1.1, rush: 1.6, match: devIn(['console', 'pad', 'handheld', 'retro', 'headset', 'tower']),
       desc: 'Sale el juego que todos esperaban: consolas, mandos, gráficas y auriculares, y con prisa por jugar esta noche (más urgencias, +10 %).' },
     { id: 'match', name: 'Día de partido', ico: '⚽', w: 5, pay: 1.1, rush: 2, match: devIn(['tv', 'remote', 'router', 'speaker']),
       desc: 'Esta noche hay final: teles, mandos, routers y altavoces… y todos lo quieren antes del pitido inicial (el doble de urgencias, +10 %).' },

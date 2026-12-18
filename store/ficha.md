@@ -61,7 +61,7 @@ REPARA
 Limpia, cambia piezas, suelda manteniendo el pulso, baña placas mojadas en la cubeta de ultrasonidos y, cuando llegues lejos, rehaz las bolas de un chip con la estación de reballing. Prueba el aparato antes de entregarlo: las chapuzas vuelven con el cliente enfadado.
 
 HAZ CRECER EL NEGOCIO
-· 22 aparatos: bombillas, mandos, móviles, tabletas, portátiles, consolas portátiles, de sobremesa y retro, tarjetas gráficas, televisores, drones, robots aspiradores y más.
+· 20 aparatos: bombillas, mandos, móviles, tabletas, portátiles, consolas portátiles, de sobremesa y retro, PC con su placa y su gráfica, televisores, drones, robots aspiradores y más.
 · Más de 100 averías distintas, cada una con su forma de encontrarla.
 · 15 herramientas que abren reparaciones cada vez más difíciles.
 · 5 locales, del puesto de barrio al gran centro de reparación, con alquiler que pagar.

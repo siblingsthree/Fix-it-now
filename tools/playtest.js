@@ -263,7 +263,8 @@ const server = http.createServer((req, res) => {
       if (await page.locator('[data-act="botch"]').first().isVisible().catch(() => false)) { await page.click('[data-act="botch"][data-arg="' + (how === 'ignored' ? 'left' : how || 'gift') + '"]'); await page.waitForTimeout(120); continue; }
       const { st, pt, text } = await stepInfo();
       if (st.tool) { const sel = '.tool[data-arg="' + st.tool + '"]'; if (!(await page.$(sel))) { console.log('FALLO UI: falta herramienta', st.tool); fail++; return; } await page.click(sel); }
-      if (st.a === 'buy') { await page.click('#btnParts'); await page.waitForTimeout(150); await page.click('[data-act="buypart"][data-arg="' + st.part + '"]'); }
+      if (st.a === 'view') await page.click('#views [data-arg="' + st.view + '"]'); // placa base o gráfica fuera del PC: su pestaña
+      else if (st.a === 'buy') { await page.click('#btnParts'); await page.waitForTimeout(150); await page.click('[data-act="buypart"][data-arg="' + st.part + '"]'); }
       else if (st.a === 'install') await page.click('#tray [data-act="install"][data-arg="' + st.item + '"]');
       else if (st.a === 'bath') { await page.click('#tray [data-act="install"][data-arg="' + st.item + '"]'); await page.waitForTimeout(2800); }
       else if (st.a === 'test') await page.click('#btnTest');
@@ -312,7 +313,8 @@ const server = http.createServer((req, res) => {
   // ---------- 3. cada avería con toques reales, con todas las herramientas ----------
   // con alfombrilla y atornillador eléctrico los tornillos van más rápido: la prueba dura la mitad
   const ids = await page.evaluate(() => { const s = window.G.state; s.tools = window.G.tools.map((t) => t.id); s.tutorial = false; s.perks = ['mat']; s.ups = ['edriver']; return window.G.faults.map((f) => f.id); });
-  for (const id of ids.filter((x, i) => !only && mine(x, i))) {
+  const pick = process.env.FAULTS ? new RegExp(process.env.FAULTS) : null; // FAULTS=regex: solo esas averías
+  for (const id of ids.filter((x, i) => !only && mine(x, i) && (!pick || pick.test(x)))) {
     await page.evaluate((fid) => {
       const G = window.G; document.querySelector('#modal').classList.add('hidden'); G.state.cons = {};
       G.ui.C.cust = G.ui.C.cust || { name: 'Test', look: {}, gen: 0 }; G.ui.C.fault = G.faultById(fid); G.ui.C.level = 'fair';
@@ -457,16 +459,18 @@ const server = http.createServer((req, res) => {
     document.querySelector('#modal').classList.add('hidden');
     for (const id of ['basics'].concat(Object.keys(G.devices))) {
       A.manopen(id);
-      const n = id === 'basics' ? 3 : 3 + G.faults.filter((f) => f.dev === id).length;
+      // el PC trae además una página por dentro de la placa base y otra de la gráfica, antes de los síntomas
+      const ex = id !== 'basics' && G.devices[id].views ? Object.keys(G.devices[id].views).length - 1 : 0, sy = 2 + ex;
+      const n = id === 'basics' ? 3 : 3 + ex + G.faults.filter((f) => f.dev === id).length;
       for (let i = 0; i < n; i++) {
         pages++;
         const t = sheet.querySelector('.mtitle span').textContent;
         if (t.indexOf('Página ' + (i + 1) + ' de ' + n) !== 0) bad.push(id + ': cabecera «' + t + '» en la página ' + (i + 1));
         if (sheet.textContent.length < 250) bad.push(id + ' pág. ' + (i + 1) + ': casi vacía');
         if (/undefined|NaN|\[object/.test(sheet.textContent)) bad.push(id + ' pág. ' + (i + 1) + ': texto roto');
-        if (id !== 'basics' && i === 0) { const cv = sheet.querySelector('#manCv'); if (!cv || cv.width < 200) bad.push(id + ': sin lámina'); if (!sheet.querySelectorAll('.mpart').length) bad.push(id + ': sin lista de piezas'); }
-        if (id !== 'basics' && i === 2 && sheet.querySelectorAll('.mrow').length !== n - 3) bad.push(id + ': faltan averías en los síntomas');
-        if (id !== 'basics' && i > 2 && sheet.querySelectorAll('ol.msteps li').length < 4) bad.push(id + ' pág. ' + (i + 1) + ': sin pasos');
+        if (id !== 'basics' && (i === 0 || (i >= 2 && i < sy))) { const cv = sheet.querySelector('#manCv'); if (!cv || cv.width < 200) bad.push(id + ': sin lámina'); if (!sheet.querySelectorAll('.mpart').length) bad.push(id + ': sin lista de piezas'); }
+        if (id !== 'basics' && i === sy && sheet.querySelectorAll('.mrow').length !== n - 3 - ex) bad.push(id + ': faltan averías en los síntomas');
+        if (id !== 'basics' && i > sy && sheet.querySelectorAll('ol.msteps li').length < 4) bad.push(id + ' pág. ' + (i + 1) + ': sin pasos');
         if (i < n - 1) A.manpage(1);
       }
     }

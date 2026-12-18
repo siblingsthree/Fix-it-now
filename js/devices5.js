@@ -157,7 +157,7 @@
         draw(c, st) { A.fan(c, 300, 190, 68, { dusty: st.dirty, broken: st.faulty, ang: 0.7 }); }
       },
       S('f1', 244, 134, 8, 'ph', 'fan', ['side'], 26), S('f2', 356, 246, 8, 'ph', 'fan', ['side'], 26),
-      lead({ id: 'fanPlug', name: 'Conector del ventilador', x: 322, y: 72, w: 38, h: 20, of: 'fan', under: ['side'], axis: 'x', path: [[352, 124], [348, 104]], loose: [[352, 124], [372, 112]], rest: [392, 104], colors: ['#111', '#d22', '#e9c21c', '#2a6fd0'], gap: 4, wire: 2.8, z: 24 }),
+      lead({ id: 'fanPlug', name: 'Conector del ventilador', host: 'pcb', x: 322, y: 72, w: 38, h: 20, of: 'fan', under: ['side'], axis: 'x', path: [[352, 124], [348, 104]], loose: [[352, 124], [372, 112]], rest: [392, 104], colors: ['#111', '#d22', '#e9c21c', '#2a6fd0'], gap: 4, wire: 2.8, z: 24 }),
       {
         id: 'ram', name: 'Módulo de RAM', kind: 'module', shape: { x: 398, y: 100, w: 26, h: 192 }, z: 20, under: ['side'], tool: ['hand'], price: 21, defectLevel: 9,
         draw(c) {
@@ -208,7 +208,7 @@
         }
       },
       S('p1', 56, 482, 9, 'ph', 'psu', ['side'], 26), S('p2', 56, 566, 9, 'ph', 'psu', ['side'], 26),
-      lead({ id: 'atxPlug', name: 'Conector ATX de 24 pines', x: 472, y: 150, w: 30, h: 86, of: 'psu', under: ['side'], axis: 'y', path: [[548, 204], [520, 196]], loose: [[548, 204], [562, 222]], rest: [574, 252], colors: ['#e9c21c', '#d22', '#e07a1e', '#111', '#111', '#2a6fd0'], gap: 4.5, z: 24 }),
+      lead({ id: 'atxPlug', name: 'Conector ATX de 24 pines', host: 'pcb', x: 472, y: 150, w: 30, h: 86, of: 'psu', under: ['side'], axis: 'y', path: [[548, 204], [520, 196]], loose: [[548, 204], [562, 222]], rest: [574, 252], colors: ['#e9c21c', '#d22', '#e07a1e', '#111', '#111', '#2a6fd0'], gap: 4.5, z: 24 }),
       {
         id: 'ssd', name: 'Disco SSD', kind: 'module', shape: { x: 538, y: 466, w: 142, h: 108 }, z: 20, under: ['side'], tool: ['hand'], price: 29, defectLevel: 9,
         meter: { label: 'Disco SSD (consumo a 5 V)', ok: '0.31 A — responde', bad: '0.00 A — no arranca' },
@@ -219,7 +219,7 @@
         }
       },
       S('d1', 562, 476, 8, 'ph', 'ssd', ['side'], 26), S('d2', 670, 564, 8, 'ph', 'ssd', ['side'], 26),
-      lead({ id: 'sataPlug', name: 'Cable SATA', x: 404, y: 414, w: 44, h: 22, of: 'ssd', under: ['side'], axis: 'y', path: [[544, 520], [506, 522], [466, 474]], loose: [[544, 520], [520, 524]], rest: [494, 500], colors: ['#c0392b'], wire: 9, head: '#17181b', z: 24 }),
+      lead({ id: 'sataPlug', name: 'Cable SATA', host: 'pcb', x: 404, y: 414, w: 44, h: 22, of: 'ssd', under: ['side'], axis: 'y', path: [[544, 520], [506, 522], [466, 474]], loose: [[544, 520], [520, 524]], rest: [494, 500], colors: ['#c0392b'], wire: 9, head: '#17181b', z: 24 }),
       {
         id: 'btn', name: 'Botón de encendido', kind: 'module', shape: { x: 606, y: 62, w: 80, h: 46 }, z: 20, under: ['side'], tool: ['hand', 'tweezers'], price: 3, defectLevel: 9,
         meter: { label: 'Pulsador de encendido', ok: '0.2 Ω al pulsar — OK', bad: 'OL — no hace contacto' },
@@ -231,7 +231,7 @@
           A.silk(c, 'PWR', 624, 63, 6);
         }
       },
-      lead({ id: 'btnPlug', name: 'Cable del panel frontal', x: 458, y: 414, w: 40, h: 20, of: 'btn', under: ['side'], axis: 'x', path: [[618, 106], [580, 150], [578, 392], [520, 446]], loose: [[618, 106], [580, 150], [578, 392]], rest: [534, 470], colors: ['#f2f2f2', '#2a8a3a'], gap: 4, wire: 2.6, head: '#17181b', z: 25 }),
+      lead({ id: 'btnPlug', name: 'Cable del panel frontal', host: 'pcb', x: 458, y: 414, w: 40, h: 20, of: 'btn', under: ['side'], axis: 'x', path: [[618, 106], [580, 150], [578, 392], [520, 446]], loose: [[618, 106], [580, 150], [578, 392]], rest: [534, 470], colors: ['#f2f2f2', '#2a8a3a'], gap: 4, wire: 2.6, head: '#17181b', z: 25 }),
       {
         id: 'side', name: 'Tapa lateral', kind: 'cover', shape: { x: 20, y: 40, w: 672, h: 560 }, z: 50, tool: ['hand'],
         draw(c) {
@@ -718,17 +718,17 @@
      MANUAL DEL TALLER
      ===================================================================== */
   Object.assign(MAN.DEV, {
-    tower: 'El ordenador de torre de toda la vida. Por dentro es un mecano: fuente, placa, memoria, disco y ventiladores, todo con tornillos de estrella y conectores grandes. Lo matan el polvo y las fuentes baratas.',
+    tower: 'El ordenador de torre de toda la vida. Por dentro es un mecano: fuente, placa, memoria, disco y ventiladores, todo con tornillos de estrella y conectores grandes. Lo matan el polvo y las fuentes baratas. La placa base y la tarjeta gráfica salen enteras: se reparan fuera, sobre la alfombrilla, y se vuelven a meter.',
     vacuum: 'Trabaja boca abajo y se repara boca abajo: ruedas, cepillos y batería van por la panza. Casi siempre llega atascado de pelos; lo serio (motores y sensores) está bajo la tapa inferior.',
     tablet: 'Un móvil grande que se abre por delante: la pantalla va pegada y hace de tapa. Debajo hay dos celdas de batería y una placa estrecha junto al puerto de carga. Dentro no hay tornillos: todo son pestañas y adhesivo.'
   });
   Object.assign(MAN.PART, {
-    'tower:pcb': 'La placa base: donde se pincha todo lo demás. En una torre casi nunca falla ella, sino lo que lleva conectado.',
+    'tower:pcb': 'La placa base: donde se pincha todo lo demás. Va atornillada a la caja con cuatro tornillos; para sacarla hay que soltar antes todo lo que lleva pinchado o conectado (la memoria y la pila salen con ella).',
     'tower:fan': 'El ventilador que enfría el procesador, sobre un bloque de aluminio. Si se llena de pelusa o deja de girar, el PC se apaga solo para no quemarse.',
     'tower:fanPlug': 'El cable de cuatro hilos que da corriente al ventilador del procesador. Sale con los dedos.',
     'tower:ram': 'La memoria de trabajo del ordenador. Va encajada en su ranura entre dos pestañas: sale con la mano, sin soldadura. Si falla, el PC pita y no da imagen.',
     'tower:cmos': 'La pila de botón que guarda la hora y los ajustes con el PC apagado. En esta placa queda justo debajo de la tarjeta gráfica: hay que sacar la gráfica para llegar.',
-    'tower:gpu': 'La tarjeta que dibuja la imagen. Va pinchada en la placa, sujeta con un tornillo a la trasera y con su propio cable de corriente. Aquí estorba: tapa la pila.',
+    'tower:gpu': 'La tarjeta que dibuja la imagen. Va pinchada en la placa, sujeta con un tornillo a la trasera y con su propio cable de corriente. Tapa la pila; y cuando la avería es suya, sale entera para abrirla sobre la alfombrilla.',
     'tower:gpuPlug': 'El cable que lleva corriente extra de la fuente a la tarjeta gráfica. Hay que soltarlo antes de sacar la gráfica… o la fuente.',
     'tower:psu': 'La fuente de alimentación: convierte la corriente del enchufe en la que usan la placa, el disco y la gráfica. Es lo primero que muere con una tormenta o un apagón.',
     'tower:atxPlug': 'El conector más grande del PC: 24 hilos que alimentan toda la placa. Lleva una pestaña; se suelta con la mano.',

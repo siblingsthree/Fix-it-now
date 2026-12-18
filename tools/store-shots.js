@@ -43,7 +43,7 @@ const SCENES = [
   } },
   { id: 'desmontaje', seed: 3, title: 'Desmonta tornillo a tornillo', sub: 'Cada herramienta abre un tipo de reparación', run: bench('con-apu') },
   { id: 'averia', seed: 4, title: 'Encuentra la avería de verdad', sub: 'Mide, mira con lupa y suelda', run: bench('laptop-chg') },
-  { id: 'aparatos', seed: 5, title: '22 aparatos, más de 100 averías', sub: 'Móviles, consolas, portátiles, gráficas…', run: bench('gpu-vram') },
+  { id: 'aparatos', seed: 5, title: '20 aparatos, más de 100 averías', sub: 'Móviles, consolas, portátiles, gráficas…', run: bench('gpu-vram') },
   { id: 'tienda', seed: 6, title: 'Invierte en herramientas y local', sub: 'Del cuartucho al centro técnico', save: { tools: TOOLS.slice(0, 9), money: 1284.5 }, run: async (page) => { await counter(page); await page.click('#btnStore'); await page.waitForTimeout(400); await page.evaluate(() => { const sc = document.querySelector('#sheet .scroll') || document.querySelector('#sheet'); const b = [...document.querySelectorAll('#sheet .row')].find((r) => r.querySelector('button:not([disabled]):not(.own)') && /€/.test(r.textContent)); const K = window.G.ui.view().K || 1; if (b && sc) sc.scrollTop += (b.getBoundingClientRect().top - sc.getBoundingClientRect().top) / K - sc.clientHeight * 0.45; }); await page.waitForTimeout(300); } },
 ];
 

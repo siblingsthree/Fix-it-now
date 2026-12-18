@@ -24,7 +24,7 @@
   G.extraFor = function (fault, own, tier) {
     const dev = G.devices[fault.dev], mine = partsOf(fault);
     const seen = (f) => f.fix === 'clean' || partsOf(f).every((id) => dev.byId[id].defectLevel === 0 || (dev.byId[id].meter && own.includes('multimeter')));
-    return G.faults.filter((f) => f.dev === fault.dev && f.id !== fault.id && f.fix !== 'reflow' && f.tier <= tier && f.tools.every((t) => own.includes(t)) &&
+    return G.faults.filter((f) => f.dev === fault.dev && (f.view || '') === (fault.view || '') && f.id !== fault.id && f.fix !== 'reflow' && f.tier <= tier && f.tools.every((t) => own.includes(t)) &&
       !partsOf(f).some((id) => mine.includes(id)) && seen(f));
   };
 
@@ -93,7 +93,7 @@
     });
     dev.parts.forEach((p) => {
       if (p.kind === 'plug' && sc.seen[p.id] && can(p.id) && !targets.includes(p.of)) out.push({ kind: 'plug', pool: [p.id], n: 1, touch: [p.id] });
-      if (p.kind === 'module' && sc.seen[p.id] && !targets.includes(p.id) && !p.pads && !p.fixed && p.tool && p.tool.some((t) => own.includes(t)) && p.locks.every(can) &&
+      if (p.kind === 'module' && sc.seen[p.id] && !targets.includes(p.id) && !p.pads && !p.fixed && !p.nest && p.tool && p.tool.some((t) => own.includes(t)) && p.locks.every(can) &&
         !dev.parts.some((q) => q.rides === p.id || (q.needs.includes(p.id) && (q.kind === 'plug' ? !can(q.id) : q.kind !== 'screw')))) {
         out.push({ kind: 'loose', pool: [p.id], n: 1, touch: [p.id].concat(dev.parts.filter((q) => q.kind === 'plug' && q.needs.includes(p.id)).map((q) => q.id)) });
       }
@@ -105,7 +105,7 @@
       if (p.kind === 'board' && sc.seen[p.id] && !sc.removed[p.id]) {
         out.push({ kind: 'junk', pool: [p.id], n: 1, touch: ['junk', 'spot:' + p.id] });
         if (!targets.includes(p.id) && own.includes('brush')) out.push({ kind: 'flux', pool: [p.id], n: 1, touch: ['flux'] });
-        if (!targets.includes(p.id) && own.includes('trace') && own.includes('iron') && traceSpots(dev, p.id).length) out.push({ kind: 'trace', pool: [p.id], n: 1, touch: ['trace', 'spot:' + p.id] });
+        if (!targets.includes(p.id) && own.includes('trace') && own.includes('iron') && traceSpots(G.vdev(dev, p.id), p.id).length) out.push({ kind: 'trace', pool: [p.id], n: 1, touch: ['trace', 'spot:' + p.id] });
       }
     });
     return out;
@@ -172,8 +172,8 @@
     if (o.kind === 'solder') { const n = dev.byId[items[0]].pads.length, idx = []; for (let i = 0; i < n; i++) idx.push(i); d.pads = []; while (d.pads.length < o.pads) d.pads.push(idx.splice(Math.floor(rnd() * idx.length), 1)[0]); }
     if (o.kind === 'junk') {
       // sobre la placa, lo más lejos posible de tornillos, conectores y puntos de soldadura: que no estorbe a nada
-      const sh = dev.byId[items[0]].shape, r = G.clamp(Math.min(dev.w, dev.h) * 0.042, 12, 24), pts = [];
-      dev.parts.forEach((q) => { if (q.pads) q.pads.forEach((pd) => pts.push([pd.x, pd.y])); if (q.kind === 'screw' || q.kind === 'plug') { const c = q.shape; pts.push(c.cx != null ? [c.cx, c.cy] : [c.x + c.w / 2, c.y + c.h / 2]); } });
+      const vd = G.vdev(dev, items[0]), sh = dev.byId[items[0]].shape, r = G.clamp(Math.min(vd.w, vd.h) * 0.042, 12, 24), pts = [];
+      vd.parts.forEach((q) => { if (q.pads) q.pads.forEach((pd) => pts.push([pd.x, pd.y])); if (q.kind === 'screw' || q.kind === 'plug') { const c = q.shape; pts.push(c.cx != null ? [c.cx, c.cy] : [c.x + c.w / 2, c.y + c.h / 2]); } });
       let best = null, bd = -1;
       for (let k = 0; k < 14; k++) {
         const u = 0.16 + 0.68 * rnd(), v = 0.16 + 0.68 * rnd();
@@ -185,7 +185,7 @@
       d.at = best; d.what = G.pick(Object.keys(JUNK), rnd);
     }
     if (o.kind === 'trace') {
-      const sp = traceSpots(dev, items[0]).slice().sort((a, b) => b[3] - a[3]), pick = sp[Math.floor(rnd() * Math.min(sp.length, 6))];
+      const sp = traceSpots(G.vdev(dev, items[0]), items[0]).slice().sort((a, b) => b[3] - a[3]), pick = sp[Math.floor(rnd() * Math.min(sp.length, 6))];
       d.at = pick.slice(0, 3); d.what = G.pick(Object.keys(TRACE), rnd); d.ang = Math.round(rnd() * 4) * 0.5 - 1; // pistas rectas o a 45°
     }
     return d;
@@ -234,6 +234,7 @@
     constructor(fault, opts) {
       opts = opts || {};
       this.fault = fault; this.dev = G.devices[fault.dev]; this.P = this.dev.byId;
+      this.view = this.dev.id; // con la placa base o la gráfica fuera del PC, se puede ver ella sola sobre la alfombrilla
       this.quote = opts.quote == null ? fault.price : opts.quote;
       this.target = Array.isArray(fault.part) ? G.pick(fault.part, opts.rnd) : fault.part;
       this.st = {};
@@ -404,6 +405,24 @@
       if (how === 'accepted') { ex.paid = price || 0; this.quote = G.cents(this.quote + ex.paid); }
       this.touch();
     }
+    /* Vistas: el PC entero o, con la placa base o la gráfica fuera, esa pieza abierta sobre la alfombrilla */
+    get vd() { const v = this.dev.views; return v ? v[this.view] : this.dev; }
+    viewOf(id) { const p = this.P[id]; return (p && p.view) || this.dev.id; }
+    canView(v) { const vs = this.dev.views; return !!vs && !!vs[v] && !(vs[v].host && this.st[vs[v].host].on); }
+    setView(v) { if (v === this.view || !this.canView(v)) return false; this.view = v; return true; }
+    // las vistas que se pueden abrir ahora (null si solo está el aparato entero)
+    views() { const vs = this.dev.views; if (!vs) return null; const l = [this.dev.id].concat(Object.keys(vs).filter((v) => v !== this.dev.id && this.canView(v))); return l.length > 1 ? l.map((v) => vs[v]) : null; }
+    // los dibujos de una vista de dentro piden sus piezas por su nombre de siempre (sin prefijo)
+    on(id) { const v = this.vd; if (v.pre && v.byId[v.pre + id]) id = v.pre + id; return this.st[id].on; }
+    // lo que falta para volver a meter una placa o una tarjeta en el PC (o null): una pieza, un conector, una tapa o un tornillo
+    innerLeft(id) {
+      const p = this.P[id]; if (!p.nest) return null;
+      const b = this.botch, S = this.st, list = this.dev.views[p.nest].sorted;
+      return list.find((q) => (q.kind === 'module' || q.kind === 'board') && !S[q.id].on) ||
+        list.find((q) => q.kind === 'plug' && !S[q.id].plugged) ||
+        list.find((q) => q.kind === 'cover' && !S[q.id].on && !this.gapOk(q.id)) ||
+        list.find((q) => q.kind === 'screw' && !S[q.id].on && S[q.holds].on && !(b && b.skip && b.gone[q.id] && S[q.id].lost)) || null;
+    }
     lockOpen(id) { const p = this.P[id], s = this.st[id]; return p.kind === 'screw' ? !s.on : p.kind === 'plug' ? !s.plugged : !s.on; }
     visible(id) { return this.P[id].under.every((u) => !this.st[u].on); }
     // va soldada a una placa que ahora mismo está fuera del aparato: se ha ido con ella
@@ -559,7 +578,7 @@
       if (p.fixed) return { ok: false, msg: p.name + '.' };
       if (!s.on) return { ok: false, msg: 'Hueco de: ' + p.name + '. Colócala desde la bandeja.' };
       // una placa solo se saca del aparato si hay que bañarla; tocarla sin querer no rompe nada
-      if (p.kind === 'board' && s.dirty !== 'wet') return { ok: false, msg: p.name + '.' };
+      if (p.kind === 'board' && s.dirty !== 'wet' && !p.nest) return { ok: false, msg: p.name + '.' };
       // retirar tapa o módulo
       if (!p.tool.includes(tool)) return { ok: false, msg: p.name + ': usa ' + p.tool.map(toolName).join(' o ') + '.' };
       for (const l of p.locks) {
@@ -573,6 +592,7 @@
       if (s.pads && s.pads.some((x) => x !== 'open')) return { ok: false, msg: 'Sigue soldado. ' + HEAT[p.heat].stuck };
       const wet = s.dirty === 'wet';
       s.on = false; this.tray.push({ part: id, faulty: s.faulty, isNew: !!s.isNew, dirty: s.dirty || false }); s.faulty = false; s.isNew = false; s.dirty = false; this.touch();
+      if (p.nest) { this.view = p.nest; return { ok: true, sfx: 'lift', removed: id, view: p.nest, msg: p.name + ': fuera de la caja, abierta sobre la alfombrilla. Para volver al resto del PC, toca «PC» arriba.' }; }
       return { ok: true, sfx: p.kind === 'cover' ? 'pop' : 'lift', removed: id, msg: p.name + (wet ? ': fuera. Ahora tócala en la bandeja para meterla en la cubeta.' : ': retirado.') };
     }
 
@@ -611,8 +631,12 @@
       if (miss) return { ok: false, msg: 'Primero coloca: ' + this.P[miss].name + '.' };
       const cov = p.under.find((u) => this.st[u].on);
       if (cov) return { ok: false, msg: 'No hay acceso: lo tapa ' + this.P[cov].name + '.' };
+      const left = this.innerLeft(it.part);
+      if (left) return { ok: false, msg: 'Antes de meter «' + p.name + '» en el PC, ' + (left.kind === 'plug' ? 'conecta «' + left.name + '»' : left.kind === 'screw' ? 'pon sus tornillos' : 'coloca «' + left.name + '»') + '.' };
+      if (p.nest) this.view = this.dev.id;
       s.on = true; s.faulty = it.faulty; s.isNew = !!it.isNew; s.dirty = it.dirty || false; if (s.pads) s.pads = s.pads.map(() => 'open');
       this.tray.splice(idx, 1); this.touch();
+      if (p.nest) return { ok: true, sfx: 'plug', installed: it.part, view: this.view, msg: p.name + ': otra vez en su sitio, dentro del PC.' };
       return { ok: true, sfx: p.kind === 'cover' ? 'pop' : 'plug', installed: it.part, msg: p.name + ': colocado.' + (s.pads ? ' Ahora suéldalo.' : '') };
     }
     /* Cubeta de ultrasonidos: solo admite la pieza suelta, ya fuera del aparato (posición en la bandeja) */
@@ -664,8 +688,15 @@
           holes: this.dev.parts.filter((p) => p.kind === 'screw' && !this.st[p.id].on && this.st[p.id].lost && !(b.skip && b.gone[p.id])).length } : null };
     }
 
-    /* Siguiente paso recomendado (pistas y pruebas automáticas) */
+    /* Siguiente paso recomendado (pistas y pruebas automáticas). Si toca una pieza de otra vista, antes se cambia de vista */
     solve(own) {
+      const st = this.solveRaw(own);
+      if (!this.dev.views || st.a === 'buy' || st.a === 'test' || st.a === 'deliver' || st.a === 'decide' || st.a === 'botch') return st;
+      const jk = st.a === 'junk' && this.junk(), id = jk ? jk.items[0] : st.part; if (!id) return st;
+      const v = this.viewOf(id);
+      return v !== this.view && this.canView(v) ? { a: 'view', view: v, then: st } : st;
+    }
+    solveRaw(own) {
       const J = this, P = this.P, S = this.st;
       own = own || G.state.tools;
       const pickTool = (list) => list.find((t) => own.includes(t)) || list[0];
@@ -730,20 +761,28 @@
       const loose = (p) => (p.kind === 'module' || p.kind === 'board') && !S[p.id].on; // pieza o placa fuera de su sitio
       // no tapes un conector que sigue suelto: primero se enchufa lo que queda debajo
       const hides = (p) => this.dev.parts.some((q) => q.kind === 'plug' && !S[q.id].plugged && q.under.includes(p.id));
-      for (const p of this.dev.sorted) if (loose(p) && !needsCover(p) && !hides(p)) return install(p.id);
-      for (const p of this.dev.sorted) if (p.kind === 'plug' && !S[p.id].plugged && !needsCover(p)) return access(p.id) || { a: 'plug', part: p.id, tool: pickTool(plugTools(p)) };
-      for (const p of this.dev.sorted) if (loose(p) && !hides(p)) return install(p.id);
-      for (const p of this.dev.sorted) if (p.kind === 'plug' && !S[p.id].plugged) return access(p.id) || { a: 'plug', part: p.id, tool: pickTool(plugTools(p)) };
-      if (!this.testedOk) return { a: 'test' };
-      for (const p of this.dev.sorted) if (p.kind === 'cover' && !S[p.id].on) {
-        if (this.gapOk(p.id)) continue; // no venía y el cliente no la paga: se queda sin ella
-        // antes de tapar, pon los tornillos que quedarían debajo
-        const q = this.dev.sorted.find((x) => x.kind === 'screw' && !S[x.id].on && !skipScrew(x.id) && x.under.includes(p.id) && S[x.holds].on && !access(x.id));
-        if (q) return { a: 'screw', part: q.id, tool: DRIVER[q.head] };
-        if (!J.tray.some((it) => it.part === p.id)) return { a: 'buy', part: p.id }; // la tapa no venía: hay que pedir otra
-        return install(p.id);
-      }
-      for (const p of this.dev.sorted) if (p.kind === 'screw' && !S[p.id].on && !skipScrew(p.id)) return access(p.id) || (S[p.holds].on ? { a: 'screw', part: p.id, tool: DRIVER[p.head] } : install(p.holds));
+      // montar: piezas, conectores, (probar), tapas con los tornillos que quedan debajo y, al final, los tornillos
+      const close = (list, test) => {
+        for (const p of list) if (loose(p) && !needsCover(p) && !hides(p)) return install(p.id);
+        for (const p of list) if (p.kind === 'plug' && !S[p.id].plugged && !needsCover(p)) return access(p.id) || { a: 'plug', part: p.id, tool: pickTool(plugTools(p)) };
+        for (const p of list) if (loose(p) && !hides(p)) return install(p.id);
+        for (const p of list) if (p.kind === 'plug' && !S[p.id].plugged) return access(p.id) || { a: 'plug', part: p.id, tool: pickTool(plugTools(p)) };
+        if (test && !this.testedOk) return { a: 'test' };
+        for (const p of list) if (p.kind === 'cover' && !S[p.id].on) {
+          if (this.gapOk(p.id)) continue; // no venía y el cliente no la paga: se queda sin ella
+          // antes de tapar, pon los tornillos que quedarían debajo
+          const q = list.find((x) => x.kind === 'screw' && !S[x.id].on && !skipScrew(x.id) && x.under.includes(p.id) && S[x.holds].on && !access(x.id));
+          if (q) return { a: 'screw', part: q.id, tool: DRIVER[q.head] };
+          if (!J.tray.some((it) => it.part === p.id)) return { a: 'buy', part: p.id }; // la tapa no venía: hay que pedir otra
+          return install(p.id);
+        }
+        for (const p of list) if (p.kind === 'screw' && !S[p.id].on && !skipScrew(p.id)) return access(p.id) || (S[p.holds].on ? { a: 'screw', part: p.id, tool: DRIVER[p.head] } : install(p.holds));
+        return null;
+      };
+      // la placa base o la gráfica que está fuera del PC se deja montada del todo antes de volver a meterla
+      const vs = this.dev.views;
+      if (vs) for (const h of this.dev.sorted) if (h.nest && !S[h.id].on) { const a = close(vs[h.nest].sorted, false); if (a) return a; }
+      const a = close(this.dev.sorted, true); if (a) return a;
       // lo último, ya cerrado: pulir la carcasa rayada (si no la paga, se queda como vino)
       if (bt && !bt.skip) for (const d of bt.list) if (d.kind === 'scratch' && S[d.items[0]].scratch && S[d.items[0]].on) return access(d.items[0]) || { a: 'polish', part: d.items[0], tool: 'polish' };
       return { a: 'deliver' };
@@ -751,6 +790,7 @@
     stepText(st) {
       const n = st.part ? this.P[st.part].name : '', t = st.tool ? toolName(st.tool) : '';
       switch (st.a) {
+        case 'view': return 'Toca «' + this.dev.views[st.view].tab + '» encima del banco. Luego: ' + this.stepText(st.then);
         case 'unscrew': {
           const ss = this.st[st.part];
           if (st.tool === 'extract') return (ss.chewed ? 'Tornillo con la cabeza comida' : 'Tornillo pasado de rosca') + ': sácalo con el extractor (mantén pulsado).';
@@ -785,6 +825,7 @@
 
   /* Ejecuta un paso del solucionador (para pruebas automáticas) */
   G.runStep = function (job, st) {
+    if (st.a === 'view') return { ok: job.setView(st.view) };
     if (st.a === 'buy') return job.buy(st.part);
     if (st.a === 'install') return job.install(st.item);
     if (st.a === 'bath') return job.bath(st.item);

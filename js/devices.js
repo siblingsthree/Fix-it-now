@@ -16,6 +16,7 @@
     });
     dev.byId = byId; dev.sorted = dev.parts.slice().sort((a, b) => a.z - b.z);
     D[dev.id] = dev;
+    return dev;
   }
   const S = (id, x, y, r, head, holds, under, z) => ({ id, kind: 'screw', shape: { cx: x, cy: y, r }, head, holds, under: under || [], z });
   // conector genérico: zócalo fijo + clavija con cables que salen de la pieza `of`
@@ -610,7 +611,7 @@
     draw(c) { A.smd(c, x - 13, 336, 26, 16, 'c'); },
     defect(c) { A.crack(c, x, 344, 14, G.hash(id)); }
   });
-  def({
+  const MOBO = def({
     id: 'mobo', name: 'Placa base de PC', w: 640, h: 860,
     base() { },
     parts: [
@@ -655,7 +656,7 @@
           // M.2
           A.pcb(c, 'm2', 300, 512, 230, 36, { color: 'blue', r: 2, traces: 5, buses: 0 }); A.sticker(c, 310, 517, 150, 26, ['NVMe 1TB', 'M.2 2280'], { size: 9 }); A.screw(c, 522, 530, 6, 'ph');
           // chipset (con js/devices7.js su disipador es una pieza desmontable y el chip va debajo)
-          if (!G.devices.mobo.byId.pchsink) A.fins(c, 396, 600, 124, 124, { dir: 'h', color: '#4a4f58' });
+          if (!MOBO.byId.pchsink) A.fins(c, 396, 600, 124, 124, { dir: 'h', color: '#4a4f58' });
           // SATA
           for (let i = 0; i < 4; i++) { c.save(); A.shadow(c, 3, 2); c.fillStyle = '#17181b'; A.rr(c, 560, 680 + i * 34, 52, 26, 3); c.fill(); c.restore(); c.fillStyle = '#c9a94e'; c.fillRect(568, 690 + i * 34, 30, 3); }
           // audio y cabeceras
@@ -788,7 +789,7 @@
   G.TIER_NAMES = ['', 'bombillas, mandos, ratones y teclados', 'portátiles, torres, routers y pequeños electrodomésticos', 'consolas, móviles, tablets, relojes y drones', 'soldadura de conectores, televisores y aparatos mojados', 'microsoldadura en placas base y tarjetas gráficas', 'reballing de chips gráficos y procesadores'];
   G.tierOf = (rep) => G.TIERS.filter((v) => rep >= v).length;
   G.RENT_DAYS = 3; // el alquiler se paga cada tantos días (lo que cuesta cada local está en js/shop.js)
-  G.faultById = (id) => G.faults.find((f) => f.id === id);
+  G.faultById = (id) => { const a = G.faultAlias && G.faultAlias[id]; return G.faults.find((f) => f.id === (a || id)); }; // faultAlias: averías que ya no existen (js/devices7.js)
 
   G.tools = [
     { id: 'hand', name: 'Manos', price: 0, desc: 'Para tapas, módulos y conectores grandes.' },

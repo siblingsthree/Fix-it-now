@@ -310,4 +310,90 @@
     'con-apu': 'Soldaduras rotas bajo el procesador gráfico', 'laptop-gpu': 'Soldaduras rotas bajo el chip gráfico',
     'phone-cpu': 'Soldaduras rotas bajo el procesador', 'mobo-chipset': 'Soldaduras rotas bajo el chipset'
   });
+
+  /* =====================================================================
+     LA PLACA BASE Y LA GRÁFICA VIENEN DENTRO DEL PC
+     Ya no llegan sueltas: sus averías entran en el PC de sobremesa. Para trabajar en ellas se sacan
+     de la caja y se abren sobre la alfombrilla a tamaño completo (una «vista» propia del encargo).
+     Sus piezas pasan a la torre con un prefijo (mb., gc.) y quedan todas debajo de su anfitriona
+     (la placa base o la gráfica de la torre): mientras está montada, no se ven ni se tocan.
+     Para montarla otra vez, todo lo suyo tiene que estar en su sitio (needs).
+     ===================================================================== */
+  const T = G.devices.tower;
+  // la placa base de la torre: sale con sus cuatro tornillos y sin nada pinchado encima
+  T.byId.pcb.fixed = false; T.byId.pcb.tool = ['hand'];
+  delete T.byId.gpu.price; // la tarjeta no se cambia entera: se repara lo que lleva
+  extend('tower', [[204, 80], [500, 80], [204, 440], [330, 286]].map((q, i) => S('b' + (i + 1), q[0], q[1], 8, 'ph', 'pcb', ['side'], 22)));
+  ['fan', 'gpu', 'atxPlug', 'sataPlug', 'btnPlug'].forEach((id) => { T.byId.pcb.locks.push(id); T.byId[id].needs.push('pcb'); });
+  // la memoria y la pila van pinchadas en la placa: salen con ella
+  ['ram', 'cmos'].forEach((id) => { T.byId[id].rides = 'pcb'; T.byId[id].needs.push('pcb'); });
+  const views = {};
+  function nest(hostId, innerId, pre, skip) {
+    const I = G.devices[innerId], host = T.byId[hostId], fix = (x) => pre + x, keep = (x) => !skip[x];
+    const parts = I.parts.filter((p) => keep(p.id)).map((p) => {
+      const q = Object.assign({}, p, { id: fix(p.id), bid: p.id, view: innerId,
+        under: [hostId].concat(p.under.filter(keep).map(fix)), locks: p.locks.filter(keep).map(fix), needs: p.needs.filter(keep).map(fix) });
+      ['holds', 'of', 'rides'].forEach((k) => { if (p[k]) q[k] = fix(p[k]); });
+      return q;
+    });
+    parts.forEach((q) => { T.byId[q.id] = q; T.parts.push(q); });
+    // para volver a montarla, sus piezas en su sitio (las tapas, conectores y tornillos los mira Job.innerLeft: una tapa que no venía puede faltar)
+    host.nest = innerId; host.needs = host.needs.concat(parts.filter((q) => q.kind === 'module' || q.kind === 'board').map((q) => q.id));
+    const byId = {}; parts.forEach((q) => { byId[q.id] = q; });
+    views[innerId] = { id: innerId, name: I.name, tab: host.name, w: I.w, h: I.h, depth: I.depth, wall: I.wall, base: I.base, sil: I.sil, powered: I.powered,
+      host: hostId, pre, parts, byId, sorted: parts.slice().sort((a, b) => a.z - b.z) };
+    G.faults = G.faults.filter((f) => f.dev !== innerId || keep([].concat(f.part)[0]));
+    G.faults.forEach((f) => {
+      if (f.dev !== innerId) return;
+      f.dev = 'tower'; f.view = innerId; f.part = Array.isArray(f.part) ? f.part.map(fix) : fix(f.part);
+      if (!f.tools.includes('ph')) f.tools = ['ph'].concat(f.tools); // la tapa lateral del PC va atornillada
+    });
+    delete G.devices[innerId];
+  }
+  // la pila de la placa suelta es la misma que la de la torre: en la vista de la placa se pinta la de la torre
+  const mbCmos = G.devices.mobo.byId.cmos, mbPcb = G.devices.mobo.byId.pcb, mbDraw = mbPcb.draw;
+  mbPcb.draw = function (c, st, env) { mbDraw.call(this, c, st, env); if (env && env.on && env.on('cmos')) mbCmos.draw(c, st, env); else if (mbCmos.footprint) mbCmos.footprint(c); };
+  // dentro de un PC, lo que cuenta el cliente cambia un poco; y sacar la placa base es media hora más de trabajo
+  const mb = (id) => G.faultById(id);
+  mb('mobo-cap').sym = 'Se reinicia solo';
+  G.faults.forEach((f) => { if (f.dev === 'mobo') f.price += 10; });
+  mb('gpu-fet').sym = 'Con la gráfica puesta, no arranca';
+  // en el mismo PC conviven dos MOSFET, dos ventiladores y dos «polvos»: que se sepa de cuál se habla
+  Object.assign(mb('mobo-cap'), { cause: 'Condensador de la placa hinchado' }); Object.assign(mb('mobo-fet'), { cause: 'MOSFET de la placa en corto' });
+  Object.assign(mb('gpu-fet'), { cause: 'MOSFET de la gráfica en corto' }); Object.assign(mb('gpu-fan'), { cause: 'Ventilador de la gráfica roto (cambiar)' });
+  Object.assign(mb('gpu-dust'), { cause: 'Disipador de la gráfica atascado de polvo (limpiar)' });
+  nest('pcb', 'mobo', 'mb.', { cmos: 1 });
+  nest('gpu', 'gpu', 'gc.', {});
+  T.sorted = T.parts.slice().sort((a, b) => a.z - b.z);
+  const main = T.parts.filter((p) => !p.view), mainById = {}; main.forEach((p) => { mainById[p.id] = p; });
+  views.tower = { id: 'tower', name: T.name, tab: 'PC', w: T.w, h: T.h, depth: T.depth, wall: T.wall, base: T.base, sil: T.sil, powered: T.powered,
+    parts: main, byId: mainById, sorted: main.slice().sort((a, b) => a.z - b.z) };
+  T.views = views;
+  G.faultAlias = { 'mobo-cmos': 'tower-cmos' }; // partidas guardadas con la pila de la placa suelta
+  // la vista donde está cada pieza (o el aparato entero, si no tiene vistas)
+  G.vdev = (dev, id) => (dev.views ? dev.views[(id && dev.byId[id] && dev.byId[id].view) || dev.id] : dev);
+  // partidas guardadas antes de que la placa y la gráfica vinieran dentro del PC
+  G.nestMigrate = function (s) {
+    const dv = (d) => (d === 'mobo' || d === 'gpu' ? 'tower' : d), fa = (id) => G.faultAlias[id] || id;
+    if (s.mast) { ['mobo', 'gpu'].forEach((d) => { if (s.mast[d]) { s.mast.tower = (s.mast.tower || 0) + s.mast[d]; delete s.mast[d]; } }); }
+    if (s.devsDone) { ['mobo', 'gpu'].forEach((d) => { if (s.devsDone[d]) { s.devsDone.tower = 1; delete s.devsDone[d]; } }); }
+    if (s.kinds && s.kinds['mobo-cmos']) { s.kinds['tower-cmos'] = 1; delete s.kinds['mobo-cmos']; }
+    if (s.stock) {
+      const out = {};
+      Object.keys(s.stock).forEach((k) => {
+        const i = k.indexOf(':'), d = k.slice(0, i), id = k.slice(i + 1);
+        const nk = d === 'mobo' ? (id === 'cmos' ? 'tower:cmos' : 'tower:mb.' + id) : d === 'gpu' ? 'tower:gc.' + id : k;
+        out[nk] = (out[nk] || 0) + s.stock[k];
+      });
+      s.stock = out;
+    }
+    ['pending', 'helperJobs'].forEach((k) => (s[k] || []).forEach((x) => {
+      if (!x) return;
+      if (x.dev) x.dev = dv(x.dev);
+      ['fault', 'ret', 'guess'].forEach((f) => { if (x[f]) x[f] = fa(x[f]); });
+    }));
+    if (s.lastFault) s.lastFault = fa(s.lastFault);
+    if (s.ev && s.ev.dev) s.ev.dev = dv(s.ev.dev); // lote de empresa del día
+    return s;
+  };
 })();

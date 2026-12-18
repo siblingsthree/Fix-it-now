@@ -163,7 +163,7 @@ dinero que entra o sale flota junto a la caja y el aparato se posa en el mostrad
 
 ## Contenido
 
-22 aparatos y 105 averías (130 variantes contando las piezas repetidas), en seis niveles de fama.
+20 aparatos y 104 averías (129 variantes contando las piezas repetidas), en seis niveles de fama.
 
 | Aparato | Averías |
 |---|---|
@@ -173,7 +173,7 @@ dinero que entra o sale flota junto a la caja y el aparato se posa en el mostrad
 | Teclado mecánico | refresco entre las teclas, cable USB partido, placa controladora, interruptor de una tecla |
 | Auriculares de diadema | almohadillas, batería, altavoz de un lado, sudor en la placa, puerto de carga |
 | Cafetera de cápsulas | posos en el grupo, bomba de agua, pulsador, fusible térmico, resistencia del termobloque |
-| PC de sobremesa | polvo, ventilador, RAM, fuente de alimentación, botón de encendido, pila de la BIOS, SSD |
+| PC de sobremesa | polvo, ventilador, RAM, fuente de alimentación, botón de encendido, pila de la BIOS, SSD; y, sacándolas al banco, las de la placa base (condensador hinchado, MOSFET en corto, MLCC en corto, chip de BIOS, chipset) y la tarjeta gráfica (polvo en el disipador, ventilador, MOSFET en corto, memoria de vídeo, chip gráfico) |
 | Portátil | RAM, batería, ventilador, polvo, conector de carga, café derramado, MOSFET de carga, chip gráfico (reballing o cambio) |
 | Altavoz Bluetooth | cono rajado, batería agotada, puerto USB‑C, chip amplificador |
 | Router WiFi | polvo, antena suelta, condensador hinchado, conector de alimentación |
@@ -186,9 +186,7 @@ dinero que entra o sale flota junto a la caja y el aparato se posa en el mostrad
 | Tablet | pantalla rota, batería hinchada, puerto USB‑C, mojada, chip de carga en corto |
 | Reloj inteligente | batería, motor de vibración, agua dentro |
 | Dron | motor quemado (cualquiera de los cuatro), batería, arena en la controladora |
-| Tarjeta gráfica | polvo en el disipador, ventilador, MOSFET en corto, memoria de vídeo, chip gráfico (reballing) |
 | Televisor | placa T‑CON, barra de LED, condensador de la fuente, puerto HDMI, procesador (reballing) |
-| Placa base de PC | pila CR2032, condensador hinchado, MOSFET en corto, MLCC en corto, chip de BIOS, chipset (reballing o cambio) |
 
 Móvil, tablet, portátil y reloj pueden llegar **mojados** (café, agua). La cubeta de ultrasonidos no cabe dentro del
 aparato: hay que desconectar lo que va a la placa, soltar sus tornillos, **sacarla entera a la bandeja**, bañarla allí
@@ -241,7 +239,7 @@ novato; el experto está calibrado con una partida real). Con los números actua
 
 Con el reparto de tiempos del simulador, el experto tarda unas 10 horas de juego en llegar al último local
 (antes de ampliar la gama eran menos de 8 hasta no tener nada que comprar) y más de 20 en abrir la tercera sucursal;
-después quedan las maestrías de oro de los 22 aparatos y los objetivos de fama.
+después quedan las maestrías de oro de los 20 aparatos y los objetivos de fama.
 
 Antes de cambiar un precio, un umbral de fama o un alquiler, pásalo por el simulador: las reglas de flujo están
 copiadas de `js/main.js`, así que si cambian allí hay que cambiarlas también en `tools/balance.js`.

@@ -30,12 +30,14 @@
     done: 0, perfect: 0, reviews: [], pending: [], dayCap: 4, lastFault: '', tutorial: true, sound: true, won: false, seed: (Date.now() & 0xffff), bal: G.BAL
   });
   // Partidas guardadas con un equilibrio anterior. `from` es la versión con la que se guardó (sin dato: la 1).
-  G.BAL = 2;
+  G.BAL = 3;
   G.migrate = function (s, from) {
     if ((from || 1) < 2) { // v2: los niveles de fama piden más. Nadie pierde el nivel (ni los encargos) que ya tenía.
       const old = [0, 4, 10, 18, 28].filter((v) => (s.rep || 0) >= v).length;
       s.rep = Math.max(s.rep || 0, G.TIERS[old - 1]);
     }
+    // v3: la placa base y la gráfica ya no llegan sueltas, vienen dentro del PC (js/devices7.js)
+    if ((from || 1) < 3 && G.nestMigrate) G.nestMigrate(s);
     s.bal = G.BAL;
     return s;
   };

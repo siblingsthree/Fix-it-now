@@ -39,7 +39,7 @@
       } else if (p.footprint) p.footprint(c);
       if (p.pads && p.heat === 'iron') p.pads.forEach((pd, i) => { A.pad(c, pd.x, pd.y, pd.r, s.on ? (s.pads ? s.pads[i] : 'ok') : 'open', env.fine); if (job && s.on && job.blob(p.id, i)) A.blob(c, pd.x, pd.y, pd.r); });
     }
-    const jk = job && job.junkShown(); if (jk) A.junk(c, jk.at[0], jk.at[1], jk.at[2], jk.what); // lo que alguien se dejó dentro
+    const jk = job && job.junkShown(); if (jk && dev.byId[jk.items[0]]) A.junk(c, jk.at[0], jk.at[1], jk.at[2], jk.what); // lo que alguien se dejó dentro
     if (env.powered && dev.powered) dev.powered(c, env);
   }
   const closedEnv = { fine: 0, powered: false, closed: true, on: () => true };
@@ -47,7 +47,7 @@
      con sombras de canvas, así que cada fotograma se limita a copiar la capa y pintar animaciones. */
   const M = 34;
   function stateSig(job) {
-    let s = job.testedOk ? '1' : '0';
+    let s = (job.testedOk ? '1' : '0') + job.view;
     for (const p of job.dev.parts) { const t = job.st[p.id]; s += (t.on ? 'a' : 'b') + (t.plugged ? 'c' : 'd') + (t.faulty ? 'e' : 'f') + (t.dirty ? 'g' : '') + (t.lost ? 'l' : '') + (t.stripped ? 's' : '') + (t.chewed ? 'w' : '') + (t.scratch ? 'k' : '') + (t.pads ? t.pads.map((x) => x[0] + x[1]).join('') : ''); }
     if (job.botch) s += job.botch.list.map((d) => (d.out ? 'o' : 'i') + (d.step || '')).join('');
     return s;
@@ -76,14 +76,14 @@
   }
   function layer(L, job, ppu, fine, sig) {
     if (L.sig === sig && L.ppu === ppu && L.job === job && L.fine === fine) return L.cv;
-    const dev = job.dev, w = Math.ceil((dev.w + 2 * M) * ppu), h = Math.ceil((dev.h + 2 * M) * ppu);
+    const dev = job.vd, w = Math.ceil((dev.w + 2 * M) * ppu), h = Math.ceil((dev.h + 2 * M) * ppu);
     if (!L.cv) L.cv = document.createElement('canvas');
     if (L.cv.width !== w || L.cv.height !== h) { L.cv.width = w; L.cv.height = h; }
     const k = L.cv.getContext('2d');
     k.setTransform(1, 0, 0, 1, 0, 0); k.clearRect(0, 0, w, h);
     const wl = wall(dev, ppu, w, h); if (wl) k.drawImage(wl, 0, 0);
     k.setTransform(ppu, 0, 0, ppu, M * ppu, M * ppu);
-    drawDevice(k, dev, job, { fine, wall: !!wl, powered: fine ? false : job.testedOk && !B.test, on: (id) => job.st[id].on });
+    drawDevice(k, dev, job, { fine, wall: !!wl, powered: fine ? false : job.testedOk && !B.test, on: (id) => job.on(id) });
     L.sig = sig; L.ppu = ppu; L.job = job; L.fine = fine;
     return L.cv;
   }
@@ -1388,13 +1388,18 @@
      1 por dentro · 2 abrir y desmontar · 3 síntomas · 4… una página por avería. El contenido lo da guide.js. */
   const GD = G.guide, MAN = { id: null, page: 0, ctx: null, back: null };
   const BASICS = [{ k: 'method', t: 'El método' }, { k: 'tools', t: 'Herramientas' }, { k: 'words', t: 'Vocabulario' }];
-  const manPages = (id) => (id === 'basics' ? BASICS : [{ k: 'inside', t: 'Por dentro' }, { k: 'open', t: 'Abrir y desmontar' }, { k: 'sym', t: 'Síntomas' }].concat(GD.faults(id).map((f) => ({ k: 'fault', f, t: GD.title(f) }))));
+  // con la placa base o la gráfica dentro (PC de sobremesa), cada una tiene su página «por dentro» tras las del aparato
+  const inner = (id) => { const d = G.devices[id], vs = d && d.views; return vs ? Object.keys(vs).filter((v) => vs[v].host).map((v) => ({ k: 'inside', v, open: true, t: vs[v].tab + ' por dentro' })) : []; };
+  const manPages = (id) => (id === 'basics' ? BASICS : [{ k: 'inside', t: 'Por dentro' }, { k: 'open', t: 'Abrir y desmontar' }].concat(inner(id), [{ k: 'sym', t: 'Síntomas' }], GD.faults(id).map((f) => ({ k: 'fault', f, t: GD.title(f) }))));
   const pageOf = (id, fid) => manPages(id).findIndex((p) => p.f && p.f.id === fid);
-  // el aparato abierto y sano, con las piezas iguales agrupadas bajo un mismo número
-  function manLegend(dev) {
-    const job = new G.Job(G.faults.find((f) => f.dev === dev.id), { rnd: () => 0 }), order = { board: 0, module: 1, plug: 2 }, groups = [];
+  const symPage = (id) => manPages(id).findIndex((p) => p.k === 'sym');
+  // el aparato abierto y sano, con las piezas iguales agrupadas bajo un mismo número (vid: la placa o la gráfica, fuera del PC)
+  function manLegend(dev, vid) {
+    const vd = dev.views ? dev.views[vid || dev.id] : dev, f0 = G.faults.find((f) => f.dev === dev.id && (f.view || '') === (vid || '')) || G.faults.find((f) => f.dev === dev.id);
+    const job = new G.Job(f0, { rnd: () => 0 }), order = { board: 0, module: 1, plug: 2 }, groups = [];
     dev.parts.forEach((p) => { const t = job.st[p.id]; t.faulty = false; t.dirty = false; if (t.pads) t.pads = t.pads.map(() => 'ok'); if (p.kind === 'cover') t.on = false; });
-    dev.parts.filter((p) => order[p.kind] != null).sort((a, b) => order[a.kind] - order[b.kind] || partCenter(a)[1] - partCenter(b)[1] || partCenter(a)[0] - partCenter(b)[0]).forEach((p) => {
+    if (vd.host) { job.st[vd.host].on = false; job.view = vd.id; }
+    vd.parts.filter((p) => order[p.kind] != null).sort((a, b) => order[a.kind] - order[b.kind] || partCenter(a)[1] - partCenter(b)[1] || partCenter(a)[0] - partCenter(b)[0]).forEach((p) => {
       const desc = GD.part(dev, p); let g = groups.find((x) => x.desc === desc && x.kind === p.kind);
       if (!g) groups.push(g = { desc, kind: p.kind, parts: [] });
       g.parts.push(p);
@@ -1404,15 +1409,15 @@
       if (g.parts.length > 1) { const nm = g.parts.map((p) => p.name); let k = 0; while (nm.every((x) => x[k] && x[k] === nm[0][k])) k++; g.name = nm[0].slice(0, k).replace(/\s+[A-Z]?$/, '').trim() + ' (×' + nm.length + ')'; }
       g.hidden = g.parts.every((p) => !job.visible(p.id));
     });
-    return { job, groups };
+    return { job, groups, vd };
   }
-  function manPicture(dev, L) {
-    const el = $('#manCv'); if (!el) return;
+  function manPicture(dev0, L) {
+    const el = $('#manCv'), dev = L.vd; if (!el) return;
     const pad = 26, k = 2, sc = Math.min(($('#sheet').clientWidth - 32) / (dev.w + pad * 2), 380 / (dev.h + pad * 2));
     el.width = Math.round((dev.w + pad * 2) * sc * k); el.height = Math.round((dev.h + pad * 2) * sc * k);
     el.style.width = Math.round(el.width / k) + 'px'; el.style.height = Math.round(el.height / k) + 'px';
     const c = el.getContext('2d'); c.setTransform(sc * k, 0, 0, sc * k, pad * sc * k, pad * sc * k);
-    try { drawDevice(c, dev, L.job, { fine: 0, wall: false, powered: false, on: (id) => L.job.st[id].on }); } catch (e) { /* la lámina es un extra */ }
+    try { drawDevice(c, dev, L.job, { fine: 0, wall: false, powered: false, on: (id) => L.job.on(id) }); } catch (e) { /* la lámina es un extra */ }
     const R = 11 / sc, pts = [];
     L.groups.forEach((g) => g.parts.forEach((p) => {
       if (!L.job.visible(p.id)) return;
@@ -1432,20 +1437,21 @@
     pts.forEach((a) => { c.fillStyle = '#f0a23b'; c.strokeStyle = '#1b1205'; c.beginPath(); c.arc(a.x, a.y, R, 0, TAU); c.fill(); c.stroke(); c.fillStyle = '#2b1a05'; c.fillText(String(a.n), a.x, a.y + R * 0.06); });
   }
   function pageInside(dev, L) {
-    let h = '<p>' + esc(GD.intro(dev)) + '</p><canvas id="manCv" class="manpic"></canvas><p class="muted" style="text-align:center">' + (GD.covers(dev).length ? 'Con ' + GD.covers(dev).map((p) => '«' + esc(p.name) + '»').join(' y ') + ' fuera' : 'Tal cual llega al taller') + '. Cada número es una pieza de la lista.</p><h3>Qué es cada cosa</h3>';
+    const cv = GD.covers(L.vd), out = L.vd.host ? 'Fuera del PC' + (cv.length ? ' y con ' : '') : cv.length ? 'Con ' : '';
+    let h = '<p>' + esc(GD.intro(L.vd)) + '</p><canvas id="manCv" class="manpic"></canvas><p class="muted" style="text-align:center">' + (out ? out + cv.map((p) => '«' + esc(p.name) + '»').join(' y ') + (cv.length ? ' fuera' : '') : 'Tal cual llega al taller') + '. Cada número es una pieza de la lista.</p><h3>Qué es cada cosa</h3>';
     L.groups.forEach((g) => {
-      const p = g.parts[0], over = g.hidden ? p.under.map((u) => dev.byId[u]).filter((u) => u.kind !== 'cover')[0] : null;
+      const p = g.parts[0], over = g.hidden ? p.under.map((u) => dev.byId[u]).filter((u) => u.kind !== 'cover' && u.id !== L.vd.host)[0] : null;
       h += '<div class="mpart"><i>' + g.n + '</i><div><b>' + esc(g.name) + (p.price != null ? ' <small>recambio ' + G.eur(p.price) + '</small>' : '') + '</b><span>' + esc(g.desc) + (over ? ' En la lámina no se ve: está debajo de «' + esc(over.name) + '».' : '') + '</span></div></div>';
     });
     return h;
   }
   function pageOpen(dev, L) {
-    const covers = GD.covers(dev);
-    let h = '<h3>Cómo se abre</h3><ol class="msteps">' + covers.map((p) => { const held = GD.heldBy(dev, p); return '<li><b>' + esc(p.name) + '.</b> ' + (held.length ? 'La sujetan ' + esc(held.join(', ')) + '. Después sale' : 'No lleva tornillos: sale') + ' con: ' + esc(GD.toolList(p.tool)) + '.</li>'; }).join('') + '</ol>' +
+    const covers = GD.covers(L.vd);
+    let h = '<h3>' + (L.vd.host ? 'Qué se quita primero' : 'Cómo se abre') + '</h3><ol class="msteps">' + covers.map((p) => { const held = GD.heldBy(dev, p); return '<li><b>' + esc(p.name) + '.</b> ' + (held.length ? 'La sujetan ' + esc(held.join(', ')) + '. Después sale' : 'No lleva tornillos: sale') + ' con: ' + esc(GD.toolList(p.tool)) + '.</li>'; }).join('') + '</ol>' +
       '<p class="muted">Si tiras de una tapa con algún tornillo puesto, la marcas: una estrella menos.</p><h3>Qué sujeta cada pieza</h3>';
     L.groups.filter((g) => g.kind === 'module' || (g.kind === 'board' && !g.parts[0].fixed)).forEach((g) => {
       const p = g.parts[0], held = GD.heldBy(dev, p);
-      h += '<div class="row"><div class="txt"><b>' + esc(g.name) + '</b><span>' + (held.length ? 'La sujetan: ' + esc(held.join(' · ')) : 'No la sujeta nada') + '. Se retira con: ' + esc(GD.toolList(p.tool)) + '.' + (p.kind === 'board' ? ' Solo hay que sacarla si está mojada, para bañarla en la cubeta.' : '') + '</span></div></div>';
+      h += '<div class="row"><div class="txt"><b>' + esc(g.name) + '</b><span>' + (held.length ? 'La sujetan: ' + esc(held.join(' · ')) : 'No la sujeta nada') + '. Se retira con: ' + esc(GD.toolList(p.tool)) + '.' + (p.nest ? ' Sale entera de la caja y se repara fuera, sobre la alfombrilla: para volver a meterla, antes tiene que quedar montada del todo.' : p.kind === 'board' ? ' Solo hay que sacarla si está mojada, para bañarla en la cubeta.' : '') + '</span></div></div>';
     });
     return h + '<p class="muted">Para montar, el orden inverso: la pieza, su conector, sus tornillos y, al final, la tapa.</p>';
   }
@@ -1483,11 +1489,11 @@
   const manExit = () => '<button class="big alt" data-act="manclose">' + (MAN.back ? 'Volver al presupuesto' : scene === 'bench' ? 'Volver al taller' : 'Cerrar') + '</button>';
   function manRender() {
     const id = MAN.id, pages = manPages(id), n = pages.length, i = MAN.page = G.clamp(MAN.page, 0, n - 1), pg = pages[i], dev = id === 'basics' ? null : G.devices[id];
-    const L = pg.k === 'inside' || pg.k === 'open' ? manLegend(dev) : null;
+    const L = pg.k === 'inside' || pg.k === 'open' ? manLegend(dev, pg.v) : null;
     const h = '<div class="mhead"><button class="hbtn icon" data-act="manpage" data-arg="-1"' + (i ? '' : ' disabled') + ' aria-label="Página anterior">‹</button>' +
       '<div class="mtitle"><b>' + esc(dev ? 'Manual · ' + dev.name : 'Manual del aprendiz') + '</b><span>Página ' + (i + 1) + ' de ' + n + ' · ' + esc(pg.t) + '</span></div>' +
       '<button class="hbtn icon" data-act="manpage" data-arg="1"' + (i < n - 1 ? '' : ' disabled') + ' aria-label="Página siguiente">›</button></div>' +
-      (pg.k === 'inside' ? pageInside(dev, L) : pg.k === 'open' ? pageOpen(dev, L) : pg.k === 'sym' ? pageSym(dev) : pg.k === 'fault' ? pageFault(dev, pg.f) : pg.k === 'method' ? pageMethod() : pg.k === 'tools' ? pageTools() : pageWords()) +
+      (pg.k === 'inside' ? pageInside(dev, L) + (pg.open ? pageOpen(dev, L) : '') : pg.k === 'open' ? pageOpen(dev, L) : pg.k === 'sym' ? pageSym(dev) : pg.k === 'fault' ? pageFault(dev, pg.f) : pg.k === 'method' ? pageMethod() : pg.k === 'tools' ? pageTools() : pageWords()) +
       (i < n - 1 ? '<button class="big" data-act="manpage" data-arg="1">Siguiente: ' + esc(pages[i + 1].t) + ' ›</button>' : '') +
       (pg.k === 'fault' ? '<button class="big alt" data-act="manpage" data-arg="sym">Volver a los síntomas</button>' : '') +
       '<button class="big alt" data-act="manuals" data-arg="keep">Todos los manuales</button>' + manExit();
@@ -1497,9 +1503,9 @@
   function openManual(id, page) { MAN.id = id; MAN.page = page || 0; manRender(); did('manual'); }
   // desde el taller o el presupuesto: el manual del aparato que tienes delante, abierto por los síntomas
   ACT.manual = () => {
-    if (scene === 'bench' && B.job) { MAN.back = null; MAN.ctx = { dev: B.job.dev.id, sym: B.job.symShown || B.job.fault.sym }; return openManual(B.job.dev.id, 2); }
+    if (scene === 'bench' && B.job) { MAN.back = null; MAN.ctx = { dev: B.job.dev.id, sym: B.job.symShown || B.job.fault.sym }; return openManual(B.job.dev.id, symPage(B.job.dev.id)); }
     const sh = C.shown || C.fault; if (!sh || C.phase !== 'quote') return;
-    MAN.back = quoteSheet; MAN.ctx = { dev: sh.dev, sym: sh.sym }; openManual(sh.dev, 2);
+    MAN.back = quoteSheet; MAN.ctx = { dev: sh.dev, sym: sh.sym }; openManual(sh.dev, symPage(sh.dev));
   };
   ACT.manuals = (keep) => {
     if (keep !== 'keep') { MAN.back = null; MAN.ctx = null; }
@@ -1514,7 +1520,7 @@
     sheet(h + manExit(), MAN.back); $('#sheet').dataset.dismiss = '1';
   };
   ACT.manopen = (id) => openManual(id, 0);
-  ACT.manpage = (d) => { MAN.page = d === 'sym' ? 2 : MAN.page + (+d); manRender(); };
+  ACT.manpage = (d) => { MAN.page = d === 'sym' ? symPage(MAN.id) : MAN.page + (+d); manRender(); };
   ACT.manfault = (fid) => { const f = G.faultById(fid); if (f) openManual(f.dev, pageOf(f.dev, fid)); };
   ACT.manclose = () => closeSheet();
 
@@ -1672,7 +1678,7 @@
   };
   function layoutBench() {
     if (!B.job) return;
-    const tr = $('#tray'), top = tr.offsetTop + tr.offsetHeight + 10, bot = $('#benchBottom').offsetHeight + 6, dev = B.job.dev;
+    const vb = $('#views'), tr = vb.classList.contains('hidden') ? $('#tray') : vb, top = tr.offsetTop + tr.offsetHeight + 10, bot = $('#benchBottom').offsetHeight + 6, dev = B.job.vd;
     const aw = W - 14, ah = Math.max(120, H - top - bot);
     const dz = DEPTH[dev.id] || dev.depth || 0, s = Math.min(aw / dev.w, ah / (dev.h + dz));
     B.view = { s, ox: (W - dev.w * s) / 2, oy: top + (ah - (dev.h + dz) * s) / 2 };
@@ -1719,9 +1725,11 @@
     return h + '</span><b class="cnt">' + list.length + '</b>';
   }
   function renderTray() {
-    const job = B.job, P = job.P, fresh = B.trayFresh; B.trayFresh = false;
-    const items = job.tray.map((it, i) => ({ it, i, scr: [] })), loose = [];
-    job.dev.parts.forEach((sc) => {
+    const job = B.job, P = job.P, vd = job.vd, fresh = B.trayFresh; B.trayFresh = false;
+    renderViews();
+    // con la placa o la gráfica fuera del PC, cada vista tiene su bandeja
+    const items = job.tray.map((it, i) => ({ it, i, scr: [] })).filter((x) => vd.byId[x.it.part]), loose = [];
+    vd.parts.forEach((sc) => {
       if (sc.kind !== 'screw' || job.st[sc.id].on || job.st[sc.id].lost) return; // los que ya no venían (o salieron pasados) no están en la bandeja
       const own = items.find((x) => !x.it.isNew && !job.st[x.it.part].on && P[x.it.part].locks.includes(sc.id));
       if (own) { own.scr.push(sc); return; }
@@ -1751,6 +1759,17 @@
     const m = $('#tray .mat'), nw = m.querySelector('.land'); m.scrollLeft = sl;
     if (nw && nw.scrollIntoView) nw.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
+  /* Pestañas de vista: con la placa base o la gráfica fuera del PC, se elige qué hay sobre la alfombrilla */
+  function renderViews() {
+    const job = B.job, vl = job.views(), vb = $('#views'), key = vl ? vl.map((v) => v.id).join() + ':' + job.view : '';
+    if (vl) vb.innerHTML = vl.map((v) => '<button class="vtab' + (v.id === job.view ? ' sel' : '') + '" data-act="view" data-arg="' + v.id + '">' + esc(v.tab) + '</button>').join('');
+    vb.classList.toggle('hidden', !vl);
+    if (B.vkey !== key) { B.vkey = key; B.hold = null; B.lens = null; layoutBench(); }
+  }
+  ACT.view = (v) => {
+    const job = B.job; if (!job || !job.setView(v)) return;
+    G.sfx('tap'); B.trayFresh = true; renderTray(); benchTitle(); refreshGuide();
+  };
   ACT.screwhint = () => toast('Estos tornillos vuelven a su sitio tocando su agujero con el destornillador.');
   function applyResult(r) {
     if (!r) return;
@@ -1759,6 +1778,7 @@
     const note = r.consumed ? useUp(r.consumed) : '';
     if (r.msg) toast(r.msg + note, r.cls || (r.ok ? '' : 'bad'));
     if (r.installed) B.ghosts.push({ type: 'in', id: r.installed, t0: now(), dur: 260 });
+    if (r.view) { B.trayFresh = true; benchTitle(); }
     renderTray(); // antes de los vuelos: el tornillo va a su hueco de la bandeja
     if (r.screw) { if (!B.job.st[r.screw].on) B.ghosts.push(Object.assign({ type: 'screw', id: r.screw, t0: now(), dur: 420, rot: 9 }, trayPoint(document.querySelector('#tray [data-scr~="' + r.screw + '"]')))); else B.ghosts.push({ type: 'ring', id: r.screw, t0: now(), dur: 260 }); }
     refreshGuide(); checkExtra();
@@ -1811,11 +1831,12 @@
     const job = B.job, stock = st().stock || {};
     if (inDiag()) { G.sfx('err'); toast('Aún no ha aceptado el presupuesto: no pidas piezas todavía.', 'bad'); return; }
     let h = '<h2>Recambios</h2>' + tipBox('parts') + '<p class="muted">Se descuentan de lo que cobres. Lo que pidas y no montes irá a tu almacén para otro encargo.</p>';
-    const gap = job.gapCover();
-    job.dev.parts.filter((p) => p.price != null || p.id === gap).forEach((p) => {
+    const gap = job.gapCover(), vs = job.dev.views, groups = vs ? [job.view].concat(Object.keys(vs).filter((v) => v !== job.view)).map((v) => vs[v]) : [job.dev];
+    groups.forEach((vd) => vd.parts.filter((p) => p.price != null || p.id === gap).forEach((p, i) => {
+      if (!i && groups.length > 1) h += '<h3>' + esc(vd.tab) + '</h3>';
       h += '<div class="row"><div class="txt"><b>' + esc(p.name) + '</b><span>' + (p.id === gap ? 'No venía con el aparato: tapa nueva' : p.pads ? (p.heat === 'bga' ? 'Chip BGA: estación de reballing' : p.heat === 'hotair' ? 'Soldado (SMD): aire caliente' : 'Soldado: requiere soldador') : 'Sustitución directa') + '</span></div>' +
         '<button class="sbtn' + (stock[job.dev.id + ':' + p.id] ? ' own' : '') + '" data-act="buypart" data-arg="' + p.id + '">' + (stock[job.dev.id + ':' + p.id] ? 'Almacén ×' + stock[job.dev.id + ':' + p.id] : G.eur(G.coverPrice(p))) + '</button></div>';
-    });
+    }));
     h += consRows(true) + '<button class="big alt" data-act="close">Cerrar</button>';
     sheet(h); $('#sheet').dataset.dismiss = '1'; $('#btnParts').classList.remove('ping');
   };
@@ -1883,6 +1904,7 @@
       const el = document.querySelector('#tray [data-act="install"][data-arg="' + s.item + '"]'); if (el) { el.classList.add('ping'); el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
       if (B.tool === 'multimeter' || B.tool === 'thermal') { const h = document.querySelector('.tool[data-arg="hand"]'); if (h) h.classList.add('ping'); } // la pantalla del multímetro tapa la bandeja: con las manos se ve
     }
+    if (s.a === 'view') { const el = document.querySelector('#views [data-arg="' + s.view + '"]'); if (el) el.classList.add('ping'); }
     if (s.a === 'buy') $('#btnParts').classList.add('ping');
     if (s.a === 'test') $('#btnTest').classList.add('ping');
     if (s.a === 'deliver') $('#btnDeliver').classList.add('ping');
@@ -1896,9 +1918,9 @@
     return Math.hypot(dx, dy);
   }
   function hitTest(lx, ly, tool) {
-    const job = B.job, dev = job.dev, minR = 24 / B.view.s;
+    const job = B.job, dev = job.vd, minR = 24 / B.view.s;
     // la pista dañada: se rasca con el kit de pistas y se suelda el puente
-    const tr = job.traceShown();
+    const tr0 = job.traceShown(), tr = tr0 && dev.byId[tr0.items[0]] ? tr0 : null;
     if (tr && (tool === 'trace' || tool === 'iron') && Math.hypot(lx - tr.at[0], ly - tr.at[1]) <= Math.max(tr.at[2] * 1.6, minR)) return { trace: true, id: tr.items[0] };
     if (G.HEAT[tool]) {
       let best = null, bd = 1e9;
@@ -1909,7 +1931,7 @@
       if (best) return best;
     }
     // lo que anda suelto dentro se coge con la mano o las pinzas, esté encima de lo que esté
-    const jk = job.junkShown();
+    const jk0 = job.junkShown(), jk = jk0 && dev.byId[jk0.items[0]] ? jk0 : null;
     if (jk && (tool === 'hand' || tool === 'tweezers' || tool === 'spudger') && Math.hypot(lx - jk.at[0], ly - jk.at[1]) <= Math.max(jk.at[2] * 1.5, minR)) return { junk: true };
     const driver = tool === 'ph' || tool === 'precision' || tool === 'security' || tool === 'extract', wipe = tool === 'brush' || tool === 'air';
     let best = null, bd = 1e9;
@@ -1980,9 +2002,10 @@
   function drawRunning(t, job, env) {
     const T = B.test, k = T ? G.clamp((t - T.t0) / T.dur, 0, 1) : 1;
     if (!T && !job.testedOk) return;
-    for (const p of job.dev.sorted) {
-      const s = job.st[p.id]; if (!s.on || !job.visible(p.id)) continue;
-      const pl = job.dev.parts.find((q) => q.kind === 'plug' && q.of === p.id), fed = !pl || job.st[pl.id].plugged, sh = p.shape;
+    const dev = job.vd;
+    for (const p of dev.sorted) {
+      const s = job.st[p.id]; if (!s.on || !job.visible(p.id) || job.gone(p.id)) continue;
+      const pl = dev.parts.find((q) => q.kind === 'plug' && q.of === p.id), fed = !pl || job.st[pl.id].plugged, sh = p.shape;
       if (spins(p) && fed) {
         // arranca acelerando; si el aparato no supera la prueba, se para; averiado, solo da tirones; sucio, gira perezoso
         const run = T ? (T.ok ? k * k : k < 0.6 ? (k / 0.6) * (k / 0.6) : Math.max(0, 1 - (k - 0.6) / 0.4)) : 1;
@@ -2000,10 +2023,10 @@
   }
   /* Cámara térmica: tiñe el aparato de frío y enciende en rojo lo que falla y está a la vista */
   function drawThermal(t, job) {
-    const dev = job.dev, pulse = 0.75 + 0.25 * Math.sin(t / 160);
+    const dev = job.vd, pulse = 0.75 + 0.25 * Math.sin(t / 160);
     ctx.fillStyle = 'rgba(20,30,110,.34)'; A.rr(ctx, 0, 0, dev.w, dev.h, 30); ctx.fill();
     for (const p of dev.sorted) {
-      const s = job.st[p.id]; if (p.kind === 'screw' || p.kind === 'cover' || p.kind === 'plug' || !s.on || !job.visible(p.id)) continue;
+      const s = job.st[p.id]; if (p.kind === 'screw' || p.kind === 'cover' || p.kind === 'plug' || !s.on || !job.visible(p.id) || job.gone(p.id)) continue;
       if (!(s.faulty || s.dirty || (s.pads && s.pads.some((x) => x === 'cracked' || x === 'cold')))) continue;
       const sh = p.shape, cx = sh.r != null ? sh.cx : sh.x + sh.w / 2, cy = sh.r != null ? sh.cy : sh.y + sh.h / 2, r = (sh.r != null ? sh.r : Math.min(sh.w, sh.h) / 2) * 1.5 + 26;
       ctx.fillStyle = A.rg(ctx, cx, cy, 2, r, [[0, 'rgba(255,250,200,' + 0.95 * pulse + ')'], [0.3, 'rgba(255,170,30,' + 0.85 * pulse + ')'], [0.65, 'rgba(230,40,30,' + 0.6 * pulse + ')'], [1, 'rgba(230,40,30,0)']]);
@@ -2062,13 +2085,13 @@
       if (h.h.mode === 'auto' && frac >= 1) { B.hold = null; applyResult(h.h.commit(1)); }
       else if (h.h.mode === 'gauge' && frac >= G.SOLDER.max) { B.hold = null; applyResult(h.h.commit(frac)); }
     }
-    const env = { fine: 0, powered: job.testedOk, on: (id) => job.st[id].on }, dev = job.dev, sig = stateSig(job) + (B.test ? 'T' : '');
+    const env = { fine: 0, powered: job.testedOk, on: (id) => job.on(id) }, dev = job.vd, sig = stateSig(job) + (B.test ? 'T' : '');
     ctx.drawImage(layer(mainLayer, job, v.s * dpr, 0, sig), v.ox - M * v.s, v.oy - M * v.s, (dev.w + 2 * M) * v.s, (dev.h + 2 * M) * v.s);
     ctx.save(); ctx.translate(v.ox, v.oy); ctx.scale(v.s, v.s);
-    if (spinId) { const sp = job.P[spinId]; A.screw(ctx, sp.shape.cx, sp.shape.cy, sp.shape.r, sp.head, spinAng); }
+    if (spinId && dev.byId[spinId]) { const sp = job.P[spinId]; A.screw(ctx, sp.shape.cx, sp.shape.cy, sp.shape.r, sp.head, spinAng); }
     drawRunning(t, job, env);
     // piezas que salen hacia la bandeja, piezas que caen en su sitio y tornillos
-    B.ghosts = B.ghosts.filter((g) => t - g.t0 < g.dur && job.P[g.id]);
+    B.ghosts = B.ghosts.filter((g) => t - g.t0 < g.dur && dev.byId[g.id]);
     B.ghosts.forEach((g) => {
       const k = (t - g.t0) / g.dur, p = job.P[g.id], pc = partCenter(p);
       if (g.type === 'ring') { ctx.strokeStyle = 'rgba(255,255,255,' + 0.7 * (1 - k) + ')'; ctx.lineWidth = 3 / v.s; A.circle(ctx, pc[0], pc[1], p.shape.r * (1.2 + 1.6 * k)); ctx.stroke(); return; }
@@ -2097,7 +2120,7 @@
       else { ctx.strokeStyle = (B.flash.ok ? 'rgba(90,230,130,' : 'rgba(240,80,70,') + 0.8 * (1 - k) + ')'; ctx.lineWidth = (10 * (1 - k) + 2) / v.s; A.rr(ctx, -14 - 30 * k, -14 - 30 * k, dev.w + 28 + 60 * k, dev.h + 28 + 60 * k, 40); ctx.stroke(); }
     }
     // pista
-    if (B.hint && B.hint.until > t && (B.hint.step.part || B.hint.step.at)) {
+    if (B.hint && B.hint.until > t && ((B.hint.step.part && dev.byId[B.hint.step.part]) || B.hint.step.at)) {
       const stp = B.hint.step, p = job.P[stp.part], pulse = 0.5 + 0.5 * Math.sin(t / 180);
       ctx.strokeStyle = 'rgba(155,226,143,' + (0.55 + 0.45 * pulse) + ')'; ctx.lineWidth = (3 + pulse * 2) / v.s; ctx.setLineDash([10 / v.s, 7 / v.s]); ctx.lineDashOffset = -t / 40;
       if (stp.at) { A.circle(ctx, stp.at[0], stp.at[1], stp.at[2] + 12 / v.s); ctx.stroke(); }

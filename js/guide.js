@@ -14,7 +14,7 @@
     bulb: 'Lo más sencillo que entra al taller: una pequeña fuente (el driver) y un disco con los LED. Perfecta para aprender a abrir, mirar y cambiar una pieza.',
     remote: 'Pilas, una placa y un LED que manda luz invisible a la tele. Casi siempre son las pilas… o lo que las pilas han ensuciado al sulfatarse.',
     mouse: 'Una placa con dos interruptores, una rueda y un cable. Es un aparato de mucho uso mecánico: falla lo que se pulsa o se dobla.',
-    mobo: 'La placa de un PC de sobremesa. Aquí no hay tapa que abrir: los componentes están a la vista y casi todo va soldado.',
+    mobo: 'La placa base, fuera de la caja. Aquí no hay tapa que abrir: los componentes están a la vista y casi todo va soldado. La pila es la misma que se cambia con la placa dentro.',
     laptop: 'Todo apretado bajo una tapa con muchos tornillos. Sus puntos débiles: el calor, la batería y el conector de carga.',
     speaker: 'Un altavoz, una batería y una placa pequeña. Se abre haciendo palanca en la rejilla.',
     router: 'Pasa años encendido las 24 horas: lo matan el polvo, el calor y los condensadores secos.',
@@ -178,13 +178,15 @@
         case 'screw': t = 'Vuelve a poner ' + (n === 1 ? 'el tornillo' : 'los ' + n + ' tornillos') + ' de «' + P[p.holds].name + '».'; break;
         case 'unplug': t = 'Desconecta ' + nm + ' (' + toolList(G.plugTools(p)) + ').'; break;
         case 'plug': t = 'Vuelve a conectar ' + nm + '.'; break;
-        case 'remove': t = (p.kind === 'cover' ? 'Retira ' : 'Saca ') + nm + ' con: ' + toolList(p.tool) + '.' + (s.part !== job.target ? '' : f.fix === 'clean' ? ' Va entera a la bandeja.' : ' Es la pieza averiada.'); break;
+        case 'remove': t = p.nest ? 'Saca ' + nm + ' de la caja con: ' + toolList(p.tool) + '. Se queda abierta sobre la alfombrilla, a tamaño completo.'
+          : (p.kind === 'cover' ? 'Retira ' : 'Saca ') + nm + ' con: ' + toolList(p.tool) + '.' + (s.part !== job.target ? '' : f.fix === 'clean' ? ' Va entera a la bandeja.' : ' Es la pieza averiada.'); break;
+        case 'view': t = 'Toca la pestaña «' + job.dev.views[s.view].tab + '», encima del banco' + (s.view === job.dev.id ? ', para volver al PC.' : '.'); break;
         case 'desolder': t = s.tool === 'bga' ? 'Calienta ' + nm + ' con la estación de reballing hasta que las bolas de estaño se fundan (mantén pulsado).' : s.tool === 'hotair' ? 'Calienta ' + nm + ' con el aire caliente hasta fundir el estaño (mantén pulsado).' : 'Desuelda ' + (n === 1 ? 'el punto' : 'los ' + n + ' puntos') + ' de ' + nm + ' con el soldador (mantén pulsado en cada uno).'; break;
         case 'solder': t = (n === 1 ? 'Suelda ' + nm : 'Suelda los ' + n + ' puntos de ' + nm) + ' con: ' + low(toolName(s.tool)) + '. Mantén pulsado y suelta cuando la aguja esté en la zona verde.'; break;
         case 'clean': t = 'Limpia ' + nm + ' con la brocha y el isopropílico (mantén pulsado). Con un bote de aire comprimido va más rápido.'; break;
         case 'bath': t = 'Toca ' + nm + ' en la bandeja para meterla en la cubeta de ultrasonidos. La cubeta no cabe dentro del aparato: por eso había que sacar la pieza entera.'; break;
         case 'buy': t = 'Pide el recambio ' + nm + ' en «Recambios» (' + G.eur(p.price) + ').'; break;
-        case 'install': t = (s.isNew ? 'Monta el recambio nuevo de ' : 'Vuelve a montar ') + nm + ': se coloca tocándolo en la bandeja.'; break;
+        case 'install': t = p.nest ? 'Mete ' + nm + ' otra vez en el PC: tócala en la bandeja.' : (s.isNew ? 'Monta el recambio nuevo de ' : 'Vuelve a montar ') + nm + ': se coloca tocándolo en la bandeja.'; break;
         case 'test': t = tested ? 'Pulsa «Probar» otra vez, ya cerrado.' : 'Pulsa «Probar» antes de cerrar: si algo falla, aún lo tienes abierto.'; tested = true; break;
         default: t = 'Pulsa «Entregar».';
       }
@@ -224,7 +226,8 @@
     faults: (devId) => G.faults.filter((f) => f.dev === devId).sort((a, b) => a.tier - b.tier || a.price - b.price),
     tier: (dev) => Math.min.apply(null, G.faults.filter((f) => f.dev === dev.id).map((f) => f.tier)),
     intro: (dev) => DEV[dev.id] || '',
-    part: (dev, p) => PART[dev.id + ':' + p.id] || PART[dev.id + ':' + stem(p.id)] || PART[p.id] || PART[stem(p.id)] || KIND[p.kind],
+    // las piezas de la placa base y la gráfica de un PC llevan prefijo (mb., gc.): se buscan por su vista y su nombre de siempre
+    part: (dev, p) => { const d = p.view || dev.id, id = p.bid || p.id; return PART[d + ':' + id] || PART[d + ':' + stem(id)] || PART[id] || PART[stem(id)] || KIND[p.kind]; },
     heldBy, toolList,
     covers: (dev) => dev.parts.filter((p) => p.kind === 'cover').sort((a, b) => a.under.length - b.under.length),
     title: (f) => TITLE[f.id] || G.causeName(f).replace(/ \((cambiar|limpiar|resoldar|ultrasonidos)\)$/, ''),
