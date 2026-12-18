@@ -281,6 +281,87 @@
     for (let i = 0; i < 5; i++) { const a = rnd() * TAU, d = r * (0.62 + rnd() * 0.3); c.beginPath(); c.arc(x, y, d, a, a + 0.35 + rnd() * 0.5); c.stroke(); }
     c.restore(); A.tamper(c, x, y, r);
   };
+  // tornillo con la cabeza comida: la cruz redondeada en un cráter, rebabas plateadas y las marcas de la punta que patinó
+  A.chewed = function (c, x, y, r) {
+    const rnd = G.rng(Math.round(x * 13 + y * 7));
+    c.save(); c.lineCap = 'round';
+    c.fillStyle = A.rg(c, x, y, r * 0.05, r * 0.9, [[0, '#000'], [0.55, '#1c1e22'], [1, '#7c8188']]);
+    c.beginPath(); for (let i = 0; i < 16; i++) { const a = (i * TAU) / 16 + 0.3, rr = r * (i % 4 === 0 ? 0.78 : 0.5) * (0.85 + rnd() * 0.3); c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(235,238,242,.85)'; c.lineWidth = Math.max(0.8, r * 0.1); c.stroke(); // rebaba brillante del borde
+    for (let i = 0; i < 4; i++) { // la punta patinó y arañó la cabeza
+      const a = rnd() * TAU, d0 = r * 0.35, d1 = r * (0.95 + rnd() * 0.25);
+      c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = Math.max(0.7, r * 0.07);
+      c.beginPath(); c.moveTo(x + Math.cos(a) * d0, y + Math.sin(a) * d0); c.lineTo(x + Math.cos(a + 0.25) * d1, y + Math.sin(a + 0.25) * d1); c.stroke();
+    }
+    c.fillStyle = 'rgba(200,120,40,.55)'; A.circle(c, x + r * 0.3, y + r * 0.25, r * 0.16); c.fill();
+    c.restore(); A.tamper(c, x, y, r);
+  };
+  // rayas de palanca en una tapa: arañazos que entran desde el borde y abolladuras donde apoyaron el cuchillo
+  A.scratch = function (c, sh, seed) {
+    const box = sh.r != null ? [sh.cx - sh.r, sh.cy - sh.r, sh.r * 2, sh.r * 2] : sh.rx != null ? [sh.cx - sh.rx, sh.cy - sh.ry, sh.rx * 2, sh.ry * 2] : [sh.x, sh.y, sh.w, sh.h];
+    const rnd = G.rng(G.hash(seed || 'tapa')), x = box[0], y = box[1], w = box[2], h = box[3], m = Math.min(w, h);
+    // por dónde hicieron palanca: uno de los lados, cerca de una esquina
+    const side = Math.floor(rnd() * 4), u = 0.18 + rnd() * 0.64;
+    const edge = side === 0 ? [x + w * u, y, 0, 1] : side === 1 ? [x + w, y + h * u, -1, 0] : side === 2 ? [x + w * u, y + h, 0, -1] : [x, y + h * u, 1, 0];
+    c.save(); c.beginPath();
+    if (sh.r != null) c.arc(sh.cx, sh.cy, sh.r, 0, TAU); else if (sh.rx != null) c.ellipse(sh.cx, sh.cy, sh.rx, sh.ry, 0, 0, TAU); else c.rect(x, y, w, h);
+    c.clip(); c.lineCap = 'round';
+    const L = m * 0.42;
+    // 9 rayas cortas donde apoyaron la hoja y 2 largas de cuando se les escapó
+    for (let i = 0; i < 11; i++) {
+      const slip = i >= 9, sx = edge[0] + (edge[3] ? 0 : (rnd() - 0.5) * L * 0.9), sy = edge[1] + (edge[2] ? 0 : (rnd() - 0.5) * L * 0.9);
+      const len = slip ? m * (0.6 + rnd() * 0.3) : L * (0.5 + rnd() * 0.8), sw = slip ? 0.6 : 0.8;
+      const dx = edge[2] * len + (rnd() - 0.5) * len * sw, dy = edge[3] * len + (rnd() - 0.5) * len * sw, k = slip ? 0.7 : 1;
+      c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = Math.max(1, m * 0.009 * k);
+      c.beginPath(); c.moveTo(sx + 1, sy + 1.2); c.quadraticCurveTo(sx + dx * 0.5 + dy * 0.12 + 1, sy + dy * 0.5 - dx * 0.12 + 1.2, sx + dx + 1, sy + dy + 1.2); c.stroke();
+      c.strokeStyle = 'rgba(245,247,250,' + (0.55 + rnd() * 0.4) + ')'; c.lineWidth = Math.max(1, m * (0.007 + rnd() * 0.007) * k);
+      c.beginPath(); c.moveTo(sx, sy); c.quadraticCurveTo(sx + dx * 0.5 + dy * 0.12, sy + dy * 0.5 - dx * 0.12, sx + dx, sy + dy); c.stroke();
+    }
+    for (let i = 0; i < 3; i++) { // abolladuras del canto
+      const t = (rnd() - 0.5) * L * 0.8, cx = edge[0] + (edge[3] ? 0 : t), cy = edge[1] + (edge[2] ? 0 : t), rr = m * (0.018 + rnd() * 0.014);
+      c.fillStyle = 'rgba(0,0,0,.4)'; c.beginPath(); c.ellipse(cx, cy, edge[3] ? rr * 1.8 : rr, edge[2] ? rr * 1.8 : rr, 0, 0, TAU); c.fill();
+      c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.ellipse(cx + edge[2] * rr * 0.6, cy + edge[3] * rr * 0.6, edge[3] ? rr * 1.2 : rr * 0.5, edge[2] ? rr * 1.2 : rr * 0.5, 0, 0, TAU); c.fill();
+    }
+    c.restore();
+    A.tamper(c, edge[0] + edge[2] * L * 0.35, edge[1] + edge[3] * L * 0.35, Math.max(8, L * 0.32));
+  };
+  /* Pista dañada de una placa. step 0: como vino (sulfatada, cortada por un tornillo o arrancada); 1: rascada hasta el cobre;
+     2: con su puente de hilo soldado */
+  A.trace = function (c, x, y, r, ang, step, what) {
+    const rnd = G.rng(Math.round(x * 5 + y * 3)), L = r * 1.9, W = Math.max(2.2, r * 0.24), gap = r * 0.55;
+    c.save(); c.translate(x, y); c.rotate(ang); c.lineCap = 'round';
+    // la pista bajo la máscara, entrando y saliendo de la zona
+    c.strokeStyle = 'rgba(0,0,0,.25)'; c.lineWidth = W + 2; c.beginPath(); c.moveTo(-L * 1.2, 1); c.lineTo(L * 1.2, 1); c.stroke();
+    c.strokeStyle = 'rgba(214,226,190,.5)'; c.lineWidth = W; c.beginPath(); c.moveTo(-L * 1.2, 0); c.lineTo(L * 1.2, 0); c.stroke();
+    if (step >= 1) { // máscara rascada: cobre brillante a los dos lados del corte
+      c.fillStyle = 'rgba(226,214,160,.9)'; A.rr(c, -L * 0.95, -W * 1.6, L * 1.9, W * 3.2, W); c.fill(); // fibra de vidrio al aire
+      c.strokeStyle = A.lg(c, 0, -W, 0, W, [[0, '#ffd59a'], [0.5, '#e08a3a'], [1, '#9a5420']]); c.lineWidth = W * 1.1;
+      c.beginPath(); c.moveTo(-L * 0.9, 0); c.lineTo(-gap, 0); c.moveTo(gap, 0); c.lineTo(L * 0.9, 0); c.stroke();
+      if (step >= 2) { // el puente: hilo de cobre y dos gotas de estaño
+        c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = W * 0.6; c.beginPath(); c.moveTo(-L * 0.7, 1.5); c.quadraticCurveTo(0, -W * 2 + 1.5, L * 0.7, 1.5); c.stroke();
+        c.strokeStyle = '#f0a85a'; c.lineWidth = W * 0.5; c.beginPath(); c.moveTo(-L * 0.7, 0); c.quadraticCurveTo(0, -W * 2, L * 0.7, 0); c.stroke();
+        [-L * 0.7, L * 0.7].forEach((px) => { c.fillStyle = A.rg(c, px, 0, W * 0.1, W * 1.3, [[0, '#f4f5f7'], [0.6, '#aeb2b8'], [1, '#55585e']], px - W * 0.4, -W * 0.4); A.circle(c, px, 0, W * 1.25); c.fill(); });
+      }
+      c.restore(); if (step < 2) A.tamper(c, x, y, r); return;
+    }
+    if (what === 'sulfate') { // costra verdiblanca que se ha comido la pista
+      c.fillStyle = 'rgba(70,120,80,.45)'; c.beginPath(); c.ellipse(0, 0, L * 0.95, W * 2.6, 0, 0, TAU); c.fill();
+      for (let i = 0; i < 16; i++) {
+        const px = (rnd() - 0.5) * L * 1.6, py = (rnd() - 0.5) * W * 3.2, pr = W * (0.5 + rnd() * 0.9);
+        c.fillStyle = ['#e6f1df', '#bfdcb4', '#93c39a', '#d7e8c8'][i % 4]; A.circle(c, px, py, pr); c.fill();
+      }
+      c.fillStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < 6; i++) { A.circle(c, (rnd() - 0.5) * L * 1.3, (rnd() - 0.5) * W * 2.4, W * 0.3); c.fill(); }
+    } else if (what === 'screw') { // el tornillo largo atravesó la placa: agujero y pista partida
+      c.fillStyle = 'rgba(0,0,0,.6)'; c.beginPath(); for (let i = 0; i < 10; i++) { const a = (i * TAU) / 10, rr = r * (0.42 + rnd() * 0.16); c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(226,214,160,.85)'; c.lineWidth = Math.max(1, r * 0.08); c.stroke();
+      c.strokeStyle = '#d98a3e'; c.lineWidth = W * 0.9; c.beginPath(); c.moveTo(-r * 0.75, 0); c.lineTo(-r * 0.5, -W * 0.6); c.moveTo(r * 0.5, W * 0.6); c.lineTo(r * 0.75, 0); c.stroke();
+    } else { // arrancada: la pista levantada, retorcida, y la fibra al aire debajo
+      c.fillStyle = 'rgba(226,214,160,.85)'; A.rr(c, -L * 0.6, -W * 0.9, L * 1.2, W * 1.8, W * 0.6); c.fill();
+      c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = W * 0.9; c.beginPath(); c.moveTo(-L * 0.6, 2); c.bezierCurveTo(-L * 0.2, -W * 3 + 2, L * 0.15, -W * 4 + 2, L * 0.3, -W * 1.5 + 2); c.stroke();
+      c.strokeStyle = '#e39a4c'; c.beginPath(); c.moveTo(-L * 0.6, 0); c.bezierCurveTo(-L * 0.2, -W * 3, L * 0.15, -W * 4, L * 0.3, -W * 1.5); c.stroke();
+    }
+    c.restore(); A.tamper(c, x, y, r);
+  };
   // pegote de estaño: una bola gorda, mate y rebosada sobre el punto de soldadura
   A.blob = function (c, x, y, r) {
     const rnd = G.rng(Math.round(x * 3 + y * 17)), R = r * 1.75;
@@ -663,6 +744,39 @@
       c.strokeStyle = '#d63a2f'; c.lineWidth = 2; c.beginPath(); c.moveTo(28, 11); c.lineTo(8, 9); c.stroke();
       c.fillStyle = '#fff'; A.rr(c, 24, 32, 18, 14, 2); c.fill(); A.text(c, 'AIR', 33, 39.5, 7, '#184a86', 'center', '800');
       c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.4; [[-1.5, 4], [0, 7], [1.5, 10]].forEach((d) => { c.beginPath(); c.moveTo(7, 9); c.lineTo(1, 9 + d[0] * 3); c.stroke(); });
+    } else if (id === 'extract') { // llave de machos en T con la broca extractora de rosca inversa
+      c.save(); c.translate(32, 32); c.rotate(-0.5);
+      c.fillStyle = A.lg(c, 0, -24, 0, -18, [[0, '#9aa0a8'], [1, '#3b3f45']]); A.rr(c, -24, -25, 48, 7, 3); c.fill();
+      c.fillStyle = A.lg(c, 0, -27, 0, -16, [[0, '#e0483c'], [1, '#8f2018']]); A.rr(c, -29, -26.5, 11, 10, 4); c.fill(); A.rr(c, 18, -26.5, 11, 10, 4); c.fill();
+      c.fillStyle = '#2b2e33'; A.rr(c, -6, -21, 12, 10, 2); c.fill();
+      c.fillStyle = A.lg(c, -3, 0, 3, 0, [[0, '#f4f5f7'], [1, '#7a7f87']]); c.fillRect(-2.6, -12, 5.2, 14);
+      c.fillStyle = A.lg(c, -5, 0, 5, 0, [[0, '#e9ebee'], [0.5, '#b8bdc4'], [1, '#5d6168']]);
+      c.beginPath(); c.moveTo(-5, 2); c.lineTo(5, 2); c.lineTo(1.6, 28); c.lineTo(-1.6, 28); c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(30,32,36,.75)'; c.lineWidth = 1.3; for (let i = 0; i < 5; i++) { const yy = 6 + i * 4.6, hw = 4.6 - i * 0.6; c.beginPath(); c.moveTo(-hw, yy + 2.4); c.lineTo(hw, yy - 1.6); c.stroke(); }
+      c.restore();
+    } else if (id === 'polish') { // disco de fieltro y tubo de pasta de pulir
+      c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(25, 44, 18, 6, 0, 0, TAU); c.fill();
+      c.fillStyle = A.rg(c, 24, 32, 2, 18, [[0, '#ffffff'], [0.7, '#efe6d2'], [1, '#c9b998']], 19, 26); A.circle(c, 24, 33, 17); c.fill();
+      c.strokeStyle = 'rgba(160,140,100,.35)'; c.lineWidth = 1; for (let i = 0; i < 3; i++) { A.circle(c, 24, 33, 6 + i * 4); c.stroke(); }
+      c.fillStyle = '#8a8f97'; A.circle(c, 24, 33, 3.4); c.fill(); c.fillStyle = '#3b3f45'; A.circle(c, 24, 33, 1.5); c.fill();
+      c.save(); c.translate(48, 38); c.rotate(0.5);
+      c.fillStyle = A.lg(c, -6, 0, 6, 0, [[0, '#f04a3c'], [1, '#9c1f16']]); A.rr(c, -6, -16, 12, 26, 2.5); c.fill();
+      c.fillStyle = '#dfe2e7'; c.fillRect(-6, 8, 12, 3); c.fillStyle = '#2b2e33'; A.rr(c, -3.5, -21, 7, 6, 1.5); c.fill();
+      c.fillStyle = '#fff'; A.rr(c, -4.5, -10, 9, 12, 1.2); c.fill();
+      c.restore();
+      c.fillStyle = '#fff6c8'; c.beginPath(); [[54, 6], [56, 12], [62, 14], [56, 16], [54, 22], [52, 16], [46, 14], [52, 12]].forEach((q) => c.lineTo(q[0], q[1])); c.closePath(); c.fill();
+    } else if (id === 'trace') { // carrete de hilo de cobre y lápiz de fibra de vidrio
+      c.fillStyle = A.lg(c, 0, 30, 0, 58, [[0, '#4b5058'], [1, '#22252a']]); A.circle(c, 43, 43, 15); c.fill();
+      c.fillStyle = A.rg(c, 43, 43, 3, 12, [[0, '#ffcf8a'], [0.6, '#d47f2e'], [1, '#8a4a16']], 39, 39); A.circle(c, 43, 43, 11.5); c.fill();
+      c.strokeStyle = 'rgba(110,55,15,.55)'; c.lineWidth = 0.9; for (let i = 0; i < 4; i++) { A.circle(c, 43, 43, 5.5 + i * 1.6); c.stroke(); }
+      c.fillStyle = '#2b2e33'; A.circle(c, 43, 43, 3.5); c.fill();
+      c.strokeStyle = '#e39a4c'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(54, 40); c.bezierCurveTo(62, 34, 56, 26, 60, 20); c.stroke();
+      c.save(); c.translate(26, 30); c.rotate(-0.9);
+      c.fillStyle = A.lg(c, 0, -5, 0, 5, [[0, '#ffe066'], [1, '#c99a12']]); A.rr(c, -10, -4.5, 34, 9, 3.5); c.fill();
+      c.fillStyle = A.lg(c, 0, -4, 0, 4, [[0, '#f2f3f5'], [1, '#8a8f97']]); c.fillRect(-16, -3.5, 7, 7);
+      c.fillStyle = '#f7f7f2'; c.beginPath(); c.moveTo(-16, -3); c.lineTo(-25, -1.2); c.lineTo(-25, 1.2); c.lineTo(-16, 3); c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(190,190,180,.9)'; c.lineWidth = 0.6; for (let i = -2; i <= 2; i++) { c.beginPath(); c.moveTo(-16, i * 1.2); c.lineTo(-25, i * 0.45); c.stroke(); }
+      c.restore();
     } else if (id === 'microscope') {
       c.fillStyle = '#2a2d32'; A.rr(c, 12, 52, 40, 7, 3); c.fill();
       c.strokeStyle = '#3b3f46'; c.lineWidth = 6; c.beginPath(); c.moveTo(44, 54); c.lineTo(44, 18); c.stroke();

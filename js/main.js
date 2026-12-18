@@ -10,7 +10,7 @@
   const now = () => performance.now();
   const ease = (t) => 1 - Math.pow(1 - G.clamp(t, 0, 1), 3);
   const CLOSED = { on: true, plugged: true, faulty: false, pads: null };
-  const SHORT = { hand: 'Manos', ph: 'Phillips', spudger: 'Palanca', precision: 'Precisión', tweezers: 'Pinzas', brush: 'Brocha', multimeter: 'Multímetro', lupa: 'Lupa', iron: 'Soldador', hotair: 'Aire caliente', ultra: 'Ultrasonidos', thermal: 'Térmica', microscope: 'Microscopio', air: 'Aire', security: 'Seguridad', bga: 'Reballing' };
+  const SHORT = { hand: 'Manos', ph: 'Phillips', spudger: 'Palanca', precision: 'Precisión', tweezers: 'Pinzas', brush: 'Brocha', multimeter: 'Multímetro', lupa: 'Lupa', iron: 'Soldador', hotair: 'Aire caliente', ultra: 'Ultrasonidos', thermal: 'Térmica', microscope: 'Microscopio', air: 'Aire', security: 'Seguridad', bga: 'Reballing', extract: 'Extractor', polish: 'Pulido', trace: 'Pistas' };
   const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   const st = () => G.state;
 
@@ -22,7 +22,7 @@
       if (job ? !job.visible(p.id) || job.gone(p.id) : p.under.length > 0) continue;
       if (p.kind === 'screw') {
         if (job && !job.st[p.holds].on) continue;
-        if (s.on) { A.screw(c, p.shape.cx, p.shape.cy, p.shape.r, p.head, env.spinId === p.id ? env.spinAng : 0.4); if (s.stripped) A.stripped(c, p.shape.cx, p.shape.cy, p.shape.r); } // pasado de rosca
+        if (s.on) { A.screw(c, p.shape.cx, p.shape.cy, p.shape.r, p.head, env.spinId === p.id ? env.spinAng : 0.4); if (s.chewed) A.chewed(c, p.shape.cx, p.shape.cy, p.shape.r); else if (s.stripped) A.stripped(c, p.shape.cx, p.shape.cy, p.shape.r); } // cabeza comida o pasado de rosca
         else { A.hole(c, p.shape.cx, p.shape.cy, p.shape.r * 0.8); if (s.lost) A.scuff(c, p.shape.cx, p.shape.cy, p.shape.r * 0.8); } // el tornillo ya no venía
         continue;
       }
@@ -33,6 +33,8 @@
         p.draw(c, s, env);
         if (s.faulty && p.defect && env.fine >= p.defectLevel) p.defect(c, s, env);
         if (s.dirty === 'wet') A.wet(c, p.shape); else if (s.dirty === 'flux') A.flux(c, p.shape); else if (s.dirty && p.kind === 'board') A.grime(c, p.shape);
+        if (s.scratch) A.scratch(c, p.shape, p.id); // rayas de palanca
+        if (job && p.kind === 'board') job.traces(p.id).forEach((d) => A.trace(c, d.at[0], d.at[1], d.at[2], d.ang, d.step, d.what)); // pista dañada (o ya con su puente)
         if (loose) c.restore();
       } else if (p.footprint) p.footprint(c);
       if (p.pads && p.heat === 'iron') p.pads.forEach((pd, i) => { A.pad(c, pd.x, pd.y, pd.r, s.on ? (s.pads ? s.pads[i] : 'ok') : 'open', env.fine); if (job && s.on && job.blob(p.id, i)) A.blob(c, pd.x, pd.y, pd.r); });
@@ -46,8 +48,8 @@
   const M = 34;
   function stateSig(job) {
     let s = job.testedOk ? '1' : '0';
-    for (const p of job.dev.parts) { const t = job.st[p.id]; s += (t.on ? 'a' : 'b') + (t.plugged ? 'c' : 'd') + (t.faulty ? 'e' : 'f') + (t.dirty ? 'g' : '') + (t.lost ? 'l' : '') + (t.stripped ? 's' : '') + (t.pads ? t.pads.map((x) => x[0] + x[1]).join('') : ''); }
-    if (job.botch) s += job.botch.list.map((d) => (d.out ? 'o' : 'i')).join('');
+    for (const p of job.dev.parts) { const t = job.st[p.id]; s += (t.on ? 'a' : 'b') + (t.plugged ? 'c' : 'd') + (t.faulty ? 'e' : 'f') + (t.dirty ? 'g' : '') + (t.lost ? 'l' : '') + (t.stripped ? 's' : '') + (t.chewed ? 'w' : '') + (t.scratch ? 'k' : '') + (t.pads ? t.pads.map((x) => x[0] + x[1]).join('') : ''); }
+    if (job.botch) s += job.botch.list.map((d) => (d.out ? 'o' : 'i') + (d.step || '')).join('');
     return s;
   }
   /* Canto 3D del aparato en el taller: la silueta de la base extruida hacia abajo (proyección oblicua).
@@ -370,7 +372,9 @@
     const kinds = b.list.map((d) => d.kind), first = TK.botchOrder.find((k) => kinds.includes(k));
     b.fault = C.fault.id;
     if (b.src === 'shop') { const tail = TK.botchOrder.find((k) => kinds.includes(k) && TK.botchShopTail[k]); b.told = 'shop'; b.line = G.pick(TK.botchShop) + (tail ? TK.botchShopTail[tail] : ''); }
-    else if (kinds.includes('loose') || kinds.includes('cover') || Math.random() < (TK.botchTellP[pers] || 0.5)) { b.told = 'yes'; b.line = G.pick(TK.botchTold[first]); } // sin tapa o con la bolsita, no hay quien lo niegue
+    else if (kinds.includes('loose') || kinds.includes('cover') || Math.random() < (TK.botchTellP[pers] || 0.5)) { // sin tapa o con la bolsita, no hay quien lo niegue
+      const say = TK.botchTold[first]; b.told = 'yes'; b.line = G.pick(Array.isArray(say) ? say : say[b.list.find((d) => d.kind === first).what]);
+    }
     else if (Math.random() < (TK.botchLieP[pers] || 0.2)) { b.told = 'lie'; b.line = G.pick(TK.botchLie); }
     else { b.told = ''; b.line = ''; }
     return b;
@@ -1114,6 +1118,7 @@
     const early = (t) => { const ts = G.faults.filter((f) => f.tools.includes(t.id)).map((f) => f.tier), mn = ts.length ? Math.min.apply(null, ts) : 0; return mn > G.tierOf(s.rep) ? G.TIERS[mn - 1] : 0; };
     G.tools.forEach((t) => {
       const own = s.tools.includes(t.id);
+      if (t.rescue && t === G.tools.find((x) => x.rescue)) h += '<h3>Herramientas de rescate</h3><p class="muted">Para los aparatos que llegan manoseados por el cliente o por otro taller: arreglan lo que otros estropearon y te dejan cobrar el recargo.</p>';
       const unlocks = G.faults.filter((f) => f.tools.includes(t.id)).map((f) => G.devices[f.dev].name).filter((v, i, a) => a.indexOf(v) === i).slice(0, 3);
       h += '<div class="row"><img alt="" src="' + A.toolIconURL(t.id) + '"><div class="txt"><b>' + esc(t.name) + '</b><span>' + esc(t.desc) +
         (!own && unlocks.length ? ' Para: ' + esc(unlocks.join(', ')) + '.' : '') +
@@ -1621,6 +1626,7 @@
     const said = b.told === 'shop' ? 'Ya te lo dijo: viene de otro taller que no pudo con él.' : b.told === 'yes' ? 'Ya te avisó de que lo habían abierto.' : b.told === 'lie' ? 'Y eso que te juró que ahí no había metido mano nadie.' : 'No te dijo nada de que lo hubieran abierto.';
     sheet('<h2>' + (shop ? 'Así lo dejó el otro taller' : 'Esto ya lo han abierto') + '</h2>' + tipBox('botch') + '<p>' + said + ' De momento ves:</p>' +
       botchSeen().map((d) => '<p class="neg">• ' + esc(capFirst(G.botchText(job.dev, d))) + '</p>').join('') +
+      (botchSeen().some((d) => d.kind === 'chewed') && !st().tools.includes('extract') ? '<p class="muted">No tienes extractor de tornillos: el comido solo sale a lo bruto y marcarás la carcasa. Se compra en la Tienda (' + G.eur(G.toolById('extract').price) + ').</p>' : '') +
       '<p class="muted">Dejarlo como debe (esto y lo que aparezca al seguir abriendo) vale ' + G.eur(price) + '. El cliente aceptó ' + G.eur(job.quote) + '.</p>' +
       '<button class="big" data-act="botch" data-arg="call">Avisar al cliente: subir a ' + G.eur(job.quote + price) + '</button>' +
       '<button class="big alt" data-act="botch" data-arg="gift">Arreglarlo sin cobrar (detalle de la casa)</button>' +
@@ -1751,7 +1757,7 @@
     if (r.sfx) G.sfx(r.sfx);
     if (r.meter) { const lcd = $('#lcd'); lcd.classList.toggle('bad', !!r.meter.bad); $('#lcdLabel').textContent = r.meter.label; $('#lcdValue').textContent = r.meter.value; }
     const note = r.consumed ? useUp(r.consumed) : '';
-    if (r.msg) toast(r.msg + note, r.ok ? '' : 'bad');
+    if (r.msg) toast(r.msg + note, r.cls || (r.ok ? '' : 'bad'));
     if (r.installed) B.ghosts.push({ type: 'in', id: r.installed, t0: now(), dur: 260 });
     renderTray(); // antes de los vuelos: el tornillo va a su hueco de la bandeja
     if (r.screw) { if (!B.job.st[r.screw].on) B.ghosts.push(Object.assign({ type: 'screw', id: r.screw, t0: now(), dur: 420, rot: 9 }, trayPoint(document.querySelector('#tray [data-scr~="' + r.screw + '"]')))); else B.ghosts.push({ type: 'ring', id: r.screw, t0: now(), dur: 260 }); }
@@ -1891,6 +1897,9 @@
   }
   function hitTest(lx, ly, tool) {
     const job = B.job, dev = job.dev, minR = 24 / B.view.s;
+    // la pista dañada: se rasca con el kit de pistas y se suelda el puente
+    const tr = job.traceShown();
+    if (tr && (tool === 'trace' || tool === 'iron') && Math.hypot(lx - tr.at[0], ly - tr.at[1]) <= Math.max(tr.at[2] * 1.6, minR)) return { trace: true, id: tr.items[0] };
     if (G.HEAT[tool]) {
       let best = null, bd = 1e9;
       for (const p of dev.parts) {
@@ -1902,7 +1911,7 @@
     // lo que anda suelto dentro se coge con la mano o las pinzas, esté encima de lo que esté
     const jk = job.junkShown();
     if (jk && (tool === 'hand' || tool === 'tweezers' || tool === 'spudger') && Math.hypot(lx - jk.at[0], ly - jk.at[1]) <= Math.max(jk.at[2] * 1.5, minR)) return { junk: true };
-    const driver = tool === 'ph' || tool === 'precision' || tool === 'security', wipe = tool === 'brush' || tool === 'air';
+    const driver = tool === 'ph' || tool === 'precision' || tool === 'security' || tool === 'extract', wipe = tool === 'brush' || tool === 'air';
     let best = null, bd = 1e9;
     for (let i = dev.sorted.length - 1; i >= 0; i--) {
       const p = dev.sorted[i]; if (!job.shown(p.id)) continue;
@@ -1919,8 +1928,10 @@
     if (best) return best;
     for (let i = dev.sorted.length - 1; i >= 0; i--) {
       const p = dev.sorted[i]; if (!job.shown(p.id)) continue;
+      if (tool === 'polish' && p.kind === 'screw') continue; // se pule la tapa, no el tornillo que lleva encima
       if (shapeDist(p.shape, lx, ly) === 0) return { id: p.id };
     }
+    if (tool === 'trace' && tr) return { trace: true, id: tr.items[0] }; // fuera de la marca: que diga dónde está
     return null;
   }
   function pos(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / K, y: (e.clientY - r.top) / K }; }
@@ -1933,7 +1944,7 @@
     if (tool === 'lupa' || tool === 'microscope') { B.lens = { x: p.x, y: p.y }; return; }
     const hit = hitTest(lx, ly, tool); if (!hit) return;
     if (hit.junk) { applyResult(B.job.junkOut(tool)); return; }
-    const r = B.job.act(tool, hit.id, hit.pad);
+    const r = hit.trace ? B.job.traceAct(tool) : B.job.act(tool, hit.id, hit.pad);
     if (r.hold && r.hold.uses && r.hold.uses !== 'air' && G.consLeft(r.hold.uses) <= 0) return outOf(r.hold.uses);
     if (r.hold) { B.hold = { h: r.hold, t0: now(), x: p.x, y: p.y, id: hit.id, pad: hit.pad }; G.sfx(r.hold.sfx); if (r.hold.mode === 'gauge') { const t = TU.tip('solder'); if (t) toast(t, 'tip', 8000); } return; }
     applyResult(r);
@@ -2041,10 +2052,12 @@
     if (B.hold) {
       const h = B.hold, frac = (t - h.t0) / h.h.dur;
       if (h.h.spin) { spinId = h.id; spinAng = 0.4 + frac * h.h.spin * TAU * 1.5; }
-      if (h.h.heat && Math.random() < 0.5) { const pc = partCenter(job.P[h.id], h.pad); B.smoke.push({ x: pc[0] + (Math.random() - 0.5) * 8, y: pc[1], vx: (Math.random() - 0.5) * 0.4, vy: -0.9 - Math.random() * 0.6, t0: t, r: 5 + Math.random() * 6 }); }
-      if (h.h.dust) { // limpiando: sale polvo (o burbujas en la cubeta)
-        const sh = job.P[h.id].shape, bub = h.h.dust === 'bubbles', bx = sh.r != null ? sh.cx + (Math.random() - 0.5) * sh.r * 1.6 : sh.x + Math.random() * sh.w, by = sh.r != null ? sh.cy + (Math.random() - 0.5) * sh.r * 1.6 : sh.y + Math.random() * sh.h;
-        B.smoke.push({ x: bx, y: by, vx: (Math.random() - 0.5) * (bub ? 0.6 : 3), vy: bub ? -0.5 - Math.random() : -1.2 - Math.random() * 1.6, t0: t, r: bub ? 3 + Math.random() * 4 : 5 + Math.random() * 8, col: bub ? '190,235,255' : '175,150,115' });
+      if (h.h.heat && Math.random() < 0.5) { const pc = h.h.at || partCenter(job.P[h.id], h.pad); B.smoke.push({ x: pc[0] + (Math.random() - 0.5) * 8, y: pc[1], vx: (Math.random() - 0.5) * 0.4, vy: -0.9 - Math.random() * 0.6, t0: t, r: 5 + Math.random() * 6 }); }
+      if (h.h.dust === 'scrape' && h.h.at) { // rascando la pista: polvillo verde del sulfato
+        const a = h.h.at; B.smoke.push({ x: a[0] + (Math.random() - 0.5) * a[2] * 2, y: a[1] + (Math.random() - 0.5) * a[2], vx: (Math.random() - 0.5) * 2.4, vy: -0.8 - Math.random() * 1.2, t0: t, r: 2 + Math.random() * 4, col: '170,205,160' });
+      } else if (h.h.dust) { // limpiando: sale polvo (o burbujas en la cubeta, o brillo al pulir)
+        const sh = job.P[h.id].shape, bub = h.h.dust === 'bubbles', shine = h.h.dust === 'shine', bx = sh.r != null ? sh.cx + (Math.random() - 0.5) * sh.r * 1.6 : sh.x + Math.random() * sh.w, by = sh.r != null ? sh.cy + (Math.random() - 0.5) * sh.r * 1.6 : sh.y + Math.random() * sh.h;
+        B.smoke.push({ x: bx, y: by, vx: (Math.random() - 0.5) * (bub ? 0.6 : 3), vy: bub ? -0.5 - Math.random() : -1.2 - Math.random() * 1.6, t0: t, r: bub ? 3 + Math.random() * 4 : shine ? 2 + Math.random() * 5 : 5 + Math.random() * 8, col: bub ? '190,235,255' : shine ? '255,252,236' : '175,150,115' });
       }
       if (h.h.mode === 'auto' && frac >= 1) { B.hold = null; applyResult(h.h.commit(1)); }
       else if (h.h.mode === 'gauge' && frac >= G.SOLDER.max) { B.hold = null; applyResult(h.h.commit(frac)); }
@@ -2074,7 +2087,7 @@
       p.draw(ctx, { on: true, plugged: true, faulty: g.faulty, pads: null }, env); ctx.restore();
     });
     // calor y humo
-    if (B.hold && B.hold.h.heat) { const pc = partCenter(job.P[B.hold.id], B.hold.pad); A.glow(ctx, pc[0], pc[1], B.tool === 'bga' ? 70 : B.tool === 'hotair' ? 46 : 20, 'rgba(255,150,60,.75)'); }
+    if (B.hold && B.hold.h.heat) { const pc = B.hold.h.at || partCenter(job.P[B.hold.id], B.hold.pad); A.glow(ctx, pc[0], pc[1], B.tool === 'bga' ? 70 : B.tool === 'hotair' ? 46 : 20, 'rgba(255,150,60,.75)'); }
     B.smoke = B.smoke.filter((s) => t - s.t0 < 900);
     B.smoke.forEach((s) => { const k = (t - s.t0) / 900; s.x += s.vx; s.y += s.vy; ctx.fillStyle = 'rgba(' + (s.col || '210,210,215') + ',' + (s.col ? 0.5 : 0.28) * (1 - k) + ')'; A.circle(ctx, s.x, s.y, s.r * (1 + k * 2)); ctx.fill(); });
     if (B.tool === 'thermal') drawThermal(t, job);

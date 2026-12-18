@@ -803,7 +803,11 @@
     { id: 'iron', name: 'Soldador', price: 65, desc: 'Desuelda y suelda componentes. Mantén pulsado y suelta en la zona verde.' },
     { id: 'hotair', name: 'Estación de aire caliente', price: 140, desc: 'Para componentes SMD y chips de placas base.' },
     { id: 'microscope', name: 'Microscopio', price: 320, desc: 'Ve microfisuras invisibles a simple vista.' },
-    { id: 'bga', name: 'Estación de reballing', price: 520, desc: 'Levanta y vuelve a soldar los chips grandes (BGA), los que llevan las bolas de estaño debajo. La reparación más cara del taller.' }
+    { id: 'bga', name: 'Estación de reballing', price: 520, desc: 'Levanta y vuelve a soldar los chips grandes (BGA), los que llevan las bolas de estaño debajo. La reparación más cara del taller.' },
+    // herramientas de rescate: no abren averías nuevas, arreglan lo que estropeó quien lo abrió antes
+    { id: 'extract', rescue: true, name: 'Extractor de tornillos', price: 30, desc: 'Brocas de rosca inversa: sacan a la primera los tornillos con la cabeza comida y los pasados de rosca. Sin él, el comido sale a lo bruto y marca la carcasa.' },
+    { id: 'polish', rescue: true, name: 'Kit de pulido', price: 26, desc: 'Pasta de pulir y discos de fieltro: borran las rayas que deja quien abre una carcasa con un cuchillo. Con él, también te traerán las rayadas: otro recargo que cobrar.' },
+    { id: 'trace', rescue: true, name: 'Kit de reparación de pistas', price: 48, desc: 'Lápiz de fibra de vidrio e hilo de cobre: rascas la pista sulfatada, cortada o arrancada y le tiendes un puente con el soldador. Con él aceptarás los rescates más gordos (necesita el soldador).' }
   ];
   G.toolById = (id) => G.tools.find((t) => t.id === id);
   G._dev = { def, S, plug };

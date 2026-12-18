@@ -110,13 +110,19 @@
     cover: ['Lo abrí yo y la tapa… la tapa ya no sé dónde la he puesto.', 'Le quité la tapa para mirar y el perro se la llevó al jardín. No ha vuelto.', 'Mi cuñado lo abrió en su casa y me lo ha devuelto sin la tapa. Dice que «así ventila».'],
     solder: ['Le di yo un punto de estaño con el soldador de mi cuñado, por si acaso.', 'Ya lo intenté soldar yo. Igual me pasé un poco con el estaño.', 'Un vecino le repasó una soldadura «para asegurar». No sé si ayudó.'],
     flux: ['Le eché un bote entero de limpiacontactos que tenía mi cuñado. Ahora está pegajoso.', 'Vi en un vídeo que con pegamento se arreglaba. Le puse bastante.', 'Lo limpié por dentro con un producto de la cocina. Igual no era el indicado.'],
-    junk: ['Lo abrí yo y desde que lo cerré suena algo dentro cuando lo muevo.', 'Lo he tenido abierto en la mesa del salón. Ahora hace ruido de sonajero.', 'Mi cuñado lo abrió y al cerrarlo se le cayó algo dentro. No sabe el qué.']
+    junk: ['Lo abrí yo y desde que lo cerré suena algo dentro cuando lo muevo.', 'Lo he tenido abierto en la mesa del salón. Ahora hace ruido de sonajero.', 'Mi cuñado lo abrió y al cerrarlo se le cayó algo dentro. No sabe el qué.'],
+    chewed: ['Le di con el destornillador que tenía a mano hasta que dejó de agarrar. Creo que a un tornillo ya no le queda cabeza.', 'Mi cuñado le metió el taladro con una punta que «más o menos» valía.', 'Intenté abrirlo y un tornillo se quedó redondo. Ya ni engancha.'],
+    scratch: ['Lo abrí haciendo palanca con un cuchillo de cocina. Se ha quedado un poco… marcado.', 'Le quité la tapa con un destornillador plano. La carcasa ha sufrido, lo sé.', 'Mi cuñado lo abrió con una lima de uñas. Mira cómo ha quedado el canto.'],
+    // la pista: según cómo se estropeó
+    trace: { sulfate: ['Tenía polvo por dentro y lo lavé con agua y jabón. Lo dejé secar… una tarde entera.', 'Lo limpié por dentro con un trapo mojado. Desde entonces, ni una luz.'],
+      screw: ['Lo abrí y al cerrarlo me sobraba un tornillo largo: lo puse donde entró. Desde entonces ni enciende.', 'Mi cuñado lo montó y dice que los tornillos «son todos iguales». Ya no arranca.'],
+      pad: ['Quise cambiarle yo una pieza con el soldador de mi cuñado. Algo se despegó de la placa.', 'Le di calor a una pieza para quitarla y salió… con un trocito de placa pegado.'] }
   };
   // qué cuenta primero quien confiesa, si ha hecho varias
-  T.botchOrder = ['loose', 'cover', 'junk', 'stripped', 'flux', 'plug', 'screws', 'solder'];
+  T.botchOrder = ['loose', 'cover', 'trace', 'junk', 'scratch', 'chewed', 'stripped', 'flux', 'plug', 'screws', 'solder'];
   T.botchLie = ['Y que conste que ahí no ha metido mano nadie.', 'Está tal cual salió de la caja: nunca se ha abierto.', 'Eso no lo ha tocado nadie, ¿eh? Te lo digo ya.'];
   T.botchShop = ['Vengo de otro taller: lo abrieron, dijeron que no tenía arreglo y me lo devolvieron así.', 'En la tienda del centro comercial lo tuvieron dos semanas. No pudieron y encima me cobraron por mirarlo.', 'Ya ha pasado por otro taller: me lo dieron con un «imposible» y un tique.', 'En otro sitio me dijeron que comprara uno nuevo. Me lo han devuelto peor de como lo llevé.', 'Lo llevé a uno que arregla «de todo». De todo menos esto, se ve.'];
-  T.botchShopTail = { cover: ' Ni la tapa me han devuelto.', loose: ' Lo que les sobró me lo dieron en una bolsita.', junk: ' Y ahora suena algo dentro.', stripped: ' Dicen que los tornillos «venían así».', flux: ' Huele a producto que tira para atrás.' };
+  T.botchShopTail = { cover: ' Ni la tapa me han devuelto.', loose: ' Lo que les sobró me lo dieron en una bolsita.', junk: ' Y ahora suena algo dentro.', stripped: ' Dicen que los tornillos «venían así».', flux: ' Huele a producto que tira para atrás.', chewed: ' Y algún tornillo ya no hay quien lo saque.', scratch: ' Y mira cómo me han dejado la carcasa.', trace: ' Y ahora, encima, ni enciende.' };
   T.botchYes = { yes: ['Normal, si lo lié yo. Cóbrame lo que sea.', 'Ya te lo avisé… Arréglalo y me lo sumas.', 'Me lo merezco por meterme donde no sé. Adelante.'],
     lie: ['Bueno… puede que mi cuñado lo abriera un momento. Súmalo, anda.', 'Vale, vale: lo abrí yo. No se lo cuentes a nadie y cóbramelo.', '¿Eso se nota? Pues sí, fui yo. Arréglalo.'],
     shop: ['Encima de que no lo arreglan, me lo destrozan. Súmalo, qué remedio.', 'Lo sabía. Déjalo bien y me lo cobras: allí no vuelvo.', 'Menudos chapuzas. Adelante, arréglalo todo.'],

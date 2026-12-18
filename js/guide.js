@@ -351,6 +351,6 @@
     store: 'Cuatro pestañas: Taller (herramientas y fungibles), Productos (lo que vendes), Local (alquiler y servicios) y Objetivos (premios por tus logros).',
     rent: 'Cada ' + G.RENT_DAYS + ' días, al cerrar, se paga el alquiler. Un local mejor trae más gente, pero cuesta más: guarda siempre algo en la caja.',
     extra: 'Una segunda avería que el cliente no mencionó. Avisar es lo más rentable si acepta; arreglarla gratis da fama; callar es jugársela a que vuelva.',
-    botch: 'Alguien lo abrió antes que tú y lo dejó peor. Cobrar el estropicio es lo justo, si acepta; arreglarlo gratis da fama; dejarlo como vino no te penaliza, salvo lo que impida funcionar.'
+    botch: 'Alguien lo abrió antes que tú y lo dejó peor. Cobrar el estropicio es lo justo, si acepta; arreglarlo gratis da fama; dejarlo como vino no te penaliza, salvo lo que impida funcionar. Lo más gordo (tornillos comidos, carcasas rayadas, pistas sulfatadas) se arregla con las herramientas de rescate de la Tienda.'
   };
 })();

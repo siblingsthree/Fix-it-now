@@ -38,13 +38,22 @@
        cover     falta una tapa (y sus tornillos): hay que pedir otra
        solder    un pegote de estaño: soldadura fría en una pieza que no es la averiada
        flux      una placa pringada de flux o pegamento: no funciona hasta limpiarla
-       junk      algo suelto dentro (un tornillo ajeno, una moneda…): si se queda, acabará en cortocircuito */
+       junk      algo suelto dentro (un tornillo ajeno, una moneda…): si se queda, acabará en cortocircuito
+     Y los que piden herramientas de rescate:
+       chewed    tornillos con la cabeza comida: el destornillador patina. Con el extractor salen limpios;
+                 sin él, solo a lo bruto y marcando la carcasa
+       scratch   una tapa rayada de abrirla haciendo palanca con un cuchillo: se pule con el kit de pulido
+       trace     una pista de la placa sulfatada, cortada por un tornillo largo o arrancada al desoldar:
+                 se rasca con el kit de pistas y se le tiende un puente con el soldador */
   const BOTCH = { // recargo mínimo · parte del precio · peso si lo abrió el cliente · peso si viene de otro taller
     screws: [3, 0.08, 5, 3], stripped: [3, 0.08, 2, 4], plug: [4, 0.1, 4, 3], junk: [3, 0.08, 3, 2],
-    solder: [5, 0.14, 3, 1], flux: [4, 0.1, 1, 3], loose: [6, 0.16, 2, 3], cover: [5, 0.1, 0.5, 4]
+    solder: [5, 0.14, 3, 1], flux: [4, 0.1, 1, 3], loose: [6, 0.16, 2, 3], cover: [5, 0.1, 0.5, 4],
+    chewed: [4, 0.1, 1.5, 3], scratch: [4, 0.1, 3, 2], trace: [8, 0.2, 1, 2.5]
   };
-  const BLOCKS = { plug: 1, loose: 1, flux: 1 }; // sin arreglarlo, el aparato no funciona
-  const KEEPS = { screws: 1, cover: 1, solder: 1, junk: 1 }; // si el cliente no lo paga, se queda como vino
+  const BLOCKS = { plug: 1, loose: 1, flux: 1, trace: 1 }; // sin arreglarlo, el aparato no funciona
+  const KEEPS = { screws: 1, cover: 1, solder: 1, junk: 1, scratch: 1 }; // si el cliente no lo paga, se queda como vino
+  const TRACE = { sulfate: 'sulfatada', screw: 'cortada por un tornillo largo', pad: 'arrancada al desoldar' }; // cómo se estropeó la pista
+  G.TRACE = TRACE;
   const JUNK = { screw: 'un tornillo que no es de este aparato', coin: 'una moneda de 5 céntimos', clip: 'un clip doblado', pick: 'un trozo de púa de plástico' };
   G.JUNK = JUNK;
   const shapeArea = (sh) => (sh.r != null ? Math.PI * sh.r * sh.r : sh.rx != null ? Math.PI * sh.rx * sh.ry : sh.w * sh.h);
@@ -56,15 +65,16 @@
     if (botchCache[fault.id]) return botchCache[fault.id];
     const all = G.tools.map((t) => t.id), dev = G.devices[fault.dev], targets = partsOf(fault);
     const both = (a, b) => { if (!a) return b; Object.keys(a).forEach((id) => { if (!b[id]) delete a[id]; }); return a; };
-    let seen = null, undone = null, removed = null;
+    let seen = null, undone = null, removed = null, start = null;
     targets.forEach((tg, k) => {
-      const job = new Job(fault, { rnd: () => (k + 0.01) / targets.length }), sh = {}, un = {}, rm = {};
+      const job = new Job(fault, { rnd: () => (k + 0.01) / targets.length }), sh = {}, un = {}, rm = {}, st0 = {};
       const look = () => dev.parts.forEach((p) => { if (job.shown(p.id)) sh[p.id] = 1; });
+      dev.parts.forEach((p) => { if (job.shown(p.id) && job.st[p.id].on) st0[p.id] = 1; }); // a la vista nada más llegar
       look();
       for (let n = 0; n < 300; n++) { const st = job.solve(all); if (st.a === 'unscrew') un[st.part] = 1; if (st.a === 'remove') rm[st.part] = 1; const r = G.runStep(job, st); look(); if (r.done) break; }
-      seen = both(seen, sh); undone = both(undone, un); removed = both(removed, rm);
+      seen = both(seen, sh); undone = both(undone, un); removed = both(removed, rm); start = both(start, st0);
     });
-    return (botchCache[fault.id] = { seen: seen || {}, undone: undone || {}, removed: removed || {} });
+    return (botchCache[fault.id] = { seen: seen || {}, undone: undone || {}, removed: removed || {}, start: start || {} });
   }
   /* Estropicios posibles en este encargo: {kind, pool, n, pads?, touch}. «touch» es lo que ocupa cada uno,
      para que dos a la vez no pisen la misma pieza. */
@@ -79,6 +89,7 @@
       const l = byHold[h];
       if (l.length >= 2) out.push({ kind: 'screws', pool: l, n: l.length >= 4 ? 2 : 1, touch: [h] });
       out.push({ kind: 'stripped', pool: l, n: l.length >= 3 ? 2 : 1, touch: [h] });
+      out.push({ kind: 'chewed', pool: l, n: 1, touch: [h] }); // sin extractor también sale, a lo bruto
     });
     dev.parts.forEach((p) => {
       if (p.kind === 'plug' && sc.seen[p.id] && can(p.id) && !targets.includes(p.of)) out.push({ kind: 'plug', pool: [p.id], n: 1, touch: [p.id] });
@@ -89,13 +100,69 @@
       if (p.pads && p.heat === 'iron' && p.kind !== 'board' && sc.seen[p.id] && !targets.includes(p.id) && own.includes('iron')) out.push({ kind: 'solder', pool: [p.id], n: 1, pads: Math.min(2, p.pads.length), touch: [p.id] });
       // una tapa que la reparación quita de todos modos y de la que no cuelga nada: puede no venir
       if (p.kind === 'cover' && sc.removed[p.id] && !hangs(p.id) && p.locks.every((l) => P[l].kind === 'screw' && can(l))) out.push({ kind: 'cover', pool: [p.id], n: 1, touch: [p.id] });
+      // la tapa que se ve desde fuera, rayada de abrirla con lo que hubiera a mano
+      if (p.kind === 'cover' && sc.start[p.id] && own.includes('polish')) out.push({ kind: 'scratch', pool: [p.id], n: 1, touch: [p.id] });
       if (p.kind === 'board' && sc.seen[p.id] && !sc.removed[p.id]) {
-        out.push({ kind: 'junk', pool: [p.id], n: 1, touch: ['junk'] });
+        out.push({ kind: 'junk', pool: [p.id], n: 1, touch: ['junk', 'spot:' + p.id] });
         if (!targets.includes(p.id) && own.includes('brush')) out.push({ kind: 'flux', pool: [p.id], n: 1, touch: ['flux'] });
+        if (!targets.includes(p.id) && own.includes('trace') && own.includes('iron') && traceSpots(dev, p.id).length) out.push({ kind: 'trace', pool: [p.id], n: 1, touch: ['trace', 'spot:' + p.id] });
       }
     });
     return out;
   };
+  /* Sitios de la placa donde puede estar la pista dañada: a la vista cuando la placa lo está (fuera de cualquier
+     otra pieza que la tape) y lejos de tornillos, conectores y puntos de soldadura. [x, y, radio, distancia] */
+  const spotCache = {};
+  /* Qué parte de un trozo de la placa ya dibujada es máscara de placa (el color que más se repite en ella).
+     Pegatinas, chips, blindajes y disipadores forman parte del dibujo de la placa, no son piezas: solo se
+     distinguen mirando el dibujo. Una pista dañada va donde casi todo es máscara lisa. */
+  function boardLook(dev, id) {
+    if (typeof document === 'undefined') return null;
+    try {
+      const p = dev.byId[id], sh = p.shape, k = 0.5, cv = document.createElement('canvas'); cv.width = Math.ceil(dev.w * k); cv.height = Math.ceil(dev.h * k);
+      const c = cv.getContext('2d'); c.scale(k, k);
+      p.draw(c, { on: true, plugged: true, faulty: false, pads: p.pads ? p.pads.map(() => 'ok') : null }, { fine: 0, powered: false, on: () => true });
+      const px = c.getImageData(0, 0, cv.width, cv.height).data, W = cv.width, H = cv.height, hist = {};
+      for (let y = Math.round(sh.y * k); y < Math.min(H, (sh.y + sh.h) * k); y += 2) for (let x = Math.round(sh.x * k); x < Math.min(W, (sh.x + sh.w) * k); x += 2) {
+        const i = (y * W + x) * 4; if (px[i + 3] < 200) continue; const q = (px[i] >> 4) * 256 + (px[i + 1] >> 4) * 16 + (px[i + 2] >> 4); hist[q] = (hist[q] || 0) + 1;
+      }
+      const mode = +Object.keys(hist).reduce((a, q) => (hist[q] > (hist[a] || 0) ? q : a), 0), mr = ((mode >> 8) & 15) * 16 + 8, mg = ((mode >> 4) & 15) * 16 + 8, mb = (mode & 15) * 16 + 8;
+      const ml = 0.3 * mr + 0.59 * mg + 0.11 * mb;
+      return (x, y, r) => {
+        let n = 0, ok = 0, lum = 0; const x0 = Math.max(0, Math.round((x - r) * k)), x1 = Math.min(W - 1, Math.round((x + r) * k)), y0 = Math.max(0, Math.round((y - r) * k)), y1 = Math.min(H - 1, Math.round((y + r) * k));
+        for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) { const i = (yy * W + xx) * 4; n++; lum += 0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2]; if (px[i + 3] > 200 && Math.hypot(px[i] - mr, px[i + 1] - mg, px[i + 2] - mb) < G.TRACE_DIST) ok++; }
+        // un chip oscuro sobre una placa oscura se parece en color, pero es más oscuro de media
+        return n && Math.abs(lum / n - ml) < G.TRACE_LUM ? ok / n : 0;
+      };
+    } catch (e) { return null; }
+  }
+  function traceSpots(dev, id) {
+    const key = dev.id + ':' + id; if (spotCache[key]) return spotCache[key];
+    const sh = dev.byId[id].shape, pts = [], out = [];
+    if (sh.r != null || sh.rx != null) return (spotCache[key] = out);
+    const r = Math.min(G.clamp(Math.min(dev.w, dev.h) * 0.04, 12, 22), Math.max(8, Math.min(sh.w, sh.h) * 0.09)); // en placas pequeñas, más pequeña
+    dev.parts.forEach((q) => { if (q.pads) q.pads.forEach((pd) => pts.push([pd.x, pd.y])); if (q.kind === 'screw' || q.kind === 'plug') { const c = q.shape; pts.push(c.cx != null ? [c.cx, c.cy] : [c.x + c.w / 2, c.y + c.h / 2]); } });
+    const inside = (q, x, y) => { const c = q.shape, m = r * 1.3; return c.r != null ? Math.hypot(x - c.cx, y - c.cy) < c.r + m : c.rx != null ? Math.hypot((x - c.cx) / (c.rx + m), (y - c.cy) / (c.ry + m)) < 1 : x > c.x - m && x < c.x + c.w + m && y > c.y - m && y < c.y + c.h + m; };
+    // lo que va encima de la placa mientras está a la vista (lo que la tapa del todo ya se ha quitado para verla)
+    const others = dev.parts.filter((q) => q.id !== id && (q.kind === 'module' || q.kind === 'board') && !dev.byId[id].under.includes(q.id));
+    if (G.TRACE_SKIP[key]) return (spotCache[key] = out);
+    const look = boardLook(dev, id), N = 14;
+    for (let i = 1; i < N; i++) for (let j = 1; j < N; j++) {
+      const x = sh.x + sh.w * i / N, y = sh.y + sh.h * j / N;
+      if (x - r * 2 < sh.x || x + r * 2 > sh.x + sh.w || y - r * 2 < sh.y || y + r * 2 > sh.y + sh.h) continue;
+      if (others.some((q) => inside(q, x, y))) continue;
+      const dmin = pts.reduce((m, q) => Math.min(m, Math.hypot(q[0] - x, q[1] - y)), 1e9);
+      if (dmin <= r * 2.2) continue;
+      const mask = look ? look(x, y, r * 1.8) : 1; // en un trozo liso de placa, no encima de una pegatina, un chip o un blindaje
+      if (mask < G.TRACE_MASK) continue;
+      out.push([Math.round(x), Math.round(y), Math.round(r), dmin * mask]);
+    }
+    return (spotCache[key] = out);
+  }
+  G.TRACE_MASK = 0.8; G.TRACE_DIST = 40; G.TRACE_LUM = 12;
+  // placas donde lo liso del dibujo engaña (un chip que ocupa casi toda la placa, una placa diminuta llena de piezas)
+  G.TRACE_SKIP = { 'drone:pcb': 1, 'capsule:pcb': 1, 'vacuum:pcb': 1, 'retro:pcb': 1 };
+  G.traceSpots = traceSpots;
   // concreta una opción: qué tornillos, qué puntos de soldadura, dónde ha caído el trasto
   G.botchMake = function (fault, o, rnd) {
     rnd = rnd || Math.random;
@@ -116,6 +183,10 @@
         if (dmin > bd) { bd = dmin; best = [Math.round(x), Math.round(y), Math.round(r)]; }
       }
       d.at = best; d.what = G.pick(Object.keys(JUNK), rnd);
+    }
+    if (o.kind === 'trace') {
+      const sp = traceSpots(dev, items[0]).slice().sort((a, b) => b[3] - a[3]), pick = sp[Math.floor(rnd() * Math.min(sp.length, 6))];
+      d.at = pick.slice(0, 3); d.what = G.pick(Object.keys(TRACE), rnd); d.ang = Math.round(rnd() * 4) * 0.5 - 1; // pistas rectas o a 45°
     }
     return d;
   };
@@ -152,6 +223,9 @@
       case 'cover': return 'no viene ' + nm(d.items[0]) + ', ni sus tornillos';
       case 'flux': return nm(d.items[0]) + ' está pringada de flux pegajoso';
       case 'junk': return 'hay algo suelto dentro: ' + JUNK[d.what];
+      case 'chewed': return (n > 1 ? n + ' tornillos con la cabeza comida' : 'un tornillo con la cabeza comida') + ' en ' + nm(P[d.items[0]].holds) + ': el destornillador patina';
+      case 'scratch': return nm(d.items[0]) + ' rayada: marcas de abrirla haciendo palanca con un cuchillo';
+      case 'trace': return 'una pista ' + TRACE[d.what] + ' en ' + nm(d.items[0]) + (d.what === 'sulfate' ? ' (la lavaron con agua)' : '');
       default: return 'un pegote de estaño en ' + nm(d.items[0]) + ' (soldadura fría)';
     }
   };
@@ -177,11 +251,13 @@
     tamper(b) {
       const S = this.st;
       const bt = this.botch = { src: b.src || 'self', told: b.told || '', state: 'hidden', skip: false, paid: 0, gone: {},
-        list: b.list.map((d) => ({ kind: d.kind, items: d.items.slice(), pads: (d.pads || []).slice(), at: d.at || null, what: d.what || '', seen: false, out: false })) };
+        list: b.list.map((d) => ({ kind: d.kind, items: d.items.slice(), pads: (d.pads || []).slice(), at: d.at || null, what: d.what || '', ang: d.ang || 0, step: 0, seen: false, out: false })) };
       bt.list.forEach((d) => {
         const id = d.items[0];
         if (d.kind === 'screws') d.items.forEach((x) => { S[x].on = false; S[x].lost = true; bt.gone[x] = 1; });
         else if (d.kind === 'stripped') d.items.forEach((x) => { S[x].stripped = true; });
+        else if (d.kind === 'chewed') d.items.forEach((x) => { S[x].chewed = true; });
+        else if (d.kind === 'scratch') S[id].scratch = true;
         else if (d.kind === 'plug') S[id].plugged = false;
         else if (d.kind === 'solder') d.pads.forEach((i) => { S[id].pads[i] = 'cold'; });
         else if (d.kind === 'flux') S[id].dirty = 'flux';
@@ -205,6 +281,9 @@
         case 'flux': return S[id].dirty === 'flux' ? 1 : 0;
         case 'cover': return (S[id].on ? 0 : 1) + this.dev.parts.filter((q) => q.kind === 'screw' && q.holds === id && !S[q.id].on).length;
         case 'junk': return d.out ? 0 : 1;
+        case 'chewed': return d.items.filter((x) => S[x].chewed || !S[x].on).length;
+        case 'scratch': return S[id].scratch ? 1 : 0;
+        case 'trace': return d.step >= 2 ? 0 : 1;
         default: return S[id].on ? d.pads.filter((i) => S[id].pads[i] === 'cold').length : 0;
       }
     }
@@ -228,7 +307,8 @@
       const id = d.items[0];
       if (d.kind === 'loose') return true;
       if (d.kind === 'cover') return this.visible(id);
-      if (d.kind === 'junk') return this.shown(id) && this.st[id].on;
+      if (d.kind === 'junk' || d.kind === 'trace') return this.shown(id) && this.st[id].on;
+      if (d.kind === 'scratch') return this.shown(id) && this.st[id].on;
       return d.items.some((x) => this.shown(x));
     }
     spotBotch() {
@@ -247,6 +327,32 @@
     // lo que anda suelto dentro y sigue ahí (o null); junkShown, si ahora mismo está a la vista
     junk() { const b = this.botch; return (b && b.list.find((d) => d.kind === 'junk' && !d.out)) || null; }
     junkShown() { const d = this.junk(); return d && this.shown(d.items[0]) && this.st[d.items[0]].on ? d : null; }
+    // pistas dañadas de esta placa (para dibujarlas, arregladas o no) y la que está a la vista por arreglar
+    traces(id) { const b = this.botch; return b ? b.list.filter((d) => d.kind === 'trace' && d.items[0] === id) : []; }
+    traceShown() { const b = this.botch, d = b && b.list.find((x) => x.kind === 'trace' && x.step < 2); return d && this.shown(d.items[0]) && this.st[d.items[0]].on ? d : null; }
+    /* Pista dañada: se rasca con el kit de pistas hasta el cobre limpio y se le tiende un puente de hilo con el soldador */
+    traceAct(tool) {
+      const d = this.traceShown(); if (!d) return { ok: false };
+      const J = this, id = d.items[0], p = this.P[id];
+      if (tool === 'trace') {
+        if (d.step >= 1) return { ok: false, msg: 'Ya está rascada hasta el cobre: ahora tiende el puente con el soldador.' };
+        return { hold: { dur: 1500, mode: 'auto', sfx: 'air', dust: 'scrape', at: d.at, commit() {
+          d.step = 1; J.touch();
+          return { ok: true, sfx: 'blip', msg: (d.what === 'sulfate' ? 'Fuera el sulfato' : 'Bordes limpios') + ': el cobre ya brilla. Ahora tiende un puente con el soldador (suelta en la zona verde).' };
+        } } };
+      }
+      if (tool === 'iron') {
+        if (d.step < 1) return { ok: false, msg: d.what === 'sulfate' ? 'El estaño no agarra encima del sulfato: rasca antes la pista con el kit de pistas.' : 'Antes de soldar, rasca la pista con el kit de pistas hasta ver el cobre.' };
+        return { hold: { dur: G.SOLDER.dur, mode: 'gauge', sfx: 'sizzle', heat: true, uses: 'tin', at: d.at, commit(frac) {
+          J.touch(); const consumed = 'tin';
+          if (frac < G.SOLDER.lo) return { ok: false, sfx: 'err', consumed, msg: 'El puente no ha agarrado: le faltó calor. Otra vez.' };
+          if (frac <= G.SOLDER.hi) { d.step = 2; return { ok: true, sfx: 'blip', consumed, msg: 'Puente soldado: la pista vuelve a conducir.' }; }
+          d.step = 0; J.mistake('trace:' + id, 'Levantaste más pista en ' + p.name + ' por pasarte de calor');
+          return { ok: false, sfx: 'crack', consumed, msg: '¡Demasiado calor! Se ha levantado más pista: rasca otra vez.' };
+        } } };
+      }
+      return { ok: false, msg: 'Pista ' + TRACE[d.what] + ': ráscala con el kit de pistas y tiéndele un puente con el soldador.' };
+    }
     junkOut(tool) {
       const d = this.junkShown(); if (!d) return { ok: false };
       if (tool !== 'hand' && tool !== 'tweezers') return { ok: false, msg: 'Hay algo suelto ahí dentro: sácalo con la mano o con las pinzas.' };
@@ -344,6 +450,8 @@
         if (s.faulty) return { ok: false, why: 'fault', part: p.id };
         if (s.dirty) return { ok: false, why: 'dirt', part: p.id };
       }
+      const tr = this.botch && this.botch.list.find((d) => d.kind === 'trace' && d.step < 2);
+      if (tr) return { ok: false, why: 'trace', part: tr.items[0] };
       return { ok: true };
     }
     assembled() { return this.dev.parts.every((p) => p.kind === 'screw' || this.st[p.id].on || this.gapOk(p.id)); }
@@ -374,12 +482,32 @@
         reveal(hot);
         return { ok: true, meter: { label: 'TÉRMICA · ' + p.name, value: hot ? (62 + (G.hash(id) % 30)) + ' °C — punto caliente' : (27 + (G.hash(id) % 8)) + ' °C — normal', bad: hot }, sfx: hot ? 'err' : 'beep' };
       }
+      if (tool === 'polish') {
+        if (!s.scratch) return { ok: false, msg: p.kind === 'screw' ? 'El kit de pulido es para las rayas de la carcasa, no para los tornillos.' : p.name + ': no tiene rayas que pulir.' };
+        if (!s.on) return { ok: false, msg: 'Coloca «' + p.name + '» en su sitio para pulirla.' };
+        return { hold: { dur: 1600, mode: 'auto', sfx: 'air', dust: 'shine', commit() { s.scratch = false; return { ok: true, sfx: 'blip', msg: p.name + ': ni una raya. Como recién sacada de la caja.' }; } } };
+      }
+      if (tool === 'trace') return { ok: false, msg: 'El kit de pistas es para las pistas dañadas de la placa: toca la marca naranja.' };
       if (p.kind === 'screw') {
-        const need = DRIVER[p.head];
+        const need = DRIVER[p.head], base = (G.hasPerk('mat') ? 370 : 620);
+        if (tool === 'extract') { // brocas de rosca inversa: muerden el tornillo comido y lo sacan girando al revés
+          if (!s.on) return { ok: false, msg: 'Para poner tornillos, el destornillador: el extractor solo saca.' };
+          if (!s.chewed && !s.stripped) return { ok: false, msg: 'Este sale con su destornillador (' + toolName(need) + '). El extractor es para los comidos o pasados de rosca.' };
+          return { hold: { dur: base * 1.3, mode: 'auto', sfx: 'screw', spin: -1, commit() {
+            s.on = false; s.chewed = false; s.stripped = false; s.lost = true;
+            return { ok: true, sfx: 'lift', msg: 'Extractor: sale entero a la primera, sin tocar la carcasa. Al cerrar pondrás uno nuevo.' };
+          } } };
+        }
         if (tool !== 'ph' && tool !== 'precision' && tool !== 'security') return { ok: false, msg: 'Es un tornillo ' + HEADNAME[p.head] + ': usa un destornillador.' };
         if (tool !== need) return { ok: false, msg: 'Esta punta no encaja: es un tornillo ' + HEADNAME[p.head] + ' (' + toolName(need) + ').' };
+        if (s.on && s.chewed) { // cabeza comida y sin extractor: solo sale a lo bruto
+          return { hold: { dur: base * (G.hasUp('edriver') ? 0.5 : 1) * 3.6, mode: 'auto', sfx: 'screw', spin: -1, commit() {
+            s.on = false; s.chewed = false; s.lost = true; J.mistake('chew:' + id, 'Sacaste a lo bruto un tornillo comido y marcaste la carcasa');
+            return { ok: true, cls: 'bad', sfx: 'crack', msg: 'Sale a lo bruto: la punta ha patinado y ha marcado la carcasa. Con el extractor de tornillos habría salido limpio.' };
+          } } };
+        }
         const strip = s.on && !!s.stripped; // pasado de rosca: sale a la tercera y ya no vale
-        return { hold: { dur: (G.hasPerk('mat') ? 370 : 620) * (G.hasUp('edriver') ? 0.5 : 1) * (strip ? 3.2 : 1), mode: 'auto', sfx: 'screw', spin: s.on ? -1 : 1, commit() {
+        return { hold: { dur: base * (G.hasUp('edriver') ? 0.5 : 1) * (strip ? 3.2 : 1), mode: 'auto', sfx: 'screw', spin: s.on ? -1 : 1, commit() {
           if (strip) { s.on = false; s.stripped = false; s.lost = true; return { ok: true, sfx: 'lift', msg: 'Tornillo pasado de rosca: sale hecho polvo. Al cerrar pondrás uno nuevo.' }; }
           const lost = !s.on && s.lost; s.on = !s.on; s.lost = false;
           return lost ? { ok: true, sfx: 'tap', screw: id, msg: 'Tornillo nuevo, de tu caja de tornillos.' } : { ok: true, sfx: 'tap', screw: id };
@@ -511,6 +639,7 @@
         : r.why === 'unplugged' ? 'Sin respuesta. ¿Está todo conectado?'
         : r.why === 'joint' ? 'Falla a ratos: hay una soldadura mala o sin hacer.'
         : r.why === 'dirt' && this.st[r.part].dirty === 'flux' ? 'Hace cosas raras: «' + this.P[r.part].name + '» sigue pringada. Límpiala con la brocha.'
+        : r.why === 'trace' ? 'Ni rastro de vida: hay una pista ' + TRACE[this.botch.list.find((d) => d.kind === 'trace' && d.step < 2).what] + ' en «' + this.P[r.part].name + '». Ráscala con el kit de pistas y tiéndele un puente con el soldador.'
         : 'Sigue igual: «' + this.fault.sym + '». El fallo no está resuelto.';
       return { ok: false, sfx: 'fail', msg, why: r.why };
     }
@@ -546,7 +675,7 @@
         for (const l of p.locks) {
           if (J.lockOpen(l)) continue;
           const lp = P[l], a2 = access(l); if (a2) return a2;
-          if (lp.kind === 'screw') return { a: 'unscrew', part: l, tool: DRIVER[lp.head] };
+          if (lp.kind === 'screw') return { a: 'unscrew', part: l, tool: (S[l].chewed || S[l].stripped) && own.includes('extract') ? 'extract' : DRIVER[lp.head] };
           if (lp.kind === 'plug') return { a: 'unplug', part: l, tool: pickTool(plugTools(lp)) };
           return remove(l);
         }
@@ -579,6 +708,8 @@
         const jk = this.junk();
         if (jk && jk.seen && !bt.skip) return access(jk.items[0]) || { a: 'junk', at: jk.at, tool: 'hand' };
         for (const d of bt.list) if (d.kind === 'flux' && d.seen && S[d.items[0]].dirty === 'flux' && S[d.items[0]].on) return access(d.items[0]) || { a: 'clean', part: d.items[0], tool: 'brush' };
+        // la pista dañada: sin ella no funciona, la pague o no
+        for (const d of bt.list) if (d.kind === 'trace' && d.seen && d.step < 2 && S[d.items[0]].on) return access(d.items[0]) || { a: d.step ? 'bridge' : 'scrape', part: d.items[0], at: d.at, tool: d.step ? 'iron' : 'trace' };
       }
       const skipPad = (id, i) => !!bt && bt.skip && this.blob(id, i);
       const skipScrew = (id) => !!bt && bt.skip && !!bt.gone[id] && !!S[id].lost;
@@ -613,12 +744,22 @@
         return install(p.id);
       }
       for (const p of this.dev.sorted) if (p.kind === 'screw' && !S[p.id].on && !skipScrew(p.id)) return access(p.id) || (S[p.holds].on ? { a: 'screw', part: p.id, tool: DRIVER[p.head] } : install(p.holds));
+      // lo último, ya cerrado: pulir la carcasa rayada (si no la paga, se queda como vino)
+      if (bt && !bt.skip) for (const d of bt.list) if (d.kind === 'scratch' && S[d.items[0]].scratch && S[d.items[0]].on) return access(d.items[0]) || { a: 'polish', part: d.items[0], tool: 'polish' };
       return { a: 'deliver' };
     }
     stepText(st) {
       const n = st.part ? this.P[st.part].name : '', t = st.tool ? toolName(st.tool) : '';
       switch (st.a) {
-        case 'unscrew': return this.st[st.part].stripped ? 'Tornillo pasado de rosca: sácalo con: ' + t + ' (mantén pulsado, tarda el triple).' : 'Quita el tornillo marcado con: ' + t + ' (mantén pulsado).';
+        case 'unscrew': {
+          const ss = this.st[st.part];
+          if (st.tool === 'extract') return (ss.chewed ? 'Tornillo con la cabeza comida' : 'Tornillo pasado de rosca') + ': sácalo con el extractor (mantén pulsado).';
+          if (ss.chewed) return 'Tornillo con la cabeza comida: sin extractor, solo sale a lo bruto con: ' + t + ' (marcarás la carcasa).';
+          return ss.stripped ? 'Tornillo pasado de rosca: sácalo con: ' + t + ' (mantén pulsado, tarda el triple).' : 'Quita el tornillo marcado con: ' + t + ' (mantén pulsado).';
+        }
+        case 'scrape': return 'Pista dañada en «' + n + '»: rasca la marca con el kit de pistas (mantén pulsado).';
+        case 'bridge': return 'Tiende un puente sobre la pista de «' + n + '» con el soldador: mantén pulsado y suelta en la zona verde.';
+        case 'polish': return 'Pule las rayas de «' + n + '» con el kit de pulido (mantén pulsado).';
         case 'screw': return (this.st[st.part].lost ? 'Aquí falta un tornillo: pon uno nuevo con: ' : 'Vuelve a poner el tornillo con: ') + t + ' (mantén pulsado).';
         case 'botch': return 'Esto ya lo han abierto: decide qué haces con el estropicio.';
         case 'junk': return 'Hay algo suelto dentro: sácalo con la mano o las pinzas.';
@@ -652,7 +793,7 @@
     if (st.a === 'decide') { job.decide('accepted', job.extra.fault.price); return { ok: true }; }
     if (st.a === 'botch') { job.decideBotch('accepted', G.botchPrice(job.fault, job.botch)); return { ok: true }; }
     if (st.a === 'junk') return job.junkOut(st.tool);
-    let r = job.act(st.tool, st.part, st.pad);
+    let r = st.a === 'scrape' || st.a === 'bridge' ? job.traceAct(st.tool) : job.act(st.tool, st.part, st.pad);
     if (r.hold) r = r.hold.commit((G.SOLDER.lo + G.SOLDER.hi) / 2);
     job.spot(); job.spotBotch();
     return r;

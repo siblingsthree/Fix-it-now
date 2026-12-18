@@ -187,8 +187,8 @@ const server = http.createServer((req, res) => {
     return out;
   });
   botch.bad.forEach((x) => { fail++; console.log('FALLO aparato manoseado', x); });
-  if (botch.kinds !== 8) { fail++; console.log('FALLO aparato manoseado: solo salen ' + botch.kinds + ' tipos de estropicio de 8'); }
-  console.log('aparato manoseado: ' + (botch.n - botch.nbad) + '/' + botch.n + ' combinaciones resueltas con 5 ★ (8 tipos de estropicio; ' + botch.none + ' averías sin ninguno posible)');
+  if (botch.kinds !== 11) { fail++; console.log('FALLO aparato manoseado: solo salen ' + botch.kinds + ' tipos de estropicio de 11'); }
+  console.log('aparato manoseado: ' + (botch.n - botch.nbad) + '/' + botch.n + ' combinaciones resueltas con 5 ★ (11 tipos de estropicio; ' + botch.none + ' averías sin ninguno posible)');
 
   // el aprendiz: resuelve con sus recambios todo lo que se le puede pasar, nunca pierde dinero en una entrega buena y con oficio falla menos
   const helperChk = await page.evaluate(() => {
@@ -236,7 +236,7 @@ const server = http.createServer((req, res) => {
     const G = window.G, B = G.ui.B, job = B.job, st = job.solve(); let pt = null;
     if (st.at) { // lo que anda suelto dentro no es una pieza: es un punto sobre la placa
       const v = B.view, r = document.querySelector('#cv').getBoundingClientRect(), K = G.ui.view().K || 1, h = G.ui.hitTest(st.at[0], st.at[1], st.tool);
-      pt = { x: r.left + (v.ox + st.at[0] * v.s) * K, y: r.top + (v.oy + st.at[1] * v.s) * K, free: !!(h && h.junk) };
+      pt = { x: r.left + (v.ox + st.at[0] * v.s) * K, y: r.top + (v.oy + st.at[1] * v.s) * K, free: !!(h && (h.junk || h.trace)) };
     } else if (st.part) {
       const p = job.P[st.part], v = B.view; let x, y;
       if (st.pad != null) { x = p.pads[st.pad].x; y = p.pads[st.pad].y; } else if (p.shape.r != null || p.shape.rx != null) { x = p.shape.cx; y = p.shape.cy; } else { x = p.shape.x + p.shape.w / 2; y = p.shape.y + p.shape.h / 2; }
@@ -351,11 +351,11 @@ const server = http.createServer((req, res) => {
   }
 
   // ---------- 4b. aparatos manoseados, con toques reales: un encargo por aparato, rotando el estropicio principal, el origen y la decisión ----------
-  const KINDS = ['screws', 'stripped', 'plug', 'loose', 'cover', 'solder', 'flux', 'junk'];
+  const KINDS = ['screws', 'stripped', 'plug', 'loose', 'cover', 'solder', 'flux', 'junk', 'chewed', 'scratch', 'trace'];
   const mess = await page.evaluate((KINDS) => {
     const G = window.G, all = G.tools.map((t) => t.id), seen = {}, out = [];
     for (const f of G.faults) {
-      const want = KINDS[out.length % 8], opts = G.botchOptions(f, all);
+      const want = KINDS[out.length % KINDS.length], opts = G.botchOptions(f, all);
       if (seen[f.dev] || !opts.some((o) => o.kind === want)) continue;
       seen[f.dev] = 1; out.push([f.id, want]);
     }
@@ -377,7 +377,7 @@ const server = http.createServer((req, res) => {
       return kinds;
     }, [mess[i][0], mess[i][1], src, i]);
     await page.waitForTimeout(250);
-    if (i < 8) await shot('manoseado-' + mess[i][1] + '-a');
+    if (i < KINDS.length) await shot('manoseado-' + mess[i][1] + '-a');
     const label = mess[i][0] + ' manoseado [' + made.join('+') + '] (' + how + ')';
     await playJob(label, false, how);
     const rb = await page.evaluate(() => { const r = window.G.ui.C.result; return r ? { st: r.botch && r.botch.state, left: r.botch && r.botch.left, kept: r.botch && r.botch.kept, seen: r.botch && r.botch.seen, n: r.botch && r.botch.n, stars: r.stars, works: r.works, rescue: !!(r.botch && r.botch.rescue), thanks: !!(r.botch && r.botch.thanks), h: document.querySelector('#sheet').textContent } : null; });

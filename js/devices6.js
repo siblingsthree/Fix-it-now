@@ -234,7 +234,7 @@
     powered(c, env) { if (env.on('shroud')) { c.fillStyle = 'rgba(120,235,255,.9)'; A.rr(c, 300, 468, 160, 6, 3); c.fill(); A.glow(c, 380, 471, 46, 'rgba(90,220,255,.5)'); } },
     parts: [
       {
-        id: 'pcb', name: 'Placa de la gráfica', kind: 'board', fixed: true, shape: { x: 60, y: 110, w: 660, h: 360 }, z: 5,
+        id: 'pcb', name: 'Placa de la gráfica', kind: 'board', fixed: true, shape: { x: 60, y: 110, w: 660, h: 360 }, z: 5, under: ['shroud'],
         draw(c) {
           gpuDust = false; // la placa se pinta la primera: el disipador, si está a la vista y sucio, lo vuelve a activar
           A.pcb(c, 'gpu', 60, 110, 660, 360, { color: 'black', r: 6, buses: 12 });
