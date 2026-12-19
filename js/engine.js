@@ -16,7 +16,8 @@
   const toolName = (id) => (G.toolById(id) || { name: id }).name;
   const plugTools = (p) => (p.tiny ? ['tweezers', 'spudger'] : ['hand', 'tweezers', 'spudger']);
   G.SOLDER = { lo: 0.5, hi: 0.8, dur: 1700, max: 1.2 };
-  G.hasPerk = (id) => !!(G.state && G.state.perks && G.state.perks.includes(id));
+  // las mejoras con vídeo vienen incluidas con la compra «Sin anuncios»
+  G.hasPerk = (id) => !!((G.iap && G.iap.owned() && G.perkById && G.perkById(id)) || (G.state && G.state.perks && G.state.perks.includes(id)));
   G.hasUp = (id) => !!(G.state && G.state.ups && G.state.ups.includes(id));
   const partsOf = (f) => [].concat(f.part);
   /* Segunda avería que puede esconder un aparato: otra del mismo aparato, en otra pieza, que puedas

@@ -30,9 +30,12 @@
           (los identificadores de los bloques de anuncios están en js/config.js).
        2. Google H5 Games Ads (Ad Placement API de AdSense), si la página ha cargado adsbygoogle.js y define adBreak().
        3. Versión web sin red publicitaria: una pausa de unos segundos en lugar del vídeo.
-     En la app de las tiendas solo existe el primero: si AdMob no responde, no hay recompensa. */
+     En la app de las tiendas solo existe el primero: si AdMob no responde, no hay recompensa.
+     Además, G.ads.betweenDays() enseña un anuncio a pantalla completa (intersticial) al pasar de un día al siguiente,
+     con las reglas de G.ads.interDue(). La web sin red publicitaria no enseña ninguno. */
   const sim = {
     name: 'sim',
+    showInterstitial() { return Promise.resolve(false); },
     showRewarded() {
       return new Promise((resolve) => {
         const el = document.createElement('div'); el.id = 'adSim';
@@ -53,6 +56,13 @@
   };
   const h5 = {
     name: 'h5',
+    showInterstitial(placement) {
+      return new Promise((resolve) => {
+        let shown = false;
+        window.adBreak({ type: 'next', name: String(placement || 'next').replace(/[^\w]/g, '_'),
+          beforeAd() { shown = true; G.muted = true; }, afterAd() { G.muted = false; }, adBreakDone() { resolve(shown); } });
+      });
+    },
     showRewarded(placement) {
       return new Promise((resolve) => {
         let ok = false;
@@ -74,7 +84,9 @@
     const reg = (window.capacitorExports && window.capacitorExports.registerPlugin) || (window.Capacitor && window.Capacitor.registerPlugin);
     AdMob = reg ? reg('AdMob') : null; return AdMob;
   };
-  const adUnit = () => ((G.config.admob || {})[window.Capacitor.getPlatform()] || {}).rewarded || '';
+  const adUnit = (kind) => ((G.config.admob || {})[window.Capacitor.getPlatform()] || {})[kind || 'rewarded'] || '';
+  const late = (ms) => new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms));
+  let interLoad = null; // intersticial ya pedido mientras el jugador lee el resumen del día
   // consentimiento (RGPD), permiso de seguimiento de iOS y arranque del SDK, una sola vez
   function adInit() {
     if (!adReady) {
@@ -95,6 +107,29 @@
   };
   const admob = {
     name: 'admob',
+    preloadInterstitial() {
+      const P = plugin(), id = adUnit('interstitial'); if (!P || !id || interLoad) return;
+      interLoad = adInit().then(() => P.prepareInterstitial({ adId: id }));
+      interLoad.catch(() => { interLoad = null; });
+    },
+    async showInterstitial() {
+      const P = plugin(), id = adUnit('interstitial'); if (!P || !id) return false;
+      const subs = [];
+      try {
+        await adInit();
+        const load = interLoad || P.prepareInterstitial({ adId: id }); interLoad = null;
+        await Promise.race([load, late(5000)]); // si no hay anuncio enseguida, el día empieza sin él
+        const done = new Promise((resolve) => {
+          subs.push(P.addListener('interstitialAdDismissed', () => resolve(true)));
+          subs.push(P.addListener('interstitialAdFailedToShow', () => resolve(false)));
+          setTimeout(() => resolve(false), 180000); // red de seguridad: nunca deja el juego parado
+        });
+        await Promise.all(subs);
+        P.showInterstitial().catch(() => { /* el resultado llega por los eventos */ });
+        return await done;
+      } catch (e) { interLoad = null; return false; }
+      finally { subs.forEach((s) => Promise.resolve(s).then((h) => h && h.remove && h.remove()).catch(() => {})); }
+    },
     async showRewarded() {
       const P = plugin(), id = adUnit(); if (!P || !id) return false;
       waitBox(true);
@@ -118,7 +153,8 @@
     }
   };
   // en la app de las tiendas no existe el anuncio de prueba: si AdMob no está, no hay vídeo ni recompensa
-  const none = { name: 'none', showRewarded() { return Promise.resolve(false); } };
+  const none = { name: 'none', showRewarded() { return Promise.resolve(false); }, showInterstitial() { return Promise.resolve(false); } };
+  let lastInter = Date.now(); // al abrir la app no sale ninguno hasta pasado el intervalo
   G.ads = {
     simSeconds: 5,
     provider() {
@@ -127,12 +163,32 @@
       return sim;
     },
     isSim() { return this.provider() === sim; },
+    // hay vídeos con recompensa de verdad o simulados (en la app sin AdMob, no)
+    canReward() { return this.provider() !== none; },
+    /* anuncio entre días: desde el final del día INTER.fromDay, como mucho uno cada INTER.gapMs de juego,
+       nunca con la compra «Sin anuncios», en el tutorial ni el día en que el jugador ya vio un vídeo voluntario */
+    INTER: { fromDay: 3, gapMs: 240000 },
+    interDue(s) {
+      s = s || G.state; const p = this.provider();
+      if (!s || (G.iap && G.iap.owned()) || !p.showInterstitial || p === sim || p === none) return false;
+      if (s.tutorial || s.day < this.INTER.fromDay || s.rwDay === s.day) return false;
+      return Date.now() - lastInter >= this.INTER.gapMs;
+    },
+    // se pide el anuncio mientras se lee el resumen del día, para que salga al instante al pulsar «Abrir mañana»
+    preload() { const p = this.provider(); if (this.interDue() && p.preloadInterstitial) try { p.preloadInterstitial(); } catch (e) { /* sin anuncio */ } },
+    betweenDays() {
+      if (!this.interDue()) return Promise.resolve(false);
+      lastInter = Date.now();
+      let p; try { p = this.provider().showInterstitial('next_day'); } catch (e) { p = Promise.resolve(false); }
+      return Promise.resolve(p).catch(() => false).then((ok) => { if (ok) { G.state.interN = (G.state.interN || 0) + 1; lastInter = Date.now(); } return ok; });
+    },
     isNative: native,
     // el RGPD obliga a dejar cambiar el consentimiento de anuncios desde dentro de la app
     privacy() { const P = native() && plugin(); return P ? adInit().then(() => P.showPrivacyOptionsForm()).catch(() => {}) : Promise.resolve(); },
     showRewarded(placement) {
       let p; try { p = this.provider().showRewarded(placement); } catch (e) { p = Promise.resolve(false); }
-      return Promise.resolve(p).catch(() => false);
+      // el día en que el jugador ve un vídeo por su cuenta ya no le sale el anuncio entre días
+      return Promise.resolve(p).catch(() => false).then((ok) => { if (ok && G.state) G.state.rwDay = G.state.day; return ok; });
     }
   };
 
@@ -164,6 +220,59 @@
       } catch (e) { /* sin vibración */ }
     }
   };
+
+  /* ---------- compra única «Sin anuncios» ----------
+     Plugin @capgo/native-purchases (StoreKit 2 en iOS, Google Play Billing en Android), sin servidor propio.
+     Quita el anuncio entre días, da ya las mejoras con vídeo y deja calmar a un cliente sin vídeo.
+     Se recuerda aparte de la partida (borrarla o cambiar de cuenta del juego no la pierde) y se vuelve a
+     preguntar a la tienda al abrir la app: así vale también en otro móvil con la misma cuenta de Apple o Google. */
+  const NK = 'fixitnow.noads';
+  let noAds = false, product = null, iapBusy = false;
+  try { noAds = window.localStorage.getItem(NK) === '1'; } catch (e) { noAds = false; }
+  const pid = () => (G.config.iap || {}).noAds || '';
+  const ownIt = (v) => {
+    noAds = !!v;
+    try { if (noAds) window.localStorage.setItem(NK, '1'); else window.localStorage.removeItem(NK); } catch (e) { /* sin almacenamiento */ }
+    if (G.SOLDER) G.applyPerks();
+  };
+  // compra válida: la nuestra, sin reembolso y (en Android) pagada, no pendiente
+  const valid = (t) => !!t && t.productIdentifier === pid() && !t.revocationDate && (t.purchaseState == null || String(t.purchaseState) === '1' || /purchased/i.test(String(t.purchaseState)));
+  const IAPERR = { off: 'Las compras solo funcionan en la app de App Store o Google Play.', cancel: 'Compra cancelada: no se te ha cobrado nada.',
+    pending: 'El pago está pendiente. Cuando se confirme, los anuncios desaparecerán solos.', fail: 'La tienda no responde. Inténtalo más tarde.', none: 'Esta cuenta de la tienda no tiene la compra «Sin anuncios».' };
+  G.iap = {
+    owned: () => noAds,
+    // en la web no hay compras: los botones no se enseñan
+    available: () => native() && !!nat('NativePurchases') && !!pid(),
+    price: () => (product && product.priceString) || null,
+    async load() {
+      const P = this.available() && nat('NativePurchases'); if (!P) return;
+      try { P.addListener('transactionUpdated', (t) => { if (valid(t)) ownIt(true); }).catch(() => {}); } catch (e) { /* sin eventos */ }
+      try { const r = await P.getProducts({ productIdentifiers: [pid()], productType: 'inapp' }); product = ((r && r.products) || []).find((x) => x.identifier === pid()) || null; } catch (e) { product = null; }
+      try { const r = await P.getPurchases({ productType: 'inapp', onlyCurrentEntitlements: true }); if (((r && r.purchases) || []).some(valid)) ownIt(true); } catch (e) { /* sin conexión: vale lo recordado */ }
+    },
+    // → { ok, msg }
+    async buy() {
+      const P = this.available() && nat('NativePurchases'); if (!P) return { ok: false, msg: IAPERR.off };
+      if (noAds) return { ok: true }; if (iapBusy) return { ok: false, msg: '' }; iapBusy = true;
+      try {
+        const t = await P.purchaseProduct({ productIdentifier: pid(), productType: 'inapp', quantity: 1 });
+        if (valid(t)) { ownIt(true); return { ok: true }; }
+        return { ok: false, msg: t && String(t.purchaseState) === '0' ? IAPERR.pending : IAPERR.fail };
+      } catch (e) {
+        return { ok: false, msg: /cancel/i.test(String((e && (e.code || e.message)) || e)) ? IAPERR.cancel : IAPERR.fail };
+      } finally { iapBusy = false; }
+    },
+    async restore() {
+      const P = this.available() && nat('NativePurchases'); if (!P) return { ok: false, msg: IAPERR.off };
+      try {
+        try { await P.restorePurchases(); } catch (e) { /* algunas tiendas no lo necesitan */ }
+        const r = await P.getPurchases({ productType: 'inapp', onlyCurrentEntitlements: true });
+        if (((r && r.purchases) || []).some(valid)) { ownIt(true); return { ok: true }; }
+        return { ok: false, msg: IAPERR.none };
+      } catch (e) { return { ok: false, msg: IAPERR.fail }; }
+    }
+  };
+  if (native()) setTimeout(() => { G.iap.load().catch(() => {}); }, 1200);
 
   /* ---------- partida en la nube (apodo + contraseña, sin correo) ----------
      La API vive en el mismo dominio que el juego (/api/…). Si no existe (versión de archivo,

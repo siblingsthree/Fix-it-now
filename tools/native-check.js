@@ -1,5 +1,5 @@
 // Comprueba el comportamiento de la app nativa sin compilarla: carga el juego con un puente de Capacitor falso
-// que apunta cada llamada (botón «atrás» de Android, vibración, reloj en segundo plano y vídeos de AdMob).
+// que apunta cada llamada (botón «atrás» de Android, vibración, reloj en segundo plano, anuncios de AdMob y la compra «Sin anuncios»).
 //   node tools/native-check.js
 const { chromium, devices } = require('playwright');
 const SAVE = { money: 300, tools: ['hand', 'ph', 'spudger', 'brush'], rep: 30, day: 4, served: 12, dayServed: 0, dayEarned: 0, done: 10, perfect: 9, reviews: [], pending: [], dayCap: 6, tutorial: false, sound: false, won: false, seed: 7, stock: {}, regulars: [],
@@ -14,9 +14,15 @@ const SAVE = { money: 300, tools: ['hand', 'ph', 'spudger', 'brush'], rep: 30, d
   await pg.addInitScript((sv) => {
     localStorage.setItem('fixitnow.save.v1', JSON.stringify(sv));
     const calls = (window.__calls = []), ls = (window.__ls = {}), adMode = (window.__ad = { mode: 'ok' });
+    const PID = 'net.siblingsthree.fixitnow.noads', iap = (window.__iap = { owned: sessionStorage.getItem('iapOwned') === '1', buy: 'ok' });
+    const tx = () => ({ productIdentifier: PID, transactionId: '1', purchaseDate: '2026-12-19T10:00:00Z', purchaseState: '1' });
     const mk = (name) => new Proxy({}, { get: (t, m) => (...a) => {
       calls.push(name + '.' + m + (a.length && typeof a[0] !== 'function' ? ':' + JSON.stringify(a[0]) : a.length ? ':' + a[0] : ''));
       if (m === 'addListener') { ls[name + '.' + a[0]] = a[1]; return Promise.resolve({ remove() { delete ls[name + '.' + a[0]]; } }); }
+      if (name === 'AdMob' && m === 'showInterstitial') { setTimeout(() => { const f = ls['AdMob.interstitialAdDismissed']; if (f) f(); }, 60); return Promise.resolve(); }
+      if (name === 'NativePurchases' && m === 'getProducts') return Promise.resolve({ products: [{ identifier: PID, title: 'Sin anuncios', price: 3.99, priceString: '3,99 €', currencyCode: 'EUR' }] });
+      if (name === 'NativePurchases' && m === 'getPurchases') return Promise.resolve({ purchases: iap.owned ? [tx()] : [] });
+      if (name === 'NativePurchases' && m === 'purchaseProduct') { if (iap.buy !== 'ok') return Promise.reject(Object.assign(new Error('User cancelled the purchase'), { code: 'USER_CANCELLED' })); iap.owned = true; return Promise.resolve(tx()); }
       if (name === 'AdMob' && m === 'requestConsentInfo') return Promise.resolve({ isConsentFormAvailable: true, status: 'REQUIRED' });
       if (name === 'AdMob' && m === 'prepareRewardVideoAd' && adMode.mode === 'nofill') return Promise.reject(new Error('no fill'));
       if (name === 'AdMob' && m === 'showRewardVideoAd') { setTimeout(() => { if (adMode.mode === 'ok') ls['AdMob.onRewardedVideoAdReward']({ type: 'x', amount: 1 }); ls['AdMob.onRewardedVideoAdDismissed'](); }, 60); return Promise.resolve({}); }
@@ -63,6 +69,36 @@ const SAVE = { money: 300, tools: ['hand', 'ph', 'spudger', 'brush'], rep: 30, d
   ok(c.some((x) => x.includes('ca-app-pub-') && x.startsWith('AdMob.prepareRewardVideoAd')), 'pide el bloque de Android');
   await pg.evaluate(() => { window.__ad.mode = 'closed'; }); r = await pg.evaluate(() => window.G.ads.showRewarded('perk_mat')); ok(r === false, 'vídeo cerrado antes de tiempo → sin recompensa');
   await pg.evaluate(() => { window.__ad.mode = 'nofill'; }); r = await pg.evaluate(() => window.G.ads.showRewarded('perk_mat')); ok(r === false, 'sin anuncios disponibles → sin recompensa'); ok(!(await pg.$('#adWait')) && !(await pg.$('#adSim')), 'y no queda ninguna pantalla de espera ni anuncio simulado');
+  // anuncio entre días (intersticial) al pulsar «Abrir mañana»
+  const newday = () => pg.evaluate(async () => { const G = window.G, d0 = G.state.day; G.ui.ACT.newday(); await new Promise((r) => setTimeout(r, 450)); return [d0, G.state.day]; });
+  await pg.evaluate(() => { const G = window.G; window.__ad.mode = 'ok'; G.ads.INTER.gapMs = 0; G.state.rwDay = 0; }); await calls();
+  let d = await newday(); c = await calls();
+  ok(c.some((x) => x.startsWith('AdMob.prepareInterstitial') && x.includes('/1033173712')) && c.includes('AdMob.showInterstitial'), 'al abrir mañana sale el intersticial (bloque de Android)');
+  ok(d[1] === d[0] + 1, 'y al cerrarlo empieza el día ' + d[1]);
+  await pg.evaluate(() => { window.G.ads.INTER.gapMs = 240000; }); d = await newday(); c = await calls();
+  ok(!c.includes('AdMob.showInterstitial') && d[1] === d[0] + 1, 'otro día en menos de 4 minutos: sin anuncio');
+  await pg.evaluate(() => { const G = window.G; G.ads.INTER.gapMs = 0; G.state.rwDay = G.state.day; }); d = await newday(); c = await calls();
+  ok(!c.includes('AdMob.showInterstitial') && d[1] === d[0] + 1, 'el día en que vio un vídeo voluntario: sin anuncio');
+  ok(await pg.evaluate(() => { const G = window.G; return !G.ads.interDue(Object.assign({}, G.state, { day: 2, rwDay: 0 })) && !G.ads.interDue(Object.assign({}, G.state, { tutorial: true, rwDay: 0 })); }), 'los dos primeros días y el tutorial, sin anuncios entre días');
+  // compra «Sin anuncios»
+  ok(await pg.evaluate(() => window.G.iap.available() && window.G.iap.price() === '3,99 €'), 'la compra está disponible y muestra el precio de la tienda (' + (await pg.evaluate(() => window.G.iap.price())) + ')');
+  await pg.evaluate(() => { window.__iap.buy = 'cancel'; }); let b = await pg.evaluate(() => window.G.iap.buy());
+  ok(!b.ok && /cancelada/.test(b.msg) && !(await pg.evaluate(() => window.G.iap.owned())), 'compra cancelada: sigue con anuncios («' + b.msg + '»)');
+  await pg.evaluate(() => { window.__iap.buy = 'ok'; }); b = await pg.evaluate(() => window.G.iap.buy()); c = await calls();
+  ok(b.ok && c.some((x) => x.startsWith('NativePurchases.purchaseProduct') && x.includes('net.siblingsthree.fixitnow.noads')), 'compra hecha con el producto de config.js');
+  ok(await pg.evaluate(() => { const G = window.G; G.state.rwDay = 0; return G.iap.owned() && localStorage.getItem('fixitnow.noads') === '1' && G.hasPerk('esd') && G.hasPerk('flux') && G.SOLDER.hi === 0.9 && !G.ads.interDue(); }), 'con la compra: sin intersticial y con las tres mejoras de vídeo');
+  d = await newday(); c = await calls(); ok(!c.includes('AdMob.showInterstitial') && d[1] === d[0] + 1, 'abrir mañana con la compra: sin anuncio');
+  // otro móvil o app reinstalada: al abrir, la tienda devuelve la compra
+  await pg.evaluate(() => { localStorage.removeItem('fixitnow.noads'); sessionStorage.setItem('iapOwned', '1'); });
+  await pg.reload(); await pg.waitForTimeout(1800);
+  ok(await pg.evaluate(() => window.G.iap.owned() && localStorage.getItem('fixitnow.noads') === '1'), 'al abrir la app en otro móvil, la compra se recupera sola');
+  await pg.evaluate(() => { localStorage.removeItem('fixitnow.noads'); sessionStorage.removeItem('iapOwned'); });
+  await pg.reload(); await pg.waitForTimeout(1800);
+  ok(!(await pg.evaluate(() => window.G.iap.owned())), 'sin compra en la cuenta de la tienda: con anuncios');
+  b = await pg.evaluate(() => window.G.iap.restore()); ok(!b.ok && /no tiene/.test(b.msg), 'restaurar sin compra lo dice («' + b.msg + '»)');
+  await pg.evaluate(() => { window.__iap.owned = true; }); b = await pg.evaluate(() => window.G.iap.restore()); c = await calls();
+  ok(b.ok && c.includes('NativePurchases.restorePurchases') && (await pg.evaluate(() => window.G.iap.owned())), 'restaurar compras la recupera');
+  await pg.click('#btnMenu'); await pg.waitForTimeout(150); ok((await pg.textContent('#sheet')).includes('Sin anuncios: comprada'), 'el menú dice que ya está comprada');
   if (e2.length) { bad += e2.length; console.log(e2.join('\n')); }
   console.log(bad ? 'RESULTADO: ' + bad + ' fallos' : 'RESULTADO: app nativa simulada, todo correcto');
   await browser.close(); server.close(); process.exit(bad ? 1 : 0);

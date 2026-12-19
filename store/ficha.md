@@ -70,8 +70,8 @@ HAZ CRECER EL NEGOCIO
 · Manual de taller de cada aparato, para cuando no sepas por dónde empezar.
 
 SIN PRISAS NI TRAMPAS
-· Gratis. No hay compras dentro del juego.
-· Los anuncios son opcionales: solo aparecen si tú eliges ver uno para conseguir una mejora concreta del taller.
+· Gratis y completo. Solo hay una compra, opcional: «Sin anuncios», un pago único que quita el anuncio entre días y te da ya las mejoras que se consiguen con vídeo.
+· Los vídeos son voluntarios: los ves si quieres una mejora del taller o calmar a un cliente enfadado. A partir del tercer día puede salir un anuncio al pasar de un día al siguiente, nunca a mitad de una reparación.
 · Se juega sin conexión y sin registrarse. Si quieres, crea una cuenta (solo un nombre de usuario y una contraseña) para guardar la partida y seguirla en otro dispositivo.
 
 Todos los aparatos y marcas del juego son inventados.
@@ -85,7 +85,7 @@ Todos los aparatos y marcas del juego son inventados.
 | Precio | Gratis |
 | Idioma | Español (España). El juego solo está en español |
 | Contiene anuncios | Sí |
-| Compras dentro de la app | No |
+| Compras dentro de la app | Sí: una, «Sin anuncios» (no consumible, 3,99 €). Cómo crearla, más abajo |
 | URL de la política de privacidad | `https://fix-it-now.tiny-field-1173.workers.dev/privacy` |
 | URL de soporte | `https://fix-it-now.tiny-field-1173.workers.dev/support` |
 | URL para borrar la cuenta (Google Play la pide) | `https://fix-it-now.tiny-field-1173.workers.dev/delete-account` |
@@ -104,7 +104,12 @@ Cuenta de prueba: no es necesaria. Se puede crear una al momento en Menú (☰) 
 
 Borrar la cuenta desde la app: Menú (☰) › Cuenta › Borrar mi cuenta (con la sesión iniciada). También en la web: https://fix-it-now.tiny-field-1173.workers.dev/delete-account
 
-Anuncios: solo vídeos con recompensa de Google AdMob que el jugador pide expresamente en Tienda › Taller › Mejoras con vídeo (al final de la lista). No hay anuncios intersticiales ni banners. El aviso de consentimiento y el de seguimiento (ATT) aparecen la primera vez que se pide un vídeo, nunca al abrir la app.
+Anuncios (Google AdMob):
+- Vídeos con recompensa que el jugador pide: Tienda › Taller › Mejoras con vídeo, y el botón «Calmar a…» del resumen de un encargo con reseña de 1 o 2 estrellas.
+- Un anuncio intersticial al pulsar «Abrir mañana» en el resumen del fin del día, a partir del final del tercer día, como mucho uno cada 4 minutos y nunca a mitad de una reparación. No hay banners.
+- El aviso de consentimiento y el de seguimiento (ATT) aparecen la primera vez que se va a mostrar un anuncio, nunca al abrir la app.
+
+Compra dentro de la app: «Sin anuncios» (net.siblingsthree.fixitnow.noads, no consumible). Se compra en Menú (☰) › Quitar anuncios o en Tienda › Taller › Sin anuncios. Quita el intersticial y da las tres mejoras con vídeo. «Restaurar compras» está en la misma pantalla y en Menú › Privacidad y ayuda. Para ver el intersticial sin esperar tres días de juego basta con jugar hasta el final del día 3.
 
 Política de privacidad y opciones de privacidad de los anuncios dentro de la app: Menú (☰) › Privacidad y ayuda.
 
@@ -166,11 +171,30 @@ Respuestas del cuestionario (Apple e IARC de Google):
 | Contenido generado por usuarios visible para otros | No |
 | Chat o mensajes entre usuarios | No |
 | Comparte la ubicación con otros usuarios | No |
-| Compras digitales | No |
+| Compras digitales | Sí |
 | Publicidad | Sí |
 | Pensada para niños (categoría Kids / Familias) | No |
 
 Resultado esperable: 4+ en la App Store y PEGI 3 en Google Play. Los anuncios que muestra AdMob están limitados a la clasificación «PG» (apta con supervisión) desde el propio juego.
+
+## Compra «Sin anuncios»
+
+Hay que crearla en las dos tiendas con **el mismo identificador** que lleva el juego (`js/config.js`, `iap.noAds`):
+
+| Campo | Valor |
+| --- | --- |
+| Identificador del producto | `net.siblingsthree.fixitnow.noads` |
+| Tipo | No consumible (App Store) · Producto integrado en la aplicación, compra única (Google Play) |
+| Nombre de referencia | Sin anuncios |
+| Precio | 3,99 € (escalón de precio de la tienda; IVA incluido) |
+| Nombre visible | Sin anuncios |
+| Descripción | Quita el anuncio entre días y te da ya las tres mejoras con vídeo. |
+| Compartir en familia (Apple) | Opcional; recomendable activarlo |
+
+- **App Store Connect:** antes tienes que tener firmado el **acuerdo de apps de pago** (Negocio › Acuerdos) con los datos bancarios y fiscales; sin él, la app no recibe el producto ni en TestFlight. Crea el producto en *Monetización › Compras dentro de la app*, añade una captura de la pantalla «Sin anuncios» para la revisión y, la primera vez, adjúntalo a la versión que envíes a revisión.
+- **Google Play Console:** necesita un perfil de pagos. Se crea en *Monetizar › Productos › Productos integrados en la aplicación*. Google Play solo deja crear productos cuando ya has subido una compilación que use la facturación (la build con este cambio).
+- **Pruebas:** en TestFlight la compra es gratis (sandbox). En Android, añade tu cuenta como tester de licencias en *Configuración › Pruebas de licencia*.
+- Si cambias el identificador, cámbialo también en `js/config.js`.
 
 ## Otras preguntas que hacen las consolas
 

@@ -144,10 +144,19 @@ dinero que entra o sale flota junto a la caja y el aparato se posa en el mostrad
 
 ## Anuncios y partida en la nube
 
-- **Mejoras con vídeo** (`js/services.js`): alfombrilla magnética, flux de calidad y pulsera antiestática solo se
+- **Mejoras con vídeo** (`js/services.js`): alfombrilla magnética, flux de calidad y pulsera antiestática se
   consiguen viendo anuncios con recompensa. Son ventajas, no llaves: ningún encargo depende de ellas.
-- `G.ads.showRewarded()` elige proveedor: AdMob nativo (app empaquetada con Capacitor), Google H5 Games Ads (web) o,
-  si no hay ninguno, un anuncio de prueba simulado.
+- **Calmar a un cliente:** si un encargo acaba con reseña de 1 o 2 ★, una vez al día se puede ver un vídeo para que
+  la reseña quede en 3 ★ y no perder la fama de ese encargo.
+- **Anuncio entre días** (intersticial): al pulsar «Abrir mañana», desde el final del día 3, como mucho uno cada
+  4 minutos (`G.ads.INTER`), nunca en el tutorial ni el día en que el jugador ya vio un vídeo por su cuenta. Se pide
+  mientras se lee el resumen del día; si en 5 segundos no hay anuncio, el día empieza sin él.
+- **Compra «Sin anuncios»** (`G.iap`, plugin `@capgo/native-purchases`, sin servidor propio): pago único no
+  consumible que quita el intersticial, da las tres mejoras con vídeo y deja calmar clientes sin vídeo. Se recuerda
+  aparte de la partida (`localStorage` `fixitnow.noads`) y se pregunta a la tienda al abrir la app; «Restaurar
+  compras» está en la pantalla de la compra y en Privacidad y ayuda. En la web no existe.
+- `G.ads.showRewarded()` y `G.ads.betweenDays()` eligen proveedor: AdMob nativo (app empaquetada con Capacitor),
+  Google H5 Games Ads (web) o, si no hay ninguno, un vídeo simulado (la web sin red publicitaria no tiene intersticial).
 - **Cuenta:** apodo + contraseña (sin correo) contra `/api/register`, `/api/login` y `/api/save` del Worker que sirve
   el juego; la partida se sube al terminar cada encargo. Sin esa API el juego guarda solo en el dispositivo.
 
@@ -279,8 +288,8 @@ Los datos que solo tú tienes se ponen de una vez con `tools/release.js`, que lo
 
 ```bash
 node tools/release.js --owner "Nombre o empresa" --email contacto@dominio \
-     --ios-app ca-app-pub-…~… --ios-rewarded ca-app-pub-…/… \
-     --android-app ca-app-pub-…~… --android-rewarded ca-app-pub-…/…
+     --ios-app ca-app-pub-…~… --ios-rewarded ca-app-pub-…/… --ios-interstitial ca-app-pub-…/… \
+     --android-app ca-app-pub-…~… --android-rewarded ca-app-pub-…/… --android-interstitial ca-app-pub-…/…
 npm run preflight      # ¿queda algo?
 npm run sync           # lleva los cambios a ios/ y android/
 node tools/release.js --version 1.0.1 --build 2   # en cada actualización
@@ -290,7 +299,7 @@ node tools/release.js --version 1.0.1 --build 2   # en cada actualización
    `capacitor.config.json`, en Xcode (*Signing & Capabilities*, donde también se elige el equipo) y en
    `android/app/build.gradle` (`applicationId` y `namespace`).
 2. **AdMob.** El proyecto lleva los identificadores de **prueba** de Google. Crea en AdMob una app por plataforma
-   y, en cada una, un bloque «con recompensa»; pásalos a `tools/release.js`. En *Privacidad y mensajes* crea el
+   y, en cada una, un bloque «con recompensa» y otro «intersticial»; pásalos a `tools/release.js`. En *Privacidad y mensajes* crea el
    mensaje de RGPD y el aviso previo de seguimiento de iOS: la app ya los muestra antes del primer anuncio y deja
    cambiarlos en Menú › Privacidad y ayuda. Los anuncios se limitan a contenido «con orientación parental»
    (`admob.maxRating` en `js/config.js`). En la app no existe el anuncio simulado de la web: sin AdMob no hay recompensa.

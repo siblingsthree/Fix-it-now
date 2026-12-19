@@ -25,11 +25,13 @@ const ids = {
   'aplicación iOS (Info.plist)': (plist.match(/GADApplicationIdentifier<\/key>\s*<string>([^<]+)/) || [])[1],
   'aplicación Android (strings.xml)': (strings.match(/admob_app_id">([^<]+)/) || [])[1],
   'bloque con recompensa iOS (js/config.js)': (cfg.match(/ios: \{ rewarded: '([^']+)'/) || [])[1],
-  'bloque con recompensa Android (js/config.js)': (cfg.match(/android: \{ rewarded: '([^']+)'/) || [])[1]
+  'bloque con recompensa Android (js/config.js)': (cfg.match(/android: \{ rewarded: '([^']+)'/) || [])[1],
+  'bloque intersticial iOS (js/config.js)': (cfg.match(/ios: \{[^}]*interstitial: '([^']+)'/) || [])[1],
+  'bloque intersticial Android (js/config.js)': (cfg.match(/android: \{[^}]*interstitial: '([^']+)'/) || [])[1]
 };
 const test = Object.keys(ids).filter((k) => !ids[k] || ids[k].includes(TEST_PUB));
-if (test.length) no('Siguen los identificadores de PRUEBA de Google en: ' + test.join('; '), REL + ' --ios-app … --ios-rewarded … --android-app … --android-rewarded …  (los da admob.google.com al crear cada app y su bloque «con recompensa»)');
-else ok('Identificadores de AdMob propios en los cuatro sitios');
+if (test.length) no('Siguen los identificadores de PRUEBA de Google en: ' + test.join('; '), REL + ' --ios-app … --ios-rewarded … --ios-interstitial … --android-app … --android-rewarded … --android-interstitial …  (los da admob.google.com al crear cada app y sus bloques «con recompensa» e «intersticial»)');
+else ok('Identificadores de AdMob propios en los seis sitios');
 const pubs = [...new Set(Object.values(ids).filter(Boolean).map((v) => (v.match(/pub-(\d{16})/) || [])[1]))];
 if (!test.length && pubs.length > 1) hm('Los identificadores son de editores distintos (' + pubs.join(', ') + ')');
 const ads = read('app-ads.txt');
@@ -85,6 +87,7 @@ if (stale.length) hm('La web que llevan dentro los proyectos nativos no está al
 head('Lo que este repaso no puede ver (se hace en las consolas de Apple y Google)');
 rows.push('  · Firmar y subir: Xcode › Product › Archive · Android Studio › Generate Signed App Bundle (.aab)');
 rows.push('  · AdMob › Privacidad y mensajes: crear el mensaje de RGPD y el aviso previo de seguimiento de iOS');
+rows.push('  · Compra «Sin anuncios» (' + ((cfg.match(/noAds: '([^']+)'/) || [])[1] || '¿?') + ', no consumible, 3,99 €): acuerdo de apps de pago firmado y producto creado en App Store Connect y Google Play (store/ficha.md)');
 rows.push('  · Fichas: textos y capturas de store/, etiquetas de privacidad y cuestionario de edad (store/ficha.md)');
 
 console.log('Fix It Now — repaso antes de publicar' + rows.join('\n'));

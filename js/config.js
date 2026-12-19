@@ -10,12 +10,15 @@
     // En la web se usa el mismo dominio; la app nativa necesita la dirección completa.
     apiBase: 'https://fix-it-now.tiny-field-1173.workers.dev',
     pages: { privacy: '/privacy.html', support: '/support.html', remove: '/delete-account.html' },
-    // Bloques de anuncios CON RECOMPENSA de AdMob. Estos son los identificadores de PRUEBA de Google.
+    // Bloques de anuncios de AdMob: CON RECOMPENSA (vídeos que pide el jugador) e INTERSTICIAL (entre un día y otro).
+    // Estos son los identificadores de PRUEBA de Google.
     admob: {
-      ios: { rewarded: 'ca-app-pub-3940256099942544/1712485313' },
-      android: { rewarded: 'ca-app-pub-3940256099942544/5224354917' },
+      ios: { rewarded: 'ca-app-pub-3940256099942544/1712485313', interstitial: 'ca-app-pub-3940256099942544/4411468910' },
+      android: { rewarded: 'ca-app-pub-3940256099942544/5224354917', interstitial: 'ca-app-pub-3940256099942544/1033173712' },
       // tope de clasificación de los anuncios: General, ParentalGuidance, Teen o MatureAudience
       maxRating: 'ParentalGuidance'
-    }
+    },
+    // Compra única «Sin anuncios» (no consumible). Se crea con este mismo identificador en App Store Connect y en Google Play Console.
+    iap: { noAds: 'net.siblingsthree.fixitnow.noads' }
   };
 })();

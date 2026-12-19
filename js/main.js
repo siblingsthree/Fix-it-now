@@ -452,14 +452,23 @@
         '<p class="muted">Valoración ' + (avg == null ? 'sin reseñas aún' : '★ ' + G.fmtRating(avg)) + ': mañana entrarán ' + cap + ' clientes.</p>' +
         '<p class="muted">' + fameLine(s) + '</p>' +
         (rentDue ? '' : tipBox('rent')) + (TU.on() && lessonsDue().length ? '<h3>Primeros días</h3>' + lessonsDue().map((i) => lessonHTML(i, false)).join('') : '') +
+        (G.ads.interDue(s) && G.iap.available() ? '<p class="muted adnote">Al abrir mañana puede salir un anuncio. <button class="link" data-act="noads">Quitarlos para siempre</button></p>' : '') +
         '<button class="big" data-act="newday">Abrir mañana</button><button class="big alt" data-act="store">Ir a la tienda</button>');
+      G.ads.preload();
       return;
     }
     // partidas que ya tenían aprendiz cuando solo dejaba un ingreso al cerrar: se explica una vez cómo trabaja ahora
     if (G.hasSvc('helper', s) && !s.helperTold) { s.helperTold = 1; G.saveState(); return helperInfo('changed', nextOrDay); }
     if (buyerDue()) startBuyer(); else startCustomer();
   }
-  ACT.newday = () => { const s = st(); s.day++; s.dayServed = 0; s.dayEarned = 0; s.daySales = 0; s.dayBuyers = 0; s.dayHelper = 0; s.dayHelperN = 0; s.dayBranch = 0; s.dayParts = 0; s.dayCons = 0; const ev = G.evRoll(s); s.dayCap = Math.max(2, G.dayCapFor(s) + ((ev && ev.cap) || 0)); G.saveState(); G.cloud.touch(); closeSheet(); A.dropCache('shop:'); hud();
+  let dayBusy = false;
+  ACT.newday = () => {
+    if (dayBusy) return;
+    if (!G.ads.interDue()) return openDay();
+    dayBusy = true; closeSheet();
+    G.ads.betweenDays().then(() => { dayBusy = false; openDay(); });
+  };
+  const openDay = () => { const s = st(); s.day++; s.dayServed = 0; s.dayEarned = 0; s.daySales = 0; s.dayBuyers = 0; s.dayHelper = 0; s.dayHelperN = 0; s.dayBranch = 0; s.dayParts = 0; s.dayCons = 0; const ev = G.evRoll(s); s.dayCap = Math.max(2, G.dayCapFor(s) + ((ev && ev.cap) || 0)); G.saveState(); G.cloud.touch(); closeSheet(); A.dropCache('shop:'); hud();
     // las primeras mañanas, la lección del día antes de abrir
     if (TU.on() && s.day <= G.lessons.length && !TU.get().paid[s.day - 1]) tutMorning(s.day - 1); else if (ev) todaySheet(true); else startCustomer(); };
   // el parte del día: qué pasa hoy en el barrio y cómo va la jornada
@@ -890,7 +899,7 @@
       }
     }
     const cashIn = G.cents(r.net + (r.debtPaid || 0));
-    s.money = G.cents(s.money + cashIn); s.rep = Math.max(0, s.rep + r.rep); s.dayEarned = G.cents(s.dayEarned + cashIn); s.lastFault = job.fault.id;
+    r.rep0 = s.rep; s.money = G.cents(s.money + cashIn); s.rep = Math.max(0, s.rep + r.rep); s.dayEarned = G.cents(s.dayEarned + cashIn); s.lastFault = job.fault.id;
     if (r.works) {
       s.done++; if (r.stars === 5) s.perfect++;
       if (r.stars === 5 && !job.hinted && !P.first) TU.mark('solo');
@@ -909,7 +918,7 @@
       if (!s.ev.left && s.ev.ok === s.ev.n) { r.lote.bonus = Math.round(s.ev.sum * 0.25); s.money = G.cents(s.money + r.lote.bonus); s.dayEarned = G.cents(s.dayEarned + r.lote.bonus); s.rep += 3; s.lotes = (s.lotes || 0) + 1; }
     }
     if (G.tierOf(s.rep) > tier0) r.tierUp = G.tierOf(s.rep);
-    const firstWin = r.works && job.fault.tier >= 5 && !s.won; if (firstWin) s.won = true;
+    const firstWin = r.works && job.fault.tier >= 5 && !s.won; if (firstWin) s.won = true; r.firstWin = firstWin;
     if (!abandoned) s.tutorial = false;
     G.saveState(); hud(); G.cloud.touch();
     resultSheet(r, firstWin);
@@ -966,12 +975,59 @@
     if (r.works && r.mastN) h += mastHTML(r.dev, r.mast);
     h += upsellHTML(r);
     if (r.stocked && r.stocked.length) h += '<p class="muted">Al almacén: ' + esc(r.stocked.join(', ')) + '.</p>';
-    if (r.review) h += '<h3>Reseña de ' + esc(r.review.n) + '</h3>' + reviewHTML(r.review);
+    if (r.review) h += '<h3>Reseña de ' + esc(r.review.n) + '</h3>' + reviewHTML(r.review) + calmHTML(r);
     if (r.tierUp) h += '<h3>Se corre la voz</h3><p>Tu fama ya atrae encargos nuevos: ' + G.TIER_NAMES[r.tierUp] + '. Mira en la Tienda qué herramientas piden.</p>';
     if (firstWin) h += '<h3>¡Hito conseguido!</h3><p>Has reparado una placa base a nivel de componente. Ya eres técnico de microsoldadura: el taller no tiene techo.</p>';
     h += '<button class="big" data-act="nextcust">Siguiente cliente</button>';
     sheet(h);
   }
+  /* reseña de 1 o 2 ★: una vez al día, con un vídeo (o sin él, con «Sin anuncios»), el cliente se calma:
+     la reseña se queda en 3 ★ y no se pierde la fama de este encargo */
+  const calmOk = (r) => { const s = st(); return !!r && !!r.review && r.review.s <= 2 && !r.calmed && !r.falseClaim && s.calmDay !== s.day && (G.iap.owned() || G.ads.canReward()); };
+  function calmHTML(r) {
+    if (r.calmed) return '<p class="pos">' + esc(r.review.n) + ' se ha calmado: reseña de 3 ★' + (r.repSaved ? ' y no pierdes los ' + r.repSaved + ' de fama' : '') + '.</p>';
+    if (!calmOk(r)) return '';
+    const who = esc(r.review.n);
+    return '<button class="big alt" data-act="calm">' + (G.iap.owned() ? 'Calmar a ' + who : '▶ Calmar a ' + who + ' con un vídeo') + '</button>' +
+      '<p class="muted">Una vez al día: la reseña se queda en 3 ★' + (r.rep < 0 ? ' y no pierdes la fama de este encargo' : '') + '.</p>';
+  }
+  let calmBusy = false;
+  ACT.calm = () => {
+    const r = C.result; if (calmBusy || !calmOk(r)) return;
+    const go = (ok) => {
+      calmBusy = false; if (C.result !== r) return;
+      if (!ok) { G.sfx('err'); toast('Sin vídeo entero no hay trato: la reseña se queda como está.', 'warn'); return; }
+      const s = st(), v = r.review, i = (s.reviews || []).findIndex((x) => x === v || (x.n === v.n && x.t === v.t && x.d === v.d && x.s === v.s));
+      v.s = 3; v.t = G.pick(TK.review.calm); if (i >= 0) s.reviews[i] = v;
+      if (r.rep < 0) { r.repSaved = -r.rep; s.rep = Math.max(s.rep, r.rep0 || 0); r.rep = 0; }
+      r.calmed = true; s.calmDay = s.day; G.saveState(); hud(); G.cloud.touch(); G.sfx('ok');
+      resultSheet(r, r.firstWin);
+    };
+    calmBusy = true;
+    if (G.iap.owned()) go(true); else G.ads.showRewarded('calm').then(go);
+  };
+  /* compra «Sin anuncios»: qué incluye, comprar y restaurar (solo en la app) */
+  function noAdsSheet(note) {
+    const owned = G.iap.owned(), price = G.iap.price();
+    sheet('<h2>Sin anuncios</h2>' + (note || '') +
+      (owned ? '<p class="pos">Ya es tuya. Gracias por apoyar el taller.</p>' : '<p>Un solo pago, para siempre con tu cuenta de ' + (window.Capacitor && window.Capacitor.getPlatform() === 'android' ? 'Google Play' : 'App Store') + ':</p>') +
+      '<ul class="how"><li>Nunca más anuncios entre un día y otro.</li><li>Las tres mejoras con vídeo, ya: ' + esc(G.perks.map((k) => k.name.toLowerCase()).join(', ')) + '.</li>' +
+      '<li>Calmar a un cliente enfadado una vez al día, sin ver nada.</li></ul>' +
+      (owned ? '' : '<button class="big" data-act="noadsbuy">' + (price ? 'Comprar por ' + esc(price) : 'Comprar') + '</button>') +
+      '<button class="big alt" data-act="noadsrestore">Restaurar compras</button><button class="big alt" data-act="close">' + (owned ? 'Cerrar' : 'Ahora no') + '</button>');
+    $('#sheet').dataset.dismiss = '1';
+  }
+  // desde el resumen del día, al cerrar se vuelve a él
+  ACT.noads = () => { const b = sheetBack || (dayOver() && scene !== 'bench' && !(C.cust && C.phase !== 'idle') ? nextOrDay : null); noAdsSheet(); sheetBack = b; };
+  const iapDo = (fn, okMsg) => {
+    const b = sheetBack; noAdsSheet('<p class="muted">Conectando con la tienda…</p>'); sheetBack = b;
+    fn().then((r) => {
+      if (r.ok) { G.sfx('ok'); hud(); G.cloud.touch(); noAdsSheet('<p class="pos">' + okMsg + '</p>'); } else noAdsSheet(r.msg ? '<p class="neg">' + esc(r.msg) + '</p>' : '');
+      sheetBack = b;
+    });
+  };
+  ACT.noadsbuy = () => iapDo(() => G.iap.buy(), '¡Hecho! Se acabaron los anuncios y ya tienes las mejoras.');
+  ACT.noadsrestore = () => iapDo(() => G.iap.restore(), 'Compra recuperada: sin anuncios en este dispositivo.');
   /* desglose de costes del resumen: recambios uno a uno, pedidos urgentes, lo que sale del almacén
      y los fungibles del cajón (ya pagados en la Tienda: no tocan la caja, pero son coste del arreglo) */
   function costRows(r) {
@@ -1136,12 +1192,15 @@
       h += '<div class="row"><div class="perk">' + u.ico + '</div><div class="txt"><b>' + esc(u.name) + '</b><span>' + esc(u.desc) + '</span></div>' +
         (G.hasDecor(u.id) ? '<button class="sbtn own" disabled>Tuyo</button>' : buyBtn('buydecor', u.id, u.price, s.money)) + '</div>';
     });
-    h += '<h3 id="perks">Mejoras con vídeo</h3>' + storeNote + '<p class="muted">No se compran: se consiguen viendo vídeos cortos' + (G.ads.isSim() ? ' (en la versión web, una pausa de unos segundos)' : '') + '.</p>';
+    h += '<h3 id="perks">Mejoras con vídeo</h3>' + storeNote + (G.iap.owned() ? '<p class="muted">Incluidas con «Sin anuncios».</p>'
+      : '<p class="muted">Se consiguen viendo vídeos cortos' + (G.ads.isSim() ? ' (en la versión web, una pausa de unos segundos)' : '') + (G.iap.available() ? ', o todas de golpe con «Sin anuncios»' : '') + '.</p>');
     G.perks.forEach((k) => {
       const own = G.hasPerk(k.id), n = (s.adProg || {})[k.id] || 0;
       h += '<div class="row"><div class="perk">▶</div><div class="txt"><b>' + esc(k.name) + '</b><span>' + esc(k.desc) + '</span></div>' +
         (own ? '<button class="sbtn own" disabled>Tuya</button>' : '<button class="sbtn vid" data-act="adperk" data-arg="' + k.id + '">▶ ' + n + '/' + k.ads + '</button>') + '</div>';
     });
+    if (G.iap.available()) h += '<div class="row"><div class="perk">🚫</div><div class="txt"><b>Sin anuncios</b><span>Sin anuncios entre días, las tres mejoras ya y calmar clientes sin vídeo. Un solo pago.</span></div>' +
+      (G.iap.owned() ? '<button class="sbtn own" disabled>Tuya</button>' : '<button class="sbtn" data-act="noads">' + esc(G.iap.price() || 'Ver') + '</button>') + '</div>';
     const stk = Object.keys(s.stock || {});
     if (stk.length) h += '<h3>Almacén de recambios</h3>' + stk.map((k) => { const a = k.split(':'), d = G.devices[a[0]]; return '<div class="sum"><span>' + esc(d.byId[a[1]].name) + ' <span class="muted">· ' + esc(d.name) + '</span></span><span>×' + s.stock[k] + '</span></div>'; }).join('');
     return h;
@@ -1282,6 +1341,7 @@
       (G.native.canFeel() ? '<button class="big alt" data-act="haptic">Vibración: ' + (s.haptic === false ? 'desactivada' : 'activada') + '</button>' : '') +
       '<button class="big alt" data-act="account">' + (G.cloud.user ? 'Cuenta: ' + esc(G.cloud.user) : 'Guardar en la nube (iniciar sesión)') + '</button>' +
       '<button class="big alt" data-act="howto">Cómo se juega</button>' +
+      (G.iap.available() ? '<button class="big alt" data-act="noads">' + (G.iap.owned() ? 'Sin anuncios: comprada' : 'Quitar anuncios') + '</button>' : '') +
       '<button class="big alt" data-act="legal">Privacidad y ayuda</button>' +
       '<button class="big danger" data-act="reset">Borrar partida</button><button class="big" data-act="close">Volver</button>' +
       '<p class="muted ver" data-act="screen">Fix It Now ' + esc(G.config.version || '') + '</p>');
@@ -1297,9 +1357,10 @@
   function legalSheet() {
     sheet('<h2>Privacidad y ayuda</h2>' +
       '<p class="muted">Tu partida se guarda en este dispositivo y no sale de él. Solo si creas una cuenta para seguirla en otro, guardamos en nuestro servidor tu apodo, tu contraseña protegida (ni nosotros podemos leerla) y la partida. No pedimos correo, nombre ni teléfono.' +
-      (G.ads.isNative() ? ' Los vídeos con recompensa los sirve Google AdMob y solo se ven cuando tú lo pides.' : '') + '</p>' +
+      (G.ads.isNative() ? ' Los anuncios los sirve Google AdMob: los vídeos con recompensa solo se ven cuando tú los pides y, desde el tercer día, puede salir uno al pasar de un día al siguiente (se quitan con la compra «Sin anuncios»).' : '') + '</p>' +
       extLink('privacy', 'Política de privacidad') + extLink('support', 'Ayuda y contacto') +
       (G.ads.isNative() ? '<button class="big alt" data-act="adprivacy">Privacidad de los anuncios</button>' : '') +
+      (G.iap.available() ? '<button class="big alt" data-act="noadsrestore">Restaurar compras</button>' : '') +
       '<button class="big alt" data-act="account">' + (G.cloud.user ? 'Tu cuenta: guardar o borrar tus datos' : 'Cuenta en la nube') + '</button>' +
       '<button class="big" data-act="menu">Volver</button>');
     $('#sheet').dataset.dismiss = '1';
@@ -2225,7 +2286,7 @@
     if (hiddenAt && B.job && B.job.urgent && !B.job.urgent.late) B.job.urgent.t0 += now() - hiddenAt;
     hiddenAt = 0;
   });
-  G.ui = { B, C, ACT, CAST, enterBench, hitTest, drawDevice, startCustomer, pickFault, dressBotch, startBuyer, storeSheet, goBack, helperDone, view: () => ({ W, H, scene, K }), frameError: () => frame.err || null };
+  G.ui = { B, C, ACT, CAST, resultSheet, enterBench, hitTest, drawDevice, startCustomer, pickFault, dressBotch, startBuyer, storeSheet, goBack, helperDone, view: () => ({ W, H, scene, K }), frameError: () => frame.err || null };
 })();
 
 /* PWA: caché sin conexión cuando se sirve por HTTPS (en un visor incrustado se ignora) */

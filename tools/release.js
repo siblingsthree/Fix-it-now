@@ -2,7 +2,9 @@
 //
 //   node tools/release.js --owner "Nombre o empresa" --email contacto@dominio \
 //        --ios-app ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY --ios-rewarded ca-app-pub-XXXXXXXXXXXXXXXX/ZZZZZZZZZZ \
-//        --android-app ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY --android-rewarded ca-app-pub-XXXXXXXXXXXXXXXX/ZZZZZZZZZZ
+//        --ios-interstitial ca-app-pub-XXXXXXXXXXXXXXXX/ZZZZZZZZZZ \
+//        --android-app ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY --android-rewarded ca-app-pub-XXXXXXXXXXXXXXXX/ZZZZZZZZZZ \
+//        --android-interstitial ca-app-pub-XXXXXXXXXXXXXXXX/ZZZZZZZZZZ
 //   node tools/release.js --version 1.0.1 --build 2        (para cada actualización)
 //
 // Se puede lanzar con solo algunos datos y repetir las veces que haga falta: lo ya puesto se recuerda en release.json.
@@ -14,9 +16,10 @@ const TEST_PUB = '3940256099942544';
 const DEF = {
   owner: '[[TITULAR]]', email: '[[CORREO]]', version: '1.0.0', build: 1,
   iosApp: 'ca-app-pub-' + TEST_PUB + '~1458002511', iosRewarded: 'ca-app-pub-' + TEST_PUB + '/1712485313',
-  androidApp: 'ca-app-pub-' + TEST_PUB + '~3347511713', androidRewarded: 'ca-app-pub-' + TEST_PUB + '/5224354917'
+  androidApp: 'ca-app-pub-' + TEST_PUB + '~3347511713', androidRewarded: 'ca-app-pub-' + TEST_PUB + '/5224354917',
+  iosInterstitial: 'ca-app-pub-' + TEST_PUB + '/4411468910', androidInterstitial: 'ca-app-pub-' + TEST_PUB + '/1033173712'
 };
-const KEYS = { owner: 'owner', email: 'email', version: 'version', build: 'build', 'ios-app': 'iosApp', 'ios-rewarded': 'iosRewarded', 'android-app': 'androidApp', 'android-rewarded': 'androidRewarded' };
+const KEYS = { owner: 'owner', email: 'email', version: 'version', build: 'build', 'ios-app': 'iosApp', 'ios-rewarded': 'iosRewarded', 'android-app': 'androidApp', 'android-rewarded': 'androidRewarded', 'ios-interstitial': 'iosInterstitial', 'android-interstitial': 'androidInterstitial' };
 const CHECK = {
   owner: (v) => v.trim().length >= 2 && !/[<>\[\]]/.test(v) || 'el titular es el nombre de la persona o empresa responsable del juego',
   email: (v) => /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(v) || 'el correo de contacto no parece válido',
@@ -25,7 +28,9 @@ const CHECK = {
   iosApp: (v) => /^ca-app-pub-\d{16}~\d{10}$/.test(v) || 'el identificador de APLICACIÓN de AdMob es del tipo ca-app-pub-1234567890123456~1234567890',
   androidApp: (v) => /^ca-app-pub-\d{16}~\d{10}$/.test(v) || 'el identificador de APLICACIÓN de AdMob es del tipo ca-app-pub-1234567890123456~1234567890',
   iosRewarded: (v) => /^ca-app-pub-\d{16}\/\d{10}$/.test(v) || 'el bloque de anuncios es del tipo ca-app-pub-1234567890123456/1234567890',
-  androidRewarded: (v) => /^ca-app-pub-\d{16}\/\d{10}$/.test(v) || 'el bloque de anuncios es del tipo ca-app-pub-1234567890123456/1234567890'
+  androidRewarded: (v) => /^ca-app-pub-\d{16}\/\d{10}$/.test(v) || 'el bloque de anuncios es del tipo ca-app-pub-1234567890123456/1234567890',
+  iosInterstitial: (v) => /^ca-app-pub-\d{16}\/\d{10}$/.test(v) || 'el bloque de anuncios es del tipo ca-app-pub-1234567890123456/1234567890',
+  androidInterstitial: (v) => /^ca-app-pub-\d{16}\/\d{10}$/.test(v) || 'el bloque de anuncios es del tipo ca-app-pub-1234567890123456/1234567890'
 };
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -47,8 +52,11 @@ function apply(old, now) {
   // páginas públicas
   for (const f of ['privacy.html', 'support.html', 'delete-account.html']) need(mark(f, now.owner, now.email), f + ': titular y correo');
   // bloques de anuncios y versión, en la configuración del juego
-  need(swap('js/config.js', "ios: { rewarded: '" + old.iosRewarded + "' }", "ios: { rewarded: '" + now.iosRewarded + "' }"), 'js/config.js: bloque de iOS');
-  need(swap('js/config.js', "android: { rewarded: '" + old.androidRewarded + "' }", "android: { rewarded: '" + now.androidRewarded + "' }"), 'js/config.js: bloque de Android');
+  need(swap('js/config.js', "ios: { rewarded: '" + old.iosRewarded + "'", "ios: { rewarded: '" + now.iosRewarded + "'"), 'js/config.js: bloque con recompensa de iOS');
+  need(swap('js/config.js', "android: { rewarded: '" + old.androidRewarded + "'", "android: { rewarded: '" + now.androidRewarded + "'"), 'js/config.js: bloque con recompensa de Android');
+  // cada intersticial es distinto en iOS y en Android: se sustituye por su valor
+  need(swap('js/config.js', "interstitial: '" + old.iosInterstitial + "'", "interstitial: '" + now.iosInterstitial + "'"), 'js/config.js: intersticial de iOS');
+  need(swap('js/config.js', "interstitial: '" + old.androidInterstitial + "'", "interstitial: '" + now.androidInterstitial + "'"), 'js/config.js: intersticial de Android');
   need(swap('js/config.js', "version: '" + old.version + "'", "version: '" + now.version + "'"), 'js/config.js: versión');
   // identificadores de aplicación en los proyectos nativos
   need(swap('ios/App/App/Info.plist', '<string>' + old.iosApp + '</string>', '<string>' + now.iosApp + '</string>'), 'Info.plist: GADApplicationIdentifier');
@@ -71,7 +79,7 @@ if (require.main === module) {
     const k = KEYS[String(a[i]).replace(/^--/, '')], v = a[i + 1];
     if (!k || v == null) { console.error('No entiendo «' + a[i] + '». Opciones: ' + Object.keys(KEYS).map((x) => '--' + x).join(' ')); process.exit(2); }
     const ok = CHECK[k](v); if (ok !== true) { console.error('--' + a[i].replace(/^--/, '') + ': ' + ok); process.exit(2); }
-    if (/App$|Rewarded$/.test(k) && v.includes(TEST_PUB)) { console.error('--' + a[i].replace(/^--/, '') + ': ese es el identificador de PRUEBA de Google, no el tuyo'); process.exit(2); }
+    if (/App$|Rewarded$|Interstitial$/.test(k) && v.includes(TEST_PUB)) { console.error('--' + a[i].replace(/^--/, '') + ': ese es el identificador de PRUEBA de Google, no el tuyo'); process.exit(2); }
     now[k] = k === 'build' ? Number(v) : v.trim(); changed++;
   }
   if (!changed) { console.log('Datos actuales:\n' + Object.keys(KEYS).map((k) => '  --' + k.padEnd(17) + now[KEYS[k]]).join('\n') + '\n\nEjemplo: node tools/release.js --owner "Mi Estudio" --email hola@miestudio.com'); process.exit(0); }

@@ -173,6 +173,9 @@
     fixed: ['El parte decía “{was}”, pero era “{is}”. Lo he arreglado por lo pactado.', 'No era “{was}”, jefe: “{is}”. Ya está hecho, al precio que le dijiste.'],
     broken: ['Jefe… se me ha ido la mano y ya no tiene arreglo.', 'Lo he montado y no enciende. Antes al menos hacía algo. Lo siento.', 'Algo ha hecho «crac» al abrirlo. Se lo he tenido que devolver roto.']
   };
+  // el cliente enfadado al que calmaste (vídeo o «Sin anuncios»): reseña de 3 ★
+  T.review.calm = ['No salió como esperaba, pero me lo explicó todo y me trató bien. Le daré otra oportunidad.', 'Hubo un problema, aunque el técnico dio la cara y se disculpó. Eso se agradece.',
+    'Regular. Eso sí, atento y honesto cuando algo falla.', 'Me fui mosqueado, pero luego me llamó para explicármelo. Al menos da la cara.'];
   T.review.regular = ['Vuelvo siempre. Por algo será.', 'Mi taller de confianza desde hace tiempo.', 'Ya ni pregunto precio en otro sitio.'];
   G.rating = (s) => { const r = (s.reviews || []).slice(-10); return r.length ? r.reduce((a, x) => a + x.s, 0) / r.length : null; };
   // clientes que entran al día según la valoración media
